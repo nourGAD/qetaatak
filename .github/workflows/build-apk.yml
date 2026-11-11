@@ -28,6 +28,16 @@ jobs:
       - name: Create Android scaffolding
         run: flutter create . --org com.qetaatak --project-name qetaatak --platforms android
 
+      # Release builds run Android lint over every plugin, and lint sometimes crashes
+      # on third-party plugin code (e.g. google_sign_in_android). It isn't needed for the APK.
+      - name: Skip Android release lint
+        run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n    }\n}\n' >> android/app/build.gradle.kts
+          else
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n    }\n}\n' >> android/app/build.gradle
+          fi
+
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
 
