@@ -1,12 +1,15 @@
-/// Keys are passed at build/run time so they never live in the source code:
-///
-///   flutter run \
-///     --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
-///     --dart-define=SUPABASE_ANON_KEY=eyJ... \
-///     --dart-define=GOOGLE_WEB_CLIENT_ID=xxxx.apps.googleusercontent.com   (optional)
+/// Supabase URL + publishable key have defaults below; override with
+///   --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+/// Optional: --dart-define=GOOGLE_WEB_CLIENT_ID=xxxx.apps.googleusercontent.com
 class AppConfig {
-  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  // The URL and *publishable* key are public by design (they ship inside every
+  // app build; the database is protected by Row Level Security), so they have
+  // defaults here. --dart-define values override them.
+  // NEVER put the sb_secret_... key in the app.
+  static const _url = String.fromEnvironment('SUPABASE_URL');
+  static const _key = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const supabaseUrl = _url != '' ? _url : 'https://bzwowgnodhctdygdbrip.supabase.co';
+  static const supabaseAnonKey = _key != '' ? _key : 'sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt';
 
   /// Leave empty to hide the "Continue with Google" button.
   static const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
