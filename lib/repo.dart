@@ -67,9 +67,11 @@ class Repo {
   }
 
   static Future<Listing> fetchListing(int id) async {
+    // Phone numbers are only readable by logged-in users (enforced in the database too).
+    final seller = myId == null ? 'profiles(id, name, city, avatar_url)' : 'profiles(id, name, phone, city, avatar_url)';
     final row = await db
         .from('listings')
-        .select('$_listingSelect, profiles(id, name, phone, city, avatar_url)')
+        .select('$_listingSelect, $seller')
         .eq('id', id)
         .single();
     return Listing.fromMap(row);
@@ -175,12 +177,46 @@ class Repo {
   // ---------- Profile ----------
   static Future<Profile?> myProfile() async {
     if (myId == null) return null;
-    final row = await db.from('profiles').select().eq('id', myId!).maybeSingle();
+    final row = await db
+        .from('profiles')
+        .select('id, name, phone, city, avatar_url, email_opt_out')
+        .eq('id', myId!)
+        .maybeSingle();
     return row == null ? null : Profile.fromMap(row);
   }
 
   static Future<void> updateProfile({String? name, String? phone, String? city}) =>
       db.from('profiles').update({'name': name, 'phone': phone, 'city': city}).eq('id', myId!);
+
+  static Future<void> setEmailOptOut(bool optOut) =>
+      db.from('profiles').update({'email_opt_out': optOut}).eq('id', myId!);
+
+  /// Marks the user as active (used for "we miss you" emails) and stores their language.
+  static Future<void> touchLastSeen(String locale) async {
+    if (myId == null) return;
+    try {
+      await db.rpc('touch_last_seen', params: {'p_locale': locale});
+    } catch (_) {}
+  }
+
+  // ---------- Saved searches ("notify me") ----------
+  static Future<void> saveSearch(ListingFilter f) => db.from('saved_searches').insert({
+        'query': (f.query ?? '').trim().isEmpty ? null : f.query!.trim(),
+        'category_id': f.categoryId,
+        'make_id': f.makeId,
+        'model_id': f.modelId,
+        'year': f.year,
+        'condition': f.condition,
+        'governorate': f.governorate,
+        'max_price': f.maxPrice,
+      });
+
+  static Future<List<SavedSearch>> savedSearches() async {
+    final rows = await db.from('saved_searches').select().order('created_at', ascending: false);
+    return rows.map(SavedSearch.fromMap).toList();
+  }
+
+  static Future<void> deleteSavedSearch(int id) => db.from('saved_searches').delete().eq('id', id);
 
   // ---------- Chat ----------
   static Future<int> openConversation(Listing l) async {

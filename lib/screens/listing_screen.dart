@@ -269,7 +269,16 @@ class _ListingScreenState extends State<ListingScreen> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           decoration: BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Colors.grey.shade200))),
-          child: mine
+          child: myId == null
+              // Not logged in: no chat, no phone, no WhatsApp until they log in.
+              ? FilledButton.icon(
+                  onPressed: () async {
+                    if (await requireAuth(context)) _load();
+                  },
+                  icon: const Icon(Icons.lock_outline),
+                  label: Text(context.tr('loginToContact')),
+                )
+              : mine
               ? FilledButton.icon(
                   onPressed: () async {
                     await Navigator.of(context)

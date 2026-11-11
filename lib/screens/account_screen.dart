@@ -7,6 +7,7 @@ import '../models.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'alerts_screen.dart';
 import 'edit_listing_screen.dart';
 import 'listing_screen.dart';
 import 'shell.dart';
@@ -114,6 +115,28 @@ class _AccountScreenState extends State<AccountScreen> {
           title: Text(context.tr('favorites')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _push(const FavoritesScreen()),
+        ),
+        ListTile(
+          leading: const Icon(Icons.notifications_active_outlined),
+          title: Text(context.tr('myAlerts')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _push(const AlertsScreen()),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.mail_outline),
+          title: Text(context.tr('emailNotifications')),
+          subtitle: Text(context.tr('emailNotificationsSub')),
+          value: !(p?.emailOptOut ?? false),
+          onChanged: p == null
+              ? null
+              : (on) async {
+                  try {
+                    await Repo.setEmailOptOut(!on);
+                    await _load();
+                  } catch (_) {
+                    if (mounted) showSnack(context, context.tr('error'));
+                  }
+                },
         ),
         ListTile(
           leading: const Icon(Icons.edit_outlined),

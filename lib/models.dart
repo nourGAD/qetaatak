@@ -25,13 +25,61 @@ class CarModel {
 class Profile {
   final String id;
   final String? name, phone, city, avatarUrl;
-  Profile({required this.id, this.name, this.phone, this.city, this.avatarUrl});
+  final bool emailOptOut;
+  Profile({required this.id, this.name, this.phone, this.city, this.avatarUrl, this.emailOptOut = false});
   factory Profile.fromMap(Map<String, dynamic> m) => Profile(
         id: m['id'] as String,
         name: m['name'] as String?,
         phone: m['phone'] as String?,
         city: m['city'] as String?,
         avatarUrl: m['avatar_url'] as String?,
+        emailOptOut: (m['email_opt_out'] as bool?) ?? false,
+      );
+}
+
+/// A saved search the user wants to be emailed about ("notify me").
+class SavedSearch {
+  final int id;
+  final String? query, condition, governorate;
+  final int? categoryId, makeId, modelId, year;
+  final num? maxPrice;
+  final DateTime createdAt;
+
+  SavedSearch({
+    required this.id,
+    this.query,
+    this.condition,
+    this.governorate,
+    this.categoryId,
+    this.makeId,
+    this.modelId,
+    this.year,
+    this.maxPrice,
+    required this.createdAt,
+  });
+
+  factory SavedSearch.fromMap(Map<String, dynamic> m) => SavedSearch(
+        id: m['id'] as int,
+        query: m['query'] as String?,
+        condition: m['condition'] as String?,
+        governorate: m['governorate'] as String?,
+        categoryId: m['category_id'] as int?,
+        makeId: m['make_id'] as int?,
+        modelId: m['model_id'] as int?,
+        year: m['year'] as int?,
+        maxPrice: m['max_price'] as num?,
+        createdAt: DateTime.parse(m['created_at'] as String),
+      );
+
+  ListingFilter toFilter() => ListingFilter(
+        query: query,
+        condition: condition,
+        governorate: governorate,
+        categoryId: categoryId,
+        makeId: makeId,
+        modelId: modelId,
+        year: year,
+        maxPrice: maxPrice,
       );
 }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../app_state.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
 import 'account_screen.dart';
@@ -41,7 +42,26 @@ class ShellState extends State<Shell> {
     // Rebuild tabs (chats / account) when the user logs in or out.
     _authSub = db.auth.onAuthStateChange.listen((_) {
       if (mounted) setState(() {});
+      _touch();
     });
+  }
+
+  String? _lastLocale;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Re-runs when the language changes, so emails go out in the user's language.
+    final code = AppState.of(context).locale.languageCode;
+    if (code != _lastLocale) {
+      _lastLocale = code;
+      _touch();
+    }
+  }
+
+  /// Records that the user opened the app (for "we miss you" emails).
+  void _touch() {
+    if (_lastLocale != null) Repo.touchLastSeen(_lastLocale!);
   }
 
   @override

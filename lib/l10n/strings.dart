@@ -121,6 +121,20 @@ const Map<String, Map<String, String>> _strings = {
   'typeMessage': {'ar': 'اكتب رسالة...', 'en': 'Type a message...'},
   'isStillAvailable': {'ar': 'السلام عليكم، القطعة لسه متاحة؟', 'en': 'Hi, is this part still available?'},
 
+  // Contact gating
+  'loginToContact': {'ar': 'سجّل دخول عشان تكلّم البايع وتشوف رقمه', 'en': 'Log in to contact the seller and see their number'},
+
+  // Alerts ("notify me")
+  'notifyMe': {'ar': 'نبّهني لما تنزل', 'en': 'Notify me when posted'},
+  'notifyMeHint': {'ar': 'مش لاقي اللي بتدوّر عليه؟ هنبعتلك إيميل أول ما حد ينزّله', 'en': "Can't find it? We'll email you as soon as someone posts it"},
+  'alertSaved': {'ar': 'تمام! هنبعتلك إيميل أول ما تنزل قطعة زي دي', 'en': "Done! We'll email you when a matching part is posted"},
+  'myAlerts': {'ar': 'تنبيهاتي', 'en': 'My alerts'},
+  'noAlerts': {'ar': 'معندكش تنبيهات. دوّر على قطعة واضغط 🔔 عشان نبلّغك أول ما تنزل', 'en': 'No alerts yet. Search for a part and tap 🔔 to be notified when it is posted'},
+  'emailNotifications': {'ar': 'إشعارات الإيميل', 'en': 'Email notifications'},
+  'emailNotificationsSub': {'ar': 'تنبيهات القطع والأخبار', 'en': 'Part alerts and updates'},
+  'emptyAlert': {'ar': 'اكتب اسم القطعة أو اختار فلتر الأول', 'en': 'Type a part name or choose a filter first'},
+  'upTo': {'ar': 'لحد', 'en': 'up to'},
+
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

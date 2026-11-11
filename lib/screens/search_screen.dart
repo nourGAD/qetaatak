@@ -5,6 +5,7 @@ import '../models.dart';
 import '../repo.dart';
 import '../widgets.dart';
 import 'listing_screen.dart';
+import 'shell.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -74,6 +75,22 @@ class SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  /// Saves the current search so the user gets an email when a match is posted.
+  Future<void> _saveAlert() async {
+    _filter.query = _query.text.trim().isEmpty ? null : _query.text.trim();
+    if (_filter.query == null && _filter.activeCount == 0) {
+      showSnack(context, context.tr('emptyAlert'));
+      return;
+    }
+    if (!await requireAuth(context)) return;
+    try {
+      await Repo.saveSearch(_filter);
+      if (mounted) showSnack(context, context.tr('alertSaved'));
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    }
+  }
+
   Future<void> _openFilters() async {
     final result = await showModalBottomSheet<ListingFilter>(
       context: context,
@@ -120,7 +137,12 @@ class SearchScreenState extends State<SearchScreen> {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
+              IconButton(
+                onPressed: _saveAlert,
+                icon: const Icon(Icons.notifications_active_outlined),
+                tooltip: context.tr('notifyMe'),
+              ),
               Badge(
                 isLabelVisible: activeFilters > 0,
                 label: Text('$activeFilters'),
@@ -177,7 +199,15 @@ class SearchScreenState extends State<SearchScreen> {
           ),
           Expanded(
             child: _items.isEmpty && _done
-                ? EmptyState(icon: Icons.search_off, text: context.tr('noResults'))
+                ? EmptyState(
+                    icon: Icons.search_off,
+                    text: '${context.tr('noResults')}\n\n${context.tr('notifyMeHint')}',
+                    action: FilledButton.tonalIcon(
+                      onPressed: _saveAlert,
+                      icon: const Icon(Icons.notifications_active_outlined),
+                      label: Text(context.tr('notifyMe')),
+                    ),
+                  )
                 : RefreshIndicator(
                     onRefresh: _reload,
                     child: GridView.builder(
