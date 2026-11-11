@@ -1,0 +1,357 @@
+import 'package:flutter/material.dart';
+
+import '../l10n/strings.dart';
+import '../models.dart';
+import '../repo.dart';
+import '../widgets.dart';
+import 'listing_screen.dart';
+
+class SearchScreen extends StatefulWidget {
+  const SearchScreen({super.key});
+  @override
+  State<SearchScreen> createState() => SearchScreenState();
+}
+
+class SearchScreenState extends State<SearchScreen> {
+  final _query = TextEditingController();
+  final _scroll = ScrollController();
+  ListingFilter _filter = ListingFilter();
+  final _items = <Listing>[];
+  int _page = 0;
+  bool _loading = false, _done = false;
+  int _generation = 0; // ignores stale responses when the filter changes quickly
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400) _loadMore();
+    });
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Called by the shell when the user searches / taps a category from Home.
+  void applyExternal({String? query, int? categoryId}) {
+    _query.text = query ?? '';
+    _filter = ListingFilter(query: query, categoryId: categoryId);
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    _generation++;
+    setState(() {
+      _items.clear();
+      _page = 0;
+      _done = false;
+      _loading = false;
+    });
+    await Repo.loadLookups().catchError((_) {});
+    await _loadMore();
+  }
+
+  Future<void> _loadMore() async {
+    if (_loading || _done) return;
+    final gen = _generation;
+    setState(() => _loading = true);
+    try {
+      final batch = await Repo.fetchListings(_filter, page: _page);
+      if (gen != _generation) return;
+      _items.addAll(batch);
+      _page++;
+      _done = batch.length < 20;
+    } catch (_) {
+      if (gen == _generation && mounted) showSnack(context, context.tr('error'));
+      _done = true;
+    } finally {
+      if (mounted && gen == _generation) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openFilters() async {
+    final result = await showModalBottomSheet<ListingFilter>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => FilterSheet(initial: _filter.copy()),
+    );
+    if (result != null) {
+      _filter = result..query = _query.text;
+      _reload();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeFilters = _filter.activeCount;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _query,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: context.tr('searchHint'),
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _query.text.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              _query.clear();
+                              _filter.query = null;
+                              _reload();
+                            }),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (q) {
+                    _filter.query = q;
+                    _reload();
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Badge(
+                isLabelVisible: activeFilters > 0,
+                label: Text('$activeFilters'),
+                child: IconButton.filledTonal(
+                  onPressed: _openFilters,
+                  icon: const Icon(Icons.tune),
+                  tooltip: context.tr('filters'),
+                ),
+              ),
+            ]),
+          ),
+          // Quick condition + sort chips
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final c in [null, 'new', 'used'])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ChoiceChip(
+                      label: Text(context.tr(c ?? 'all')),
+                      selected: _filter.condition == c,
+                      onSelected: (_) {
+                        _filter.condition = c;
+                        _reload();
+                      },
+                    ),
+                  ),
+                const SizedBox(width: 8),
+                PopupMenuButton<String>(
+                  initialValue: _filter.sort,
+                  onSelected: (s) {
+                    _filter.sort = s;
+                    _reload();
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'newest', child: Text(context.tr('sortNewest'))),
+                    PopupMenuItem(value: 'price_asc', child: Text(context.tr('sortPriceLow'))),
+                    PopupMenuItem(value: 'price_desc', child: Text(context.tr('sortPriceHigh'))),
+                  ],
+                  child: Chip(
+                    avatar: const Icon(Icons.sort, size: 18),
+                    label: Text(context.tr(switch (_filter.sort) {
+                      'price_asc' => 'sortPriceLow',
+                      'price_desc' => 'sortPriceHigh',
+                      _ => 'sortNewest',
+                    })),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _items.isEmpty && _done
+                ? EmptyState(icon: Icons.search_off, text: context.tr('noResults'))
+                : RefreshIndicator(
+                    onRefresh: _reload,
+                    child: GridView.builder(
+                      controller: _scroll,
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      gridDelegate: listingGridDelegate,
+                      itemCount: _items.length + (_loading ? 2 : 0),
+                      itemBuilder: (_, i) {
+                        if (i >= _items.length) return const Center(child: CircularProgressIndicator());
+                        final l = _items[i];
+                        return ListingCard(
+                          listing: l,
+                          onTap: () => Navigator.of(context)
+                              .push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: l.id))),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class FilterSheet extends StatefulWidget {
+  final ListingFilter initial;
+  const FilterSheet({super.key, required this.initial});
+  @override
+  State<FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<FilterSheet> {
+  late ListingFilter f = widget.initial;
+  late final _year = TextEditingController(text: f.year?.toString() ?? '');
+  late final _min = TextEditingController(text: f.minPrice?.toString() ?? '');
+  late final _max = TextEditingController(text: f.maxPrice?.toString() ?? '');
+
+  @override
+  void dispose() {
+    _year.dispose();
+    _min.dispose();
+    _max.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = Repo.categories.where((c) => c.id == f.categoryId).firstOrNull;
+    final make = Repo.makes.where((m) => m.id == f.makeId).firstOrNull;
+    final model = Repo.modelsOf(f.makeId).where((m) => m.id == f.modelId).firstOrNull;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: Text(context.tr('filters'),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            ),
+            TextButton(
+              onPressed: () => setState(() {
+                f = ListingFilter(query: f.query, sort: f.sort);
+                _year.clear();
+                _min.clear();
+                _max.clear();
+              }),
+              child: Text(context.tr('reset')),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          PickerField(
+            label: context.tr('category'),
+            value: cat == null ? null : context.pick(cat.nameAr, cat.nameEn),
+            onTap: () async {
+              final c = await pickFromList(context,
+                  title: context.tr('category'), items: Repo.categories, label: (c) => context.pick(c.nameAr, c.nameEn));
+              if (c != null) setState(() => f.categoryId = c.id);
+            },
+            onClear: () => setState(() => f.categoryId = null),
+          ),
+          const SizedBox(height: 12),
+          PickerField(
+            label: context.tr('make'),
+            value: make == null ? null : context.pick(make.nameAr, make.nameEn),
+            onTap: () async {
+              final m = await pickFromList(context,
+                  title: context.tr('make'), items: Repo.makes, label: (m) => context.pick(m.nameAr, m.nameEn));
+              if (m != null) {
+                setState(() {
+                  f.makeId = m.id;
+                  f.modelId = null;
+                });
+              }
+            },
+            onClear: () => setState(() {
+              f.makeId = null;
+              f.modelId = null;
+            }),
+          ),
+          const SizedBox(height: 12),
+          PickerField(
+            label: context.tr('model'),
+            value: model?.name,
+            onTap: f.makeId == null
+                ? null
+                : () async {
+                    final m = await pickFromList(context,
+                        title: context.tr('model'), items: Repo.modelsOf(f.makeId), label: (m) => m.name);
+                    if (m != null) setState(() => f.modelId = m.id);
+                  },
+            onClear: () => setState(() => f.modelId = null),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _year,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: context.tr('year')),
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _min,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: context.tr('priceMin')),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _max,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: context.tr('priceMax')),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          PickerField(
+            label: context.tr('governorate'),
+            value: f.governorate == null ? null : governorateName(context, f.governorate),
+            onTap: () async {
+              final g = await pickFromList(context,
+                  title: context.tr('governorate'), items: governorates, label: (g) => context.pick(g.$2, g.$3));
+              if (g != null) setState(() => f.governorate = g.$1);
+            },
+            onClear: () => setState(() => f.governorate = null),
+          ),
+          const SizedBox(height: 12),
+          Text(context.tr('condition'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          SegmentedButton<String>(
+            segments: [
+              ButtonSegment(value: 'any', label: Text(context.tr('all'))),
+              ButtonSegment(value: 'new', label: Text(context.tr('new'))),
+              ButtonSegment(value: 'used', label: Text(context.tr('used'))),
+            ],
+            selected: {f.condition ?? 'any'},
+            onSelectionChanged: (s) => setState(() => f.condition = s.first == 'any' ? null : s.first),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: () {
+              f.year = int.tryParse(_year.text.trim());
+              f.minPrice = num.tryParse(_min.text.trim());
+              f.maxPrice = num.tryParse(_max.text.trim());
+              Navigator.pop(context, f);
+            },
+            child: Text(context.tr('apply')),
+          ),
+        ]),
+      ),
+    );
+  }
+}

@@ -1,0 +1,190 @@
+import 'package:flutter/widgets.dart';
+
+import '../app_state.dart';
+
+/// Simple bilingual string table (Arabic / English).
+const Map<String, Map<String, String>> _strings = {
+  'appName': {'ar': 'قطعتك', 'en': 'Qetaatak'},
+  'tagline': {'ar': 'كل قطع غيار عربيتك في مكان واحد', 'en': 'Every part for your car, in one place'},
+
+  // Navigation
+  'home': {'ar': 'الرئيسية', 'en': 'Home'},
+  'search': {'ar': 'بحث', 'en': 'Search'},
+  'sell': {'ar': 'بيع', 'en': 'Sell'},
+  'chats': {'ar': 'الرسائل', 'en': 'Chats'},
+  'account': {'ar': 'حسابي', 'en': 'Account'},
+
+  // Auth
+  'login': {'ar': 'تسجيل الدخول', 'en': 'Log in'},
+  'signup': {'ar': 'إنشاء حساب', 'en': 'Sign up'},
+  'logout': {'ar': 'تسجيل الخروج', 'en': 'Log out'},
+  'email': {'ar': 'الإيميل', 'en': 'Email'},
+  'password': {'ar': 'كلمة السر', 'en': 'Password'},
+  'fullName': {'ar': 'الاسم', 'en': 'Full name'},
+  'continueGoogle': {'ar': 'الدخول بحساب جوجل', 'en': 'Continue with Google'},
+  'noAccount': {'ar': 'معندكش حساب؟ اعمل حساب', 'en': "Don't have an account? Sign up"},
+  'haveAccount': {'ar': 'عندك حساب؟ سجّل دخول', 'en': 'Already have an account? Log in'},
+  'checkEmail': {'ar': 'بعتنالك إيميل تأكيد، أكّد حسابك وبعدين سجّل دخول', 'en': 'We sent you a confirmation email. Confirm it, then log in.'},
+  'loginRequired': {'ar': 'لازم تسجّل دخول الأول', 'en': 'Please log in first'},
+  'loginToContinue': {'ar': 'سجّل دخول عشان تبيع وتكلم البايعين وتحفظ الإعلانات', 'en': 'Log in to sell, chat with sellers and save listings'},
+  'invalidEmail': {'ar': 'اكتب إيميل صحيح', 'en': 'Enter a valid email'},
+  'shortPassword': {'ar': 'كلمة السر 6 حروف على الأقل', 'en': 'Password must be at least 6 characters'},
+  'or': {'ar': 'أو', 'en': 'or'},
+
+  // Home
+  'searchHint': {'ar': 'دوّر على قطعة... مثلاً: رادياتير فيرنا', 'en': 'Search a part... e.g. Verna radiator'},
+  'categories': {'ar': 'الأقسام', 'en': 'Categories'},
+  'latest': {'ar': 'أحدث الإعلانات', 'en': 'Latest listings'},
+  'noListings': {'ar': 'مفيش إعلانات لسه', 'en': 'No listings yet'},
+  'noResults': {'ar': 'مفيش نتايج، جرّب تغيّر البحث أو الفلاتر', 'en': 'No results. Try changing your search or filters.'},
+  'retry': {'ar': 'حاول تاني', 'en': 'Retry'},
+  'error': {'ar': 'حصلت مشكلة', 'en': 'Something went wrong'},
+  'all': {'ar': 'الكل', 'en': 'All'},
+
+  // Filters
+  'filters': {'ar': 'الفلاتر', 'en': 'Filters'},
+  'apply': {'ar': 'تطبيق', 'en': 'Apply'},
+  'reset': {'ar': 'مسح', 'en': 'Reset'},
+  'category': {'ar': 'القسم', 'en': 'Category'},
+  'make': {'ar': 'الماركة', 'en': 'Make'},
+  'model': {'ar': 'الموديل', 'en': 'Model'},
+  'year': {'ar': 'سنة الصنع', 'en': 'Year'},
+  'yearFrom': {'ar': 'من سنة', 'en': 'Year from'},
+  'yearTo': {'ar': 'لحد سنة', 'en': 'Year to'},
+  'condition': {'ar': 'الحالة', 'en': 'Condition'},
+  'new': {'ar': 'جديد', 'en': 'New'},
+  'used': {'ar': 'مستعمل', 'en': 'Used'},
+  'priceMin': {'ar': 'أقل سعر', 'en': 'Min price'},
+  'priceMax': {'ar': 'أعلى سعر', 'en': 'Max price'},
+  'governorate': {'ar': 'المحافظة', 'en': 'Governorate'},
+  'sortBy': {'ar': 'الترتيب', 'en': 'Sort by'},
+  'sortNewest': {'ar': 'الأحدث', 'en': 'Newest'},
+  'sortPriceLow': {'ar': 'السعر: الأقل', 'en': 'Price: low to high'},
+  'sortPriceHigh': {'ar': 'السعر: الأعلى', 'en': 'Price: high to low'},
+  'any': {'ar': 'أي', 'en': 'Any'},
+
+  // Listing
+  'currency': {'ar': 'ج.م', 'en': 'EGP'},
+  'description': {'ar': 'الوصف', 'en': 'Description'},
+  'fits': {'ar': 'تركب على', 'en': 'Fits'},
+  'seller': {'ar': 'البايع', 'en': 'Seller'},
+  'chatSeller': {'ar': 'كلّم البايع', 'en': 'Chat with seller'},
+  'whatsapp': {'ar': 'واتساب', 'en': 'WhatsApp'},
+  'call': {'ar': 'اتصال', 'en': 'Call'},
+  'report': {'ar': 'إبلاغ عن الإعلان', 'en': 'Report listing'},
+  'reportReason': {'ar': 'سبب الإبلاغ', 'en': 'Reason'},
+  'reportSent': {'ar': 'شكراً، هنراجع الإعلان', 'en': 'Thanks, we will review this listing'},
+  'send': {'ar': 'إرسال', 'en': 'Send'},
+  'cancel': {'ar': 'إلغاء', 'en': 'Cancel'},
+  'sold': {'ar': 'اتباع', 'en': 'Sold'},
+  'yourListing': {'ar': 'ده إعلانك', 'en': 'This is your listing'},
+  'postedAgo': {'ar': 'اتنشر', 'en': 'Posted'},
+  'share': {'ar': 'مشاركة', 'en': 'Share'},
+
+  // Add / edit listing
+  'addListing': {'ar': 'أضف إعلان', 'en': 'New listing'},
+  'editListing': {'ar': 'تعديل الإعلان', 'en': 'Edit listing'},
+  'photos': {'ar': 'الصور', 'en': 'Photos'},
+  'addPhotos': {'ar': 'ضيف صور (لحد 6)', 'en': 'Add photos (up to 6)'},
+  'camera': {'ar': 'الكاميرا', 'en': 'Camera'},
+  'gallery': {'ar': 'المعرض', 'en': 'Gallery'},
+  'partName': {'ar': 'اسم القطعة', 'en': 'Part name'},
+  'price': {'ar': 'السعر', 'en': 'Price'},
+  'publish': {'ar': 'انشر الإعلان', 'en': 'Publish'},
+  'saveChanges': {'ar': 'احفظ التعديلات', 'en': 'Save changes'},
+  'required': {'ar': 'مطلوب', 'en': 'Required'},
+  'needPhoto': {'ar': 'ضيف صورة واحدة على الأقل', 'en': 'Add at least one photo'},
+  'published': {'ar': 'الإعلان اتنشر', 'en': 'Listing published'},
+  'saved': {'ar': 'اتحفظ', 'en': 'Saved'},
+  'uploading': {'ar': 'بنرفع الصور...', 'en': 'Uploading photos...'},
+  'optional': {'ar': 'اختياري', 'en': 'optional'},
+
+  // Account
+  'myListings': {'ar': 'إعلاناتي', 'en': 'My listings'},
+  'favorites': {'ar': 'المفضلة', 'en': 'Favorites'},
+  'editProfile': {'ar': 'تعديل البيانات', 'en': 'Edit profile'},
+  'phone': {'ar': 'رقم الموبايل (واتساب)', 'en': 'Mobile (WhatsApp)'},
+  'language': {'ar': 'اللغة', 'en': 'Language'},
+  'arabic': {'ar': 'العربية', 'en': 'العربية'},
+  'english': {'ar': 'English', 'en': 'English'},
+  'markSold': {'ar': 'علّم كمباع', 'en': 'Mark as sold'},
+  'markActive': {'ar': 'رجّعه متاح', 'en': 'Mark as available'},
+  'edit': {'ar': 'تعديل', 'en': 'Edit'},
+  'delete': {'ar': 'حذف', 'en': 'Delete'},
+  'deleteConfirm': {'ar': 'متأكد إنك عايز تحذف الإعلان؟', 'en': 'Delete this listing?'},
+  'noFavorites': {'ar': 'لسه محفظتش أي إعلان', 'en': 'No saved listings yet'},
+  'noMyListings': {'ar': 'لسه منزلتش إعلانات', 'en': "You haven't posted anything yet"},
+  'privacyPolicy': {'ar': 'سياسة الخصوصية', 'en': 'Privacy policy'},
+
+  // Chat
+  'noChats': {'ar': 'مفيش محادثات لسه', 'en': 'No conversations yet'},
+  'typeMessage': {'ar': 'اكتب رسالة...', 'en': 'Type a message...'},
+  'isStillAvailable': {'ar': 'السلام عليكم، القطعة لسه متاحة؟', 'en': 'Hi, is this part still available?'},
+
+  // Time
+  'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
+  'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},
+  'hoursAgo': {'ar': 'من {n} ساعة', 'en': '{n}h ago'},
+  'daysAgo': {'ar': 'من {n} يوم', 'en': '{n}d ago'},
+};
+
+extension Tr on BuildContext {
+  String tr(String key, {Map<String, String>? args}) {
+    final lang = AppState.of(this).locale.languageCode;
+    var s = _strings[key]?[lang] ?? _strings[key]?['en'] ?? key;
+    args?.forEach((k, v) => s = s.replaceAll('{$k}', v));
+    return s;
+  }
+
+  bool get isAr => AppState.of(this).locale.languageCode == 'ar';
+
+  /// Picks the Arabic or English column of a lookup row.
+  String pick(String? ar, String? en) => (isAr ? ar : en) ?? ar ?? en ?? '';
+
+  String timeAgo(DateTime t) {
+    final d = DateTime.now().difference(t.toLocal());
+    if (d.inMinutes < 1) return tr('justNow');
+    if (d.inHours < 1) return tr('minutesAgo', args: {'n': '${d.inMinutes}'});
+    if (d.inDays < 1) return tr('hoursAgo', args: {'n': '${d.inHours}'});
+    return tr('daysAgo', args: {'n': '${d.inDays}'});
+  }
+}
+
+/// Egypt's 27 governorates (key, Arabic, English).
+const governorates = <(String, String, String)>[
+  ('cairo', 'القاهرة', 'Cairo'),
+  ('giza', 'الجيزة', 'Giza'),
+  ('alexandria', 'الإسكندرية', 'Alexandria'),
+  ('qalyubia', 'القليوبية', 'Qalyubia'),
+  ('sharqia', 'الشرقية', 'Sharqia'),
+  ('dakahlia', 'الدقهلية', 'Dakahlia'),
+  ('gharbia', 'الغربية', 'Gharbia'),
+  ('monufia', 'المنوفية', 'Monufia'),
+  ('beheira', 'البحيرة', 'Beheira'),
+  ('kafr_el_sheikh', 'كفر الشيخ', 'Kafr El Sheikh'),
+  ('damietta', 'دمياط', 'Damietta'),
+  ('port_said', 'بورسعيد', 'Port Said'),
+  ('ismailia', 'الإسماعيلية', 'Ismailia'),
+  ('suez', 'السويس', 'Suez'),
+  ('faiyum', 'الفيوم', 'Faiyum'),
+  ('beni_suef', 'بني سويف', 'Beni Suef'),
+  ('minya', 'المنيا', 'Minya'),
+  ('asyut', 'أسيوط', 'Asyut'),
+  ('sohag', 'سوهاج', 'Sohag'),
+  ('qena', 'قنا', 'Qena'),
+  ('luxor', 'الأقصر', 'Luxor'),
+  ('aswan', 'أسوان', 'Aswan'),
+  ('red_sea', 'البحر الأحمر', 'Red Sea'),
+  ('new_valley', 'الوادي الجديد', 'New Valley'),
+  ('matrouh', 'مطروح', 'Matrouh'),
+  ('north_sinai', 'شمال سيناء', 'North Sinai'),
+  ('south_sinai', 'جنوب سيناء', 'South Sinai'),
+];
+
+String governorateName(BuildContext context, String? key) {
+  if (key == null) return '';
+  for (final g in governorates) {
+    if (g.$1 == key) return context.pick(g.$2, g.$3);
+  }
+  return key;
+}

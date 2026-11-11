@@ -1,0 +1,338 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../l10n/strings.dart';
+import '../models.dart';
+import '../repo.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'chat_screen.dart';
+import 'edit_listing_screen.dart';
+import 'shell.dart';
+
+class ListingScreen extends StatefulWidget {
+  final int listingId;
+  const ListingScreen({super.key, required this.listingId});
+  @override
+  State<ListingScreen> createState() => _ListingScreenState();
+}
+
+class _ListingScreenState extends State<ListingScreen> {
+  Listing? _l;
+  Object? _error;
+  bool _fav = false;
+  int _photo = 0;
+  bool _opening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await Repo.fetchListing(widget.listingId);
+      final favs = await Repo.favoriteIds();
+      if (!mounted) return;
+      setState(() {
+        _l = l;
+        _fav = favs.contains(l.id);
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Future<void> _toggleFav() async {
+    if (!await requireAuth(context)) return;
+    final next = !_fav;
+    setState(() => _fav = next);
+    try {
+      await Repo.setFavorite(_l!.id, next);
+    } catch (_) {
+      if (mounted) setState(() => _fav = !next);
+    }
+  }
+
+  Future<void> _chat() async {
+    if (!await requireAuth(context)) return;
+    if (myId == _l!.sellerId) return;
+    setState(() => _opening = true);
+    try {
+      final convId = await Repo.openConversation(_l!);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ChatScreen(conversationId: convId, draft: context.tr('isStillAvailable')),
+      ));
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  /// Egyptian numbers like 010xxxxxxxx → 2010xxxxxxxx for wa.me links.
+  String _intlPhone(String raw) {
+    var p = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (p.startsWith('00')) p = p.substring(2);
+    if (p.startsWith('0')) p = '20${p.substring(1)}';
+    return p;
+  }
+
+  Future<void> _whatsapp() async {
+    final l = _l!;
+    final text = Uri.encodeComponent('${context.tr('isStillAvailable')}\n${l.title}');
+    await launchUrl(Uri.parse('https://wa.me/${_intlPhone(l.seller!.phone!)}?text=$text'),
+        mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _call() => launchUrl(Uri(scheme: 'tel', path: _l!.seller!.phone));
+
+  Future<void> _report() async {
+    if (!await requireAuth(context)) return;
+    if (!mounted) return;
+    final ctrl = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.tr('report')),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 3,
+          decoration: InputDecoration(hintText: context.tr('reportReason')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(context.tr('send'))),
+        ],
+      ),
+    );
+    if (reason == null) return;
+    try {
+      await Repo.report(_l!.id, reason);
+      if (mounted) showSnack(context, context.tr('reportSent'));
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = _l;
+    if (l == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: _error == null
+            ? const Center(child: CircularProgressIndicator())
+            : EmptyState(
+                icon: Icons.error_outline,
+                text: context.tr('error'),
+                action: OutlinedButton(onPressed: _load, child: Text(context.tr('retry'))),
+              ),
+      );
+    }
+
+    final mine = myId == l.sellerId;
+    final car = [context.pick(l.makeAr, l.makeEn), l.modelName ?? ''].where((s) => s.isNotEmpty).join(' ');
+    final years = switch ((l.yearFrom, l.yearTo)) {
+      (int a, int b) when a == b => '$a',
+      (int a, int b) => '$a – $b',
+      (int a, null) => '$a',
+      (null, int b) => '$b',
+      _ => '',
+    };
+    final hasPhone = (l.seller?.phone ?? '').isNotEmpty;
+
+    return Scaffold(
+      body: CustomScrollView(slivers: [
+        SliverAppBar(
+          expandedHeight: MediaQuery.of(context).size.width * 0.85,
+          pinned: true,
+          backgroundColor: Colors.white,
+          actions: [
+            IconButton.filledTonal(
+              onPressed: _toggleFav,
+              icon: Icon(_fav ? Icons.favorite : Icons.favorite_border, color: _fav ? Colors.red : null),
+            ),
+            PopupMenuButton<String>(
+              onSelected: (v) {
+                if (v == 'report') _report();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'report', child: Text(context.tr('report'))),
+              ],
+            ),
+          ],
+          flexibleSpace: FlexibleSpaceBar(
+            background: Stack(fit: StackFit.expand, children: [
+              PageView.builder(
+                itemCount: l.images.isEmpty ? 1 : l.images.length,
+                onPageChanged: (i) => setState(() => _photo = i),
+                itemBuilder: (_, i) => GestureDetector(
+                  onTap: l.images.isEmpty
+                      ? null
+                      : () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => _PhotoViewer(urls: l.images, initial: i),
+                          )),
+                  child: NetImage(l.images.isEmpty ? null : l.images[i]),
+                ),
+              ),
+              if (l.images.length > 1)
+                Positioned(
+                  bottom: 12,
+                  left: 0,
+                  right: 0,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < l.images.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: i == _photo ? 18 : 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: i == _photo ? AppColors.primary : Colors.white70,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(formatPrice(context, l.price),
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                ),
+                if (l.isSold)
+                  Chip(label: Text(context.tr('sold')), backgroundColor: Colors.grey.shade300),
+              ]),
+              Text(l.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                ConditionBadge(l.condition),
+                if (l.categoryAr != null) _Info(Icons.category_outlined, context.pick(l.categoryAr, l.categoryEn)),
+                if (l.governorate != null) _Info(Icons.place_outlined, governorateName(context, l.governorate)),
+                _Info(Icons.schedule, context.timeAgo(l.createdAt)),
+              ]),
+              if (car.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                  child: Row(children: [
+                    const Icon(Icons.directions_car_outlined, color: AppColors.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(context.tr('fits'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                        Text('$car ${years.isEmpty ? '' : '($years)'}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ],
+              if ((l.description ?? '').isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(context.tr('description'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(l.description!, style: const TextStyle(height: 1.6)),
+              ],
+              const SizedBox(height: 16),
+              Text(context.tr('seller'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundImage: l.seller?.avatarUrl == null ? null : NetworkImage(l.seller!.avatarUrl!),
+                  child: l.seller?.avatarUrl == null ? const Icon(Icons.person) : null,
+                ),
+                title: Text(l.seller?.name ?? '—', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: l.seller?.city == null ? null : Text(governorateName(context, l.seller!.city)),
+              ),
+              const SizedBox(height: 80),
+            ]),
+          ),
+        ),
+      ]),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          decoration: BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Colors.grey.shade200))),
+          child: mine
+              ? FilledButton.icon(
+                  onPressed: () async {
+                    await Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => EditListingScreen(listingId: l.id)));
+                    _load();
+                  },
+                  icon: const Icon(Icons.edit),
+                  label: Text(context.tr('edit')),
+                )
+              : Row(children: [
+                  Expanded(
+                    flex: 3,
+                    child: FilledButton.icon(
+                      onPressed: _opening || l.isSold ? null : _chat,
+                      icon: const Icon(Icons.chat_bubble_outline),
+                      label: Text(context.tr('chatSeller')),
+                    ),
+                  ),
+                  if (hasPhone) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: OutlinedButton.icon(
+                        onPressed: _whatsapp,
+                        style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF128C7E)),
+                        icon: const Icon(Icons.chat),
+                        label: Text(context.tr('whatsapp')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.outlined(onPressed: _call, icon: const Icon(Icons.call)),
+                  ],
+                ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _Info extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _Info(this.icon, this.text);
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 15, color: Colors.grey.shade600),
+        const SizedBox(width: 3),
+        Text(text, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+      ]);
+}
+
+class _PhotoViewer extends StatelessWidget {
+  final List<String> urls;
+  final int initial;
+  const _PhotoViewer({required this.urls, required this.initial});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+        body: PageView.builder(
+          controller: PageController(initialPage: initial),
+          itemCount: urls.length,
+          itemBuilder: (_, i) => InteractiveViewer(child: Center(child: NetImage(urls[i], fit: BoxFit.contain))),
+        ),
+      );
+}

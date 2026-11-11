@@ -1,0 +1,44 @@
+# Builds an installable APK on every push to main (free on GitHub Actions).
+# Add two repository secrets first: Settings → Secrets and variables → Actions
+#   SUPABASE_URL, SUPABASE_ANON_KEY   (optional: GOOGLE_WEB_CLIENT_ID)
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Generates the Android project files (Gradle, MainActivity, icons) the first time.
+      - name: Create Android scaffolding
+        run: flutter create . --org com.qetaatak --project-name qetaatak --platforms android
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+
+      - name: Build APK
+        run: >
+          flutter build apk --release
+          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+          --dart-define=GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qetaatak-apk
+          path: build/app/outputs/flutter-apk/app-release.apk

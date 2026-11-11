@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../app_state.dart';
+import '../config.dart';
+import '../l10n/strings.dart';
+import '../repo.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _signup = false;
+  bool _busy = false;
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    try {
+      if (_signup) {
+        final res = await db.auth.signUp(
+          email: _email.text.trim(),
+          password: _password.text,
+          data: {'full_name': _name.text.trim()},
+        );
+        if (res.session == null) {
+          if (mounted) {
+            showSnack(context, context.tr('checkEmail'));
+            setState(() => _signup = false);
+          }
+          return;
+        }
+      } else {
+        await db.auth.signInWithPassword(email: _email.text.trim(), password: _password.text);
+      }
+      if (mounted) Navigator.pop(context, true);
+    } on AuthException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr('error'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _google() async {
+    setState(() => _busy = true);
+    try {
+      final google = GoogleSignIn(serverClientId: AppConfig.googleWebClientId, scopes: const ['email', 'profile']);
+      final account = await google.signIn();
+      if (account == null) return; // user cancelled
+      final auth = await account.authentication;
+      if (auth.idToken == null) throw 'No ID token';
+      await db.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: auth.idToken!,
+        accessToken: auth.accessToken,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showSnack(context, '${context.tr('error')}: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppState.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        actions: [
+          TextButton.icon(
+            onPressed: app.toggle,
+            icon: const Icon(Icons.language),
+            label: Text(context.isAr ? 'English' : 'العربية'),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Form(
+          key: _form,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            children: [
+              const Icon(Icons.settings_suggest_rounded, size: 72, color: AppColors.primary),
+              const SizedBox(height: 8),
+              Text(context.tr('appName'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
+              Text(context.tr('loginToContinue'),
+                  textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700)),
+              const SizedBox(height: 28),
+              if (_signup) ...[
+                TextFormField(
+                  controller: _name,
+                  decoration: InputDecoration(labelText: context.tr('fullName'), prefixIcon: const Icon(Icons.person_outline)),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? context.tr('required') : null,
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(labelText: context.tr('email'), prefixIcon: const Icon(Icons.mail_outline)),
+                validator: (v) => (v == null || !v.contains('@')) ? context.tr('invalidEmail') : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _password,
+                obscureText: _obscure,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(
+                  labelText: context.tr('password'),
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ),
+                validator: (v) => (v == null || v.length < 6) ? context.tr('shortPassword') : null,
+                onFieldSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: _busy ? null : _submit,
+                child: _busy
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : Text(context.tr(_signup ? 'signup' : 'login')),
+              ),
+              TextButton(
+                onPressed: _busy ? null : () => setState(() => _signup = !_signup),
+                child: Text(context.tr(_signup ? 'haveAccount' : 'noAccount')),
+              ),
+              if (AppConfig.googleWebClientId.isNotEmpty) ...[
+                Row(children: [
+                  const Expanded(child: Divider()),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(context.tr('or'))),
+                  const Expanded(child: Divider()),
+                ]),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _google,
+                  icon: const Icon(Icons.g_mobiledata, size: 32),
+                  label: Text(context.tr('continueGoogle')),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

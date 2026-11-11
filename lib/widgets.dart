@@ -1,0 +1,215 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import 'l10n/strings.dart';
+import 'models.dart';
+import 'theme.dart';
+
+String formatPrice(BuildContext context, num price) {
+  final f = NumberFormat.decimalPattern(context.isAr ? 'ar_EG' : 'en');
+  return '${f.format(price)} ${context.tr('currency')}';
+}
+
+class NetImage extends StatelessWidget {
+  final String? url;
+  final BoxFit fit;
+  const NetImage(this.url, {super.key, this.fit = BoxFit.cover});
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = Container(
+      color: Colors.grey.shade200,
+      alignment: Alignment.center,
+      child: Icon(Icons.settings_outlined, color: Colors.grey.shade400, size: 36),
+    );
+    if (url == null) return placeholder;
+    return CachedNetworkImage(
+      imageUrl: url!,
+      fit: fit,
+      placeholder: (_, __) => placeholder,
+      errorWidget: (_, __, ___) => placeholder,
+    );
+  }
+}
+
+class ConditionBadge extends StatelessWidget {
+  final String condition;
+  const ConditionBadge(this.condition, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isNew = condition == 'new';
+    final c = isNew ? AppColors.fresh : AppColors.used;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
+      child: Text(context.tr(isNew ? 'new' : 'used'),
+          style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+/// Grid card used across home, search, favorites.
+class ListingCard extends StatelessWidget {
+  final Listing listing;
+  final VoidCallback onTap;
+  const ListingCard({super.key, required this.listing, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = listing;
+    final car = [context.pick(l.makeAr, l.makeEn), l.modelName ?? ''].where((s) => s.isNotEmpty).join(' ');
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AspectRatio(
+              aspectRatio: 1.15,
+              child: Stack(fit: StackFit.expand, children: [
+                NetImage(l.cover),
+                if (l.isSold)
+                  Container(
+                    color: Colors.black45,
+                    alignment: Alignment.center,
+                    child: Text(context.tr('sold'),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 18)),
+                  ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(formatPrice(context, l.price),
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                  Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  if (car.isNotEmpty)
+                    Text(car, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  const SizedBox(height: 4),
+                  Row(children: [
+                    ConditionBadge(l.condition),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(governorateName(context, l.governorate),
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+const listingGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
+  crossAxisCount: 2,
+  mainAxisSpacing: 12,
+  crossAxisSpacing: 12,
+  childAspectRatio: 0.62,
+);
+
+class EmptyState extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Widget? action;
+  const EmptyState({super.key, required this.icon, required this.text, this.action});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 56, color: Colors.grey.shade400),
+            const SizedBox(height: 12),
+            Text(text, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700)),
+            if (action != null) ...[const SizedBox(height: 16), action!],
+          ]),
+        ),
+      );
+}
+
+void showSnack(BuildContext context, String msg) =>
+    ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(msg)));
+
+/// Generic searchable picker sheet: returns the chosen value or null.
+Future<T?> pickFromList<T>(
+  BuildContext context, {
+  required String title,
+  required List<T> items,
+  required String Function(T) label,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) {
+      var filter = '';
+      return StatefulBuilder(builder: (ctx, setS) {
+        final shown = items.where((e) => label(e).toLowerCase().contains(filter.toLowerCase())).toList();
+        return SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.75,
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(title, style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            ),
+            if (items.length > 8)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: TextField(
+                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search), isDense: true),
+                  onChanged: (v) => setS(() => filter = v),
+                ),
+              ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: shown.length,
+                itemBuilder: (_, i) => ListTile(
+                  title: Text(label(shown[i])),
+                  onTap: () => Navigator.pop(ctx, shown[i]),
+                ),
+              ),
+            ),
+          ]),
+        );
+      });
+    },
+  );
+}
+
+/// A tappable field that opens [pickFromList].
+class PickerField extends StatelessWidget {
+  final String label;
+  final String? value;
+  final VoidCallback? onTap;
+  final VoidCallback? onClear;
+  const PickerField({super.key, required this.label, this.value, this.onTap, this.onClear});
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: InputDecorator(
+          isEmpty: value == null,
+          decoration: InputDecoration(
+            labelText: label,
+            enabled: onTap != null,
+            suffixIcon: value != null && onClear != null
+                ? IconButton(icon: const Icon(Icons.close, size: 18), onPressed: onClear)
+                : const Icon(Icons.keyboard_arrow_down),
+          ),
+          child: Text(value ?? ''),
+        ),
+      );
+}

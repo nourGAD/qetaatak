@@ -1,0 +1,104 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../l10n/strings.dart';
+import '../repo.dart';
+import 'account_screen.dart';
+import 'auth_screen.dart';
+import 'chats_screen.dart';
+import 'edit_listing_screen.dart';
+import 'home_screen.dart';
+import 'search_screen.dart';
+
+/// Pushes the login screen if needed. Returns true when the user is logged in.
+Future<bool> requireAuth(BuildContext context) async {
+  if (myId != null) return true;
+  final ok = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(builder: (_) => const AuthScreen(), fullscreenDialog: true),
+  );
+  return ok == true && myId != null;
+}
+
+class Shell extends StatefulWidget {
+  const Shell({super.key});
+
+  static ShellState? of(BuildContext context) => context.findAncestorStateOfType<ShellState>();
+
+  @override
+  State<Shell> createState() => ShellState();
+}
+
+class ShellState extends State<Shell> {
+  int _index = 0;
+  final _searchKey = GlobalKey<SearchScreenState>();
+  late final StreamSubscription<AuthState> _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // Rebuild tabs (chats / account) when the user logs in or out.
+    _authSub = db.auth.onAuthStateChange.listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub.cancel();
+    super.dispose();
+  }
+
+  /// Jump to the search tab with a query and/or category preselected.
+  void openSearch({String? query, int? categoryId}) {
+    setState(() => _index = 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _searchKey.currentState?.applyExternal(query: query, categoryId: categoryId);
+    });
+  }
+
+  Future<void> _onTap(int i) async {
+    if (i == 2) {
+      if (!await requireAuth(context)) return;
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditListingScreen()));
+      return;
+    }
+    setState(() => _index = i);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _index,
+        children: [
+          const HomeScreen(),
+          SearchScreen(key: _searchKey),
+          const SizedBox.shrink(), // "Sell" opens a full screen instead
+          ChatsScreen(key: ValueKey('chats-$myId')),
+          AccountScreen(key: ValueKey('account-$myId')),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: _onTap,
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: context.tr('home')),
+          NavigationDestination(icon: const Icon(Icons.search), label: context.tr('search')),
+          NavigationDestination(
+            icon: CircleAvatar(
+              radius: 18,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              child: const Icon(Icons.add, color: Colors.white),
+            ),
+            label: context.tr('sell'),
+          ),
+          NavigationDestination(icon: const Icon(Icons.chat_bubble_outline), selectedIcon: const Icon(Icons.chat_bubble), label: context.tr('chats')),
+          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: context.tr('account')),
+        ],
+      ),
+    );
+  }
+}
