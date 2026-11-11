@@ -128,7 +128,8 @@ class _ListingScreenState extends State<ListingScreen> {
             ? const Center(child: CircularProgressIndicator())
             : EmptyState(
                 icon: Icons.error_outline,
-                text: context.tr('error'),
+                // Show the technical reason in small print to make bug reports easier.
+                text: '${context.tr('error')}\n\n${_error.toString().split('\n').first}',
                 action: OutlinedButton(onPressed: _load, child: Text(context.tr('retry'))),
               ),
       );

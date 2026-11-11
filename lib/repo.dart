@@ -68,7 +68,10 @@ class Repo {
 
   static Future<Listing> fetchListing(int id) async {
     // Phone numbers are only readable by logged-in users (enforced in the database too).
-    final seller = myId == null ? 'profiles(id, name, city, avatar_url)' : 'profiles(id, name, phone, city, avatar_url)';
+    // The FK hint is required: listings ↔ profiles are also linked through
+    // `conversations`, which makes a plain `profiles(...)` embed ambiguous.
+    const rel = 'profiles!listings_seller_id_fkey';
+    final seller = myId == null ? '$rel(id, name, city, avatar_url)' : '$rel(id, name, phone, city, avatar_url)';
     final row = await db
         .from('listings')
         .select('$_listingSelect, $seller')
