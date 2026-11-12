@@ -8,6 +8,7 @@ import '../l10n/strings.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'otp_screens.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -43,10 +44,12 @@ class _AuthScreenState extends State<AuthScreen> {
           data: {'full_name': _name.text.trim()},
         );
         if (res.session == null) {
-          if (mounted) {
-            showSnack(context, context.tr('checkEmail'));
-            setState(() => _signup = false);
-          }
+          // "Confirm email" is on: ask for the code that was emailed.
+          if (!mounted) return;
+          final ok = await Navigator.of(context).push<bool>(
+            MaterialPageRoute(builder: (_) => VerifyEmailScreen(email: _email.text.trim())),
+          );
+          if (ok == true && mounted) Navigator.pop(context, true);
           return;
         }
       } else {
@@ -141,7 +144,22 @@ class _AuthScreenState extends State<AuthScreen> {
                 validator: (v) => (v == null || v.length < 6) ? context.tr('shortPassword') : null,
                 onFieldSubmitted: (_) => _submit(),
               ),
-              const SizedBox(height: 20),
+              if (!_signup)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                              builder: (_) => ForgotPasswordScreen(initialEmail: _email.text.trim()),
+                            ));
+                            if (ok == true && context.mounted) Navigator.pop(context, true);
+                          },
+                    child: Text(context.tr('forgotPassword')),
+                  ),
+                ),
+              const SizedBox(height: 12),
               FilledButton(
                 onPressed: _busy ? null : _submit,
                 child: _busy
