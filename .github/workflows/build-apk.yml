@@ -35,6 +35,13 @@ jobs:
       - name: Create Android scaffolding
         run: flutter create . --org com.qetaatak --project-name qetaatak --platforms android
 
+      # Package name registered in Google Play Console. It can never change after the
+      # first upload, so it is pinned here (the Kotlin namespace can stay as generated).
+      - name: Set application ID
+        run: |
+          sed -i -E 's/applicationId = "[^"]+"/applicationId = "com.Qetaatak"/' android/app/build.gradle.kts
+          grep -n 'applicationId' android/app/build.gradle.kts
+
       # Release builds run Android lint over every plugin, and lint sometimes crashes
       # on third-party plugin code (e.g. google_sign_in_android). It isn't needed for the build.
       - name: Skip Android release lint
