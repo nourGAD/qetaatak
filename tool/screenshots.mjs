@@ -1,0 +1,85 @@
+// Captures raw app screenshots for the Play Store (1080x2160, 1:2 ratio).
+// Run by .github/workflows/screenshots.yml against the Flutter web build.
+import { chromium } from 'playwright';
+import { mkdirSync } from 'fs';
+
+const OUT = 'store/screenshots/raw';
+mkdirSync(OUT, { recursive: true });
+
+const browser = await chromium.launch();
+const page = await browser.newPage({
+  viewport: { width: 400, height: 800 },
+  deviceScaleFactor: 2.7,
+  isMobile: true,
+  hasTouch: true,
+  locale: 'ar-EG',
+});
+page.on('console', (m) => console.log('[app]', m.text()));
+
+const wait = (ms) => page.waitForTimeout(ms);
+const shot = async (name) => {
+  await wait(2500);
+  await page.screenshot({ path: `${OUT}/${name}.png` });
+  console.log('saved', name);
+};
+
+// Flutter web only exposes text to the DOM after semantics is switched on.
+async function enableSemantics() {
+  try {
+    await page.locator('flt-semantics-placeholder').click({ force: true, timeout: 5000 });
+    await wait(800);
+  } catch (e) {
+    console.log('semantics placeholder not found', e.message);
+  }
+}
+
+async function tap(textOrRegex, label) {
+  try {
+    await page.getByText(textOrRegex).first().click({ timeout: 6000 });
+    return true;
+  } catch {
+    try {
+      await page.getByRole('button', { name: textOrRegex }).first().click({ timeout: 4000 });
+      return true;
+    } catch (e) {
+      console.log('could not tap', label ?? String(textOrRegex));
+      return false;
+    }
+  }
+}
+
+await page.goto('http://localhost:8080/', { waitUntil: 'networkidle' });
+await wait(9000); // app boot + fonts + first data load
+await enableSemantics();
+await shot('01-home');
+
+// Listing details: tap the first price on the home grid.
+if (await tap(/ج\.م/, 'first listing')) {
+  await wait(3000);
+  await shot('02-listing');
+  await page.goBack().catch(() => {});
+  await tap(/رجوع|Back/, 'back');
+  await page.keyboard.press('Escape').catch(() => {});
+  await wait(1500);
+}
+
+// Search tab + filters sheet.
+if (await tap('بحث', 'search tab')) {
+  await wait(3000);
+  await shot('03-search');
+  if (await tap('الفلاتر', 'filters')) {
+    await shot('04-filters');
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.mouse.click(200, 60);
+    await wait(1000);
+  }
+}
+
+// Account tab → login screen.
+if (await tap('حسابي', 'account tab')) {
+  await wait(1500);
+  if (await tap('تسجيل الدخول', 'login button')) await shot('05-login');
+  else await shot('05-account');
+}
+
+await browser.close();

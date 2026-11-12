@@ -1,0 +1,90 @@
+=====================================================================
+قطعتك – بيانات صفحة جوجل بلاي (انسخ كل خانة في مكانها)
+=====================================================================
+
+----- Store settings -----
+App category : Auto & Vehicles
+Contact email: nour0gad@gmail.com
+Privacy policy URL      : https://nourgad.github.io/portfolio/qetaatak/privacy.html
+Delete account URL      : https://nourgad.github.io/portfolio/qetaatak/privacy.html#delete-account
+
+=====================================================================
+ARABIC (ar) — Default language
+=====================================================================
+
+App name (max 30):
+قطعتك - قطع غيار العربيات
+
+Short description (max 80):
+بيع واشتري قطع غيار العربيات الجديدة والمستعملة في مصر بسهولة
+
+Full description (max 4000):
+قطعتك هو المكان اللي بتلاقي فيه أي قطعة غيار لعربيتك، جديدة أو مستعملة، من ناس وتجار في كل محافظات مصر.
+
+🔍 دوّر بسهولة
+• ابحث باسم القطعة
+• فلتر بالماركة والموديل وسنة الصنع
+• فلتر بالقسم: موتور، فتيس، عفشة، فرامل، كهرباء، صاج، وغيرهم
+• فلتر بالسعر والمحافظة، واختار جديد أو مستعمل
+
+💰 بيع في دقيقة
+• صوّر القطعة واكتب سعرها ونزّل إعلانك ببلاش
+• حدّد العربيات اللي القطعة بتركب عليها
+• عدّل إعلانك أو علّمه كمباع في أي وقت
+
+💬 كلّم البايع على طول
+• شات مباشر جوه التطبيق
+• واتساب أو اتصال بضغطة واحدة
+
+🔔 نبّهني لما تنزل
+مش لاقي القطعة اللي محتاجها؟ اعمل تنبيه، وأول ما حد ينزّلها هيوصلك إيميل.
+
+⭐ والمزيد
+• احفظ الإعلانات اللي عجبتك في المفضلة
+• بلّغ عن أي إعلان مخالف
+• التطبيق بالعربي والإنجليزي
+
+حمّل قطعتك دلوقتي، ووفّر وقتك وفلوسك في التدوير على قطع الغيار.
+
+=====================================================================
+ENGLISH (en-US) — Translation
+=====================================================================
+
+App name (max 30):
+Qetaatak - Car Spare Parts
+
+Short description (max 80):
+Buy and sell new and used car spare parts in Egypt, easily and for free
+
+Full description:
+Qetaatak is the easiest way to find any spare part for your car, new or used, from people and dealers across Egypt.
+
+🔍 Find it fast
+• Search by part name
+• Filter by make, model and year
+• Filter by category: engine, transmission, suspension, brakes, electrical, body parts and more
+• Filter by price, governorate, and new or used
+
+💰 Sell in a minute
+• Snap a photo, set a price and post your listing for free
+• Choose which cars the part fits
+• Edit your listing or mark it as sold anytime
+
+💬 Contact sellers instantly
+• Built-in chat
+• One-tap WhatsApp or call
+
+🔔 Notify me
+Can't find the part you need? Set an alert and get an email as soon as someone posts it.
+
+⭐ And more
+• Save listings to your favorites
+• Report inappropriate listings
+• Arabic and English interface
+
+=====================================================================
+GRAPHICS (in this folder)
+=====================================================================
+App icon 512x512        : play-icon-512.png
+Feature graphic 1024x500: feature-graphic-1024x500.png
+Phone screenshots       : screenshots/

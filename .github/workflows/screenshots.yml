@@ -1,0 +1,50 @@
+# Takes Play Store screenshots of the real app (Flutter web build + headless Chrome)
+# and commits them to store/screenshots/. Run it from the Actions tab, or push a
+# change to .github/screenshots.trigger.
+name: Store screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/screenshots.trigger']
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build web version
+        run: |
+          flutter create . --org com.qetaatak --project-name qetaatak --platforms web
+          flutter pub get
+          flutter build web --release
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Take screenshots
+        run: |
+          npm i --no-save playwright@1
+          npx playwright install --with-deps chromium
+          (cd build/web && python3 -m http.server 8080 >/dev/null 2>&1 &)
+          sleep 2
+          node tool/screenshots.mjs
+
+      - name: Commit screenshots
+        run: |
+          git config user.name "Nour Gad"
+          git config user.email "nour0gad@gmail.com"
+          git add store/screenshots
+          git commit -m "Update store screenshots" || echo "no changes"
+          git push
