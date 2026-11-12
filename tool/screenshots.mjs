@@ -26,14 +26,16 @@ const shot = async (name) => {
 // Flutter web only exposes text to the DOM after semantics is switched on.
 async function enableSemantics() {
   try {
-    await page.locator('flt-semantics-placeholder').click({ force: true, timeout: 5000 });
+    // The placeholder sits off-screen, so click it from JS instead of with the mouse.
+    await page.locator('flt-semantics-placeholder').evaluate((el) => el.click(), null, { timeout: 5000 });
     await wait(800);
   } catch (e) {
     console.log('semantics placeholder not found', e.message);
   }
 }
 
-async function tap(textOrRegex, label) {
+// Falls back to fixed coordinates (400x800 viewport, Arabic RTL layout) when text lookup fails.
+async function tap(textOrRegex, label, xy) {
   try {
     await page.getByText(textOrRegex).first().click({ timeout: 6000 });
     return true;
@@ -42,6 +44,11 @@ async function tap(textOrRegex, label) {
       await page.getByRole('button', { name: textOrRegex }).first().click({ timeout: 4000 });
       return true;
     } catch (e) {
+      if (xy) {
+        await page.mouse.click(xy[0], xy[1]);
+        console.log('tapped by position', label);
+        return true;
+      }
       console.log('could not tap', label ?? String(textOrRegex));
       return false;
     }
@@ -54,20 +61,19 @@ await enableSemantics();
 await shot('01-home');
 
 // Listing details: tap the first price on the home grid.
-if (await tap(/ج\.م/, 'first listing')) {
+if (await tap(/ج\.م/, 'first listing', [295, 400])) {
   await wait(3000);
   await shot('02-listing');
-  await page.goBack().catch(() => {});
-  await tap(/رجوع|Back/, 'back');
-  await page.keyboard.press('Escape').catch(() => {});
+  // Back arrow (top-right in Arabic) of the listing screen.
+  await page.mouse.click(372, 28);
   await wait(1500);
 }
 
 // Search tab + filters sheet.
-if (await tap('بحث', 'search tab')) {
+if (await tap('بحث', 'search tab', [280, 765])) {
   await wait(3000);
   await shot('03-search');
-  if (await tap('الفلاتر', 'filters')) {
+  if (await tap('الفلاتر', 'filters', [40, 40])) {
     await shot('04-filters');
     await page.keyboard.press('Escape').catch(() => {});
     await page.mouse.click(200, 60);
@@ -76,7 +82,7 @@ if (await tap('بحث', 'search tab')) {
 }
 
 // Account tab → login screen.
-if (await tap('حسابي', 'account tab')) {
+if (await tap('حسابي', 'account tab', [40, 765])) {
   await wait(1500);
   if (await tap('تسجيل الدخول', 'login button')) await shot('05-login');
   else await shot('05-account');
