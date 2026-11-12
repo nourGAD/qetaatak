@@ -191,6 +191,25 @@ class Repo {
   static Future<void> updateProfile({String? name, String? phone, String? city}) =>
       db.from('profiles').update({'name': name, 'phone': phone, 'city': city}).eq('id', myId!);
 
+  /// Permanently deletes the user's account and everything they posted.
+  static Future<void> deleteAccount() async {
+    // Remove photo files first (database rows are removed by cascade).
+    for (final l in await myListings()) {
+      final prefix = '/${AppConfig.imagesBucket}/';
+      final paths = l.images
+          .map((u) => u.contains(prefix) ? Uri.decodeFull(u.split(prefix).last) : null)
+          .whereType<String>()
+          .toList();
+      if (paths.isNotEmpty) {
+        try {
+          await db.storage.from(AppConfig.imagesBucket).remove(paths);
+        } catch (_) {}
+      }
+    }
+    await db.rpc('delete_my_account');
+    await db.auth.signOut();
+  }
+
   static Future<void> setEmailOptOut(bool optOut) =>
       db.from('profiles').update({'email_opt_out': optOut}).eq('id', myId!);
 

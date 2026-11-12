@@ -129,6 +129,9 @@ const Map<String, Map<String, String>> _strings = {
   'deleteConfirm': {'ar': 'متأكد إنك عايز تحذف الإعلان؟', 'en': 'Delete this listing?'},
   'noFavorites': {'ar': 'لسه محفظتش أي إعلان', 'en': 'No saved listings yet'},
   'noMyListings': {'ar': 'لسه منزلتش إعلانات', 'en': "You haven't posted anything yet"},
+  'deleteAccount': {'ar': 'حذف الحساب', 'en': 'Delete account'},
+  'deleteAccountConfirm': {'ar': 'هيتم مسح حسابك وكل إعلاناتك ورسايلك نهائياً، ومش هتقدر ترجّعهم. متأكد؟', 'en': 'Your account, listings and messages will be permanently deleted. This cannot be undone. Are you sure?'},
+  'accountDeleted': {'ar': 'حسابك اتمسح', 'en': 'Your account was deleted'},
   'privacyPolicy': {'ar': 'سياسة الخصوصية', 'en': 'Privacy policy'},
 
   // Chat

@@ -1,6 +1,8 @@
-# Builds an installable APK on every push to main (free on GitHub Actions).
-# Add two repository secrets first: Settings → Secrets and variables → Actions
-#   SUPABASE_URL, SUPABASE_ANON_KEY   (optional: GOOGLE_WEB_CLIENT_ID)
+# Builds the app on every push to main (free on GitHub Actions).
+#  - Always: an installable APK (artifact "qetaatak-apk")
+#  - When the signing secrets exist: a signed AAB for Google Play (artifact "qetaatak-aab")
+# Signing secrets (Settings → Secrets and variables → Actions):
+#   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
 name: Build APK
 
 on:
@@ -11,6 +13,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,31 +28,68 @@ jobs:
           channel: stable
           cache: true
 
-      # Generates the Android project files (Gradle, MainActivity, icons) the first time.
+      # Generates the Android project files (Gradle, MainActivity) the first time.
       - name: Create Android scaffolding
         run: flutter create . --org com.qetaatak --project-name qetaatak --platforms android
 
       # Release builds run Android lint over every plugin, and lint sometimes crashes
-      # on third-party plugin code (e.g. google_sign_in_android). It isn't needed for the APK.
+      # on third-party plugin code (e.g. google_sign_in_android). It isn't needed for the build.
       - name: Skip Android release lint
         run: |
-          if [ -f android/app/build.gradle.kts ]; then
-            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n    }\n}\n' >> android/app/build.gradle.kts
-          else
-            printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n    }\n}\n' >> android/app/build.gradle
-          fi
+          printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n    }\n}\n' >> android/app/build.gradle.kts
+
+      - name: Release signing (only when secrets are set)
+        if: env.KEYSTORE_BASE64 != ''
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+          cat > android/key.properties <<PROPS
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=upload-keystore.jks
+          PROPS
+          cat >> android/app/build.gradle.kts <<'GRADLE'
+
+          val qKeyProps = java.util.Properties().apply {
+              val f = rootProject.file("key.properties")
+              if (f.exists()) f.inputStream().use { load(it) }
+          }
+          android {
+              signingConfigs {
+                  create("release") {
+                      keyAlias = qKeyProps["keyAlias"] as String
+                      keyPassword = qKeyProps["keyPassword"] as String
+                      storeFile = file(qKeyProps["storeFile"] as String)
+                      storePassword = qKeyProps["storePassword"] as String
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+          }
+          GRADLE
 
       - run: flutter pub get
+      - run: dart run flutter_launcher_icons
       - run: flutter analyze --no-fatal-infos
 
+      # Version code must grow with every upload to Google Play → use the run number.
       - name: Build APK
-        run: >
-          flutter build apk --release
-          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
-          --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
-          --dart-define=GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+        run: flutter build apk --release --build-number=${{ github.run_number }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: qetaatak-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Build AAB (Google Play)
+        if: env.KEYSTORE_BASE64 != ''
+        run: flutter build appbundle --release --build-number=${{ github.run_number }}
+
+      - uses: actions/upload-artifact@v4
+        if: env.KEYSTORE_BASE64 != ''
+        with:
+          name: qetaatak-aab
+          path: build/app/outputs/bundle/release/app-release.aab

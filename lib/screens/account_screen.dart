@@ -42,6 +42,31 @@ class _AccountScreenState extends State<AccountScreen> {
     await db.auth.signOut();
   }
 
+  Future<void> _deleteAccount() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.tr('deleteAccount')),
+        content: Text(context.tr('deleteAccountConfirm')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.tr('cancel'))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red, minimumSize: const Size(80, 40)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(context.tr('delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Repo.deleteAccount();
+      if (mounted) showSnack(context, context.tr('accountDeleted'));
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    }
+  }
+
   void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _load());
 
   @override
@@ -151,6 +176,12 @@ class _AccountScreenState extends State<AccountScreen> {
           title: Text(context.tr('logout'), style: const TextStyle(color: Colors.red)),
           onTap: _logout,
         ),
+        ListTile(
+          leading: Icon(Icons.delete_forever_outlined, color: Colors.grey.shade600),
+          title: Text(context.tr('deleteAccount'), style: TextStyle(color: Colors.grey.shade700)),
+          onTap: _deleteAccount,
+        ),
+        const SizedBox(height: 24),
       ]),
     );
   }

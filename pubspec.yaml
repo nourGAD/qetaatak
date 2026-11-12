@@ -25,6 +25,16 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+
+# App icon (generated in CI with: dart run flutter_launcher_icons)
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icon/icon-1024.png
+  adaptive_icon_background: "#E8590C"
+  adaptive_icon_foreground: assets/icon/icon-foreground-1024.png
+  min_sdk_android: 21
 
 flutter:
   uses-material-design: true
