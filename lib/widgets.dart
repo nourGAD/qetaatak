@@ -71,6 +71,17 @@ class ListingCard extends StatelessWidget {
               aspectRatio: 1.15,
               child: Stack(fit: StackFit.expand, children: [
                 NetImage(l.cover),
+                if (l.isFeatured && !l.isSold)
+                  PositionedDirectional(
+                    top: 8,
+                    start: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: const Color(0xFFF59F00), borderRadius: BorderRadius.circular(8)),
+                      child: Text('⭐ ${context.tr('featured')}',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
                 if (l.isSold)
                   Container(
                     color: Colors.black45,

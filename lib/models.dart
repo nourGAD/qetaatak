@@ -145,6 +145,7 @@ class Listing {
   final String? governorate;
   final String status; // 'active' | 'sold'
   final DateTime createdAt;
+  final DateTime? featuredUntil;
   final List<String> images;
 
   // Joined data
@@ -165,6 +166,7 @@ class Listing {
     required this.price,
     this.governorate,
     required this.status,
+    this.featuredUntil,
     required this.createdAt,
     required this.images,
     this.makeAr,
@@ -176,6 +178,7 @@ class Listing {
   });
 
   bool get isSold => status == 'sold';
+  bool get isFeatured => featuredUntil != null && featuredUntil!.isAfter(DateTime.now());
   String? get cover => images.isEmpty ? null : images.first;
 
   factory Listing.fromMap(Map<String, dynamic> m) {
@@ -201,6 +204,7 @@ class Listing {
       price: m['price'] as num,
       governorate: m['governorate'] as String?,
       status: m['status'] as String,
+      featuredUntil: m['featured_until'] == null ? null : DateTime.parse(m['featured_until'] as String),
       createdAt: DateTime.parse(m['created_at'] as String),
       images: imgs.map((e) => e['url'] as String).toList(),
       makeAr: make?['name_ar'] as String?,

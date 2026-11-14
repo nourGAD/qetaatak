@@ -7,7 +7,8 @@
 //   { "type": "inactive" }
 //
 // Secrets (Supabase → Edge Functions → Secrets):
-//   BREVO_API_KEY, SENDER_EMAIL, SENDER_NAME (optional), NOTIFY_SECRET, INACTIVE_DAYS (optional, default 14)
+//   BREVO_API_KEY, SENDER_EMAIL, SENDER_NAME (optional), NOTIFY_SECRET, INACTIVE_DAYS (optional, default 14),
+//   ADMIN_EMAIL (optional — where featured-listing requests go; defaults to SENDER_EMAIL)
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -21,6 +22,7 @@ const SENDER_EMAIL = Deno.env.get("SENDER_EMAIL") ?? "";
 const SENDER_NAME = Deno.env.get("SENDER_NAME") ?? "قطعتك Qetaatak";
 const NOTIFY_SECRET = Deno.env.get("NOTIFY_SECRET") ?? "";
 const INACTIVE_DAYS = Number(Deno.env.get("INACTIVE_DAYS") ?? "14");
+const ADMIN_EMAIL = Deno.env.get("ADMIN_EMAIL") ?? SENDER_EMAIL;
 
 type Lang = "ar" | "en";
 type Recipient = { email: string; name: string | null; locale: string | null };
@@ -147,6 +149,31 @@ async function inactive() {
   return { sent };
 }
 
+/** Tells the admin that a seller asked to feature a listing. */
+async function featureRequest(requestId: number) {
+  const { data: r } = await supabase
+    .from("feature_requests")
+    .select("id, days, user_id, listing_id, listings(title, price)")
+    .eq("id", requestId)
+    .single();
+  if (!r) return { sent: 0 };
+  const { data: u } = await supabase.auth.admin.getUserById(r.user_id);
+  const { data: p } = await supabase.from("profiles").select("name, phone").eq("id", r.user_id).single();
+  // deno-lint-ignore no-explicit-any
+  const listing = (r as any).listings as { title: string; price: number } | null;
+  const html = `<p>طلب إعلان مميز جديد:</p>
+    <ul>
+      <li>الإعلان: <b>${esc(listing?.title ?? "")}</b> (رقم ${r.listing_id})</li>
+      <li>المدة: ${r.days} يوم</li>
+      <li>البايع: ${esc(p?.name ?? "")} – ${esc(u?.user?.email ?? "")} – ${esc(p?.phone ?? "مفيش رقم")}</li>
+    </ul>
+    <p>بعد ما البايع يدفع، شغّل في Supabase SQL Editor:</p>
+    <p style="direction:ltr;text-align:left;background:#f1f3f5;padding:10px;border-radius:8px;font-family:monospace">select private.activate_feature(${r.id});</p>`;
+  const ok = await sendEmail({ email: ADMIN_EMAIL, name: "Admin", locale: "ar" },
+    `⭐ طلب إعلان مميز (${r.days} يوم) – ${listing?.title ?? ""}`, layout("ar", "طلب إعلان مميز", html));
+  return { sent: ok ? 1 : 0 };
+}
+
 // ---------------------------------------------------------------- entry
 
 Deno.serve(async (req) => {
@@ -165,6 +192,9 @@ Deno.serve(async (req) => {
         break;
       case "inactive":
         result = await inactive();
+        break;
+      case "feature_request":
+        result = await featureRequest(Number(body.request_id));
         break;
       default:
         return new Response("unknown type", { status: 400 });

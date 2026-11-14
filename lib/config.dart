@@ -17,4 +17,7 @@ class AppConfig {
   static const imagesBucket = 'listing-images';
   static const maxImages = 6;
   static const pageSize = 20;
+
+  /// Featured listing prices (EGP) by number of days. Change freely.
+  static const featurePrices = {7: 50, 30: 150};
 }

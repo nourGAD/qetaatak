@@ -141,6 +141,12 @@ const Map<String, Map<String, String>> _strings = {
   'storesNote': {'ar': 'الأسعار والتقييمات من المتاجر نفسها، والشراء بيتم على موقع المتجر.', 'en': 'Prices and ratings come from the stores; purchases happen on the store\'s website.'},
   'verifiedSeller': {'ar': 'بايع موثّق', 'en': 'Verified seller'},
   'verifiedOnly': {'ar': 'بايعين موثّقين بس', 'en': 'Verified sellers only'},
+  'featured': {'ar': 'مميز', 'en': 'Featured'},
+  'featuredListings': {'ar': 'إعلانات مميزة', 'en': 'Featured listings'},
+  'featureListing': {'ar': 'ميّز إعلانك', 'en': 'Feature this listing'},
+  'featureBody': {'ar': 'إعلانك هيظهر في أول الصفحة الرئيسية وفي قسمه، وعليه علامة "مميز". اختار المدة، وهنتواصل معاك على رقمك أو إيميلك عشان الدفع.', 'en': 'Your listing appears at the top of the home page and its category with a "Featured" badge. Pick a duration and we will contact you by phone or email for payment.'},
+  'featureDays': {'ar': '{n} يوم', 'en': '{n} days'},
+  'featureRequested': {'ar': 'وصلنا طلبك، وهنتواصل معاك قريب للدفع والتفعيل', 'en': 'Request received. We will contact you soon for payment and activation'},
   'privacyPolicy': {'ar': 'سياسة الخصوصية', 'en': 'Privacy policy'},
 
   // Chat

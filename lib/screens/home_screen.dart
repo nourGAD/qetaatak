@@ -20,6 +20,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _items = <Listing>[];
+  List<Listing> _featured = const [];
   final _scroll = ScrollController();
   int _page = 0;
   bool _loading = false, _done = false;
@@ -52,7 +53,17 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       _error = e;
     }
+    _loadFeatured();
     await _loadMore();
+  }
+
+  Future<void> _loadFeatured() async {
+    try {
+      final f = await Repo.featuredListings();
+      if (mounted) setState(() => _featured = f);
+    } catch (_) {
+      // Featured listings are optional (e.g. before migration 005 is run).
+    }
   }
 
   Future<void> _loadMore() async {
@@ -140,6 +151,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+              if (_featured.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Text('⭐ ${context.tr('featuredListings')}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 280,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _featured.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, i) => SizedBox(
+                        width: 170,
+                        child: ListingCard(listing: _featured[i], onTap: () => _open(_featured[i])),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

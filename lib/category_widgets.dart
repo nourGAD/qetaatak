@@ -48,6 +48,13 @@ IconData categoryIcon(Category c) {
     'fitness' => Icons.fitness_center,
     'bike' => Icons.pedal_bike,
     'other' => Icons.category_outlined,
+    'beauty' => Icons.spa_outlined,
+    'skincare' => Icons.face_retouching_natural,
+    'haircare' => Icons.content_cut,
+    'makeup' => Icons.brush_outlined,
+    'perfume' => Icons.local_florist_outlined,
+    'personal' => Icons.soap_outlined,
+    'device' => Icons.electrical_services_outlined,
     // Original car-part categories
     'Engine' => Icons.settings,
     'Transmission' => Icons.settings_input_component,

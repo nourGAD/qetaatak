@@ -165,6 +165,22 @@ class Repo {
     return listingId;
   }
 
+  /// Paid "featured" listings that are currently active (optionally inside a category branch).
+  static Future<List<Listing>> featuredListings({int? categoryId}) async {
+    var q = db
+        .from('listings')
+        .select(_listingSelect)
+        .eq('status', 'active')
+        .gt('featured_until', DateTime.now().toUtc().toIso8601String());
+    if (categoryId != null) q = q.inFilter('category_id', subtreeIds(categoryId));
+    final rows = await q.order('featured_until', ascending: false).limit(12);
+    return rows.map(Listing.fromMap).toList();
+  }
+
+  /// Seller asks to feature a listing; the admin gets an email and activates it after payment.
+  static Future<void> requestFeature(int listingId, int days) =>
+      db.from('feature_requests').insert({'listing_id': listingId, 'days': days});
+
   static Future<void> setStatus(int id, String status) =>
       db.from('listings').update({'status': status}).eq('id', id);
 

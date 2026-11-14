@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../app_state.dart';
+import '../config.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -200,6 +201,44 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
   void _refresh() => setState(() => _future = Repo.myListings());
 
+  /// Choose 7 or 30 days → a request is saved and the admin is emailed.
+  Future<void> _feature(Listing l) async {
+    final days = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('⭐ ${context.tr('featureListing')}',
+                style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text(context.tr('featureBody'), style: TextStyle(color: Colors.grey.shade700)),
+            const SizedBox(height: 12),
+            for (final e in AppConfig.featurePrices.entries)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.star_rounded, color: Color(0xFFF59F00)),
+                  title: Text(context.tr('featureDays', args: {'n': '${e.key}'}),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  trailing: Text(formatPrice(context, e.value),
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+                  onTap: () => Navigator.pop(ctx, e.key),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (days == null) return;
+    try {
+      await Repo.requestFeature(l.id, days);
+      if (mounted) showSnack(context, context.tr('featureRequested'));
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    }
+  }
+
   Future<void> _delete(Listing l) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -295,6 +334,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                             case 'status':
                               await Repo.setStatus(l.id, l.isSold ? 'active' : 'sold');
                               _refresh();
+                            case 'feature':
+                              _feature(l);
                             case 'delete':
                               _delete(l);
                           }
@@ -302,6 +343,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                         itemBuilder: (_) => [
                           PopupMenuItem(value: 'edit', child: Text(context.tr('edit'))),
                           PopupMenuItem(value: 'status', child: Text(context.tr(l.isSold ? 'markActive' : 'markSold'))),
+                          if (!l.isSold)
+                            PopupMenuItem(value: 'feature', child: Text('⭐ ${context.tr('featureListing')}')),
                           PopupMenuItem(
                               value: 'delete',
                               child: Text(context.tr('delete'), style: const TextStyle(color: Colors.red))),
