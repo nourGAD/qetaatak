@@ -23,7 +23,7 @@ class Repo {
   static Future<void> loadLookups() async {
     if (_categories != null) return;
     final res = await Future.wait([
-      db.from('categories').select().order('id'),
+      db.from('categories').select().order('sort').order('id'),
       db.from('car_makes').select().order('name_en'),
       db.from('car_models').select().order('name'),
     ]);
@@ -32,14 +32,51 @@ class Repo {
     _models = res[2].map(CarModel.fromMap).toList();
   }
 
+  /// All categories (flat). Use the helpers below for the tree.
   static List<Category> get categories => _categories ?? const [];
+
+  static Category? category(int? id) =>
+      id == null ? null : categories.where((c) => c.id == id).firstOrNull;
+
+  /// Main categories (no parent).
+  static List<Category> get topCategories => categories.where((c) => c.parentId == null).toList();
+
+  static List<Category> childrenOf(int id) => categories.where((c) => c.parentId == id).toList();
+
+  /// The category and all categories under it.
+  static List<int> subtreeIds(int id) {
+    final out = <int>[id];
+    for (var i = 0; i < out.length; i++) {
+      out.addAll(childrenOf(out[i]).map((c) => c.id));
+    }
+    return out;
+  }
+
+  /// From the main category down to [id], e.g. عربيات › قطع غيار › فرامل.
+  static List<Category> pathOf(int? id) {
+    final path = <Category>[];
+    var c = category(id);
+    while (c != null && path.length < 10) {
+      path.insert(0, c);
+      c = category(c.parentId);
+    }
+    return path;
+  }
+
+  /// Whether make / model / year fields apply (anything under "Vehicles").
+  static bool isVehicle(int? id) => pathOf(id).any((c) => c.vehicleFields);
   static List<CarMake> get makes => _makes ?? const [];
   static List<CarModel> modelsOf(int? makeId) =>
       makeId == null ? const [] : (_models ?? const []).where((m) => m.makeId == makeId).toList();
 
   // ---------- Listings ----------
   static Future<List<Listing>> fetchListings(ListingFilter f, {int page = 0}) async {
-    var q = db.from('listings').select(_listingSelect).eq('status', 'active');
+    // "Verified sellers only" needs an inner join on the seller's profile.
+    final select = f.verifiedOnly
+        ? '$_listingSelect, seller:profiles!listings_seller_id_fkey!inner(verified)'
+        : _listingSelect;
+    var q = db.from('listings').select(select).eq('status', 'active');
+    if (f.verifiedOnly) q = q.eq('seller.verified', true);
 
     final text = f.query?.trim();
     if (text != null && text.isNotEmpty) {
@@ -47,7 +84,7 @@ class Repo {
       final safe = text.replaceAll(RegExp(r'[,()%*\\]'), ' ');
       q = q.or('title.ilike.%$safe%,description.ilike.%$safe%');
     }
-    if (f.categoryId != null) q = q.eq('category_id', f.categoryId!);
+    if (f.categoryId != null) q = q.inFilter('category_id', subtreeIds(f.categoryId!));
     if (f.makeId != null) q = q.eq('make_id', f.makeId!);
     if (f.modelId != null) q = q.eq('model_id', f.modelId!);
     if (f.condition != null) q = q.eq('condition', f.condition!);
@@ -71,7 +108,9 @@ class Repo {
     // The FK hint is required: listings ↔ profiles are also linked through
     // `conversations`, which makes a plain `profiles(...)` embed ambiguous.
     const rel = 'profiles!listings_seller_id_fkey';
-    final seller = myId == null ? '$rel(id, name, city, avatar_url)' : '$rel(id, name, phone, city, avatar_url)';
+    final seller = myId == null
+        ? '$rel(id, name, city, avatar_url, verified)'
+        : '$rel(id, name, phone, city, avatar_url, verified)';
     final row = await db
         .from('listings')
         .select('$_listingSelect, $seller')
@@ -149,6 +188,24 @@ class Repo {
       .upsert({'listing_id': listingId, 'reporter_id': myId, 'reason': reason},
           onConflict: 'listing_id,reporter_id', ignoreDuplicates: true);
 
+  // ---------- Online stores ----------
+  /// Products from online stores for [query] (via the `global-search` Edge Function).
+  /// Returns an empty list if the function isn't deployed yet.
+  static Future<List<ExternalProduct>> searchStores(String query, {int? categoryId}) async {
+    if (query.trim().length < 2) return const [];
+    try {
+      final res = await db.functions.invoke('global-search', body: {
+        'q': query.trim(),
+        if (categoryId != null) 'category_id': categoryId,
+      });
+      final data = res.data;
+      final list = (data is Map ? data['products'] : null) as List? ?? const [];
+      return list.cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   // ---------- Favorites ----------
   static Future<Set<int>> favoriteIds() async {
     if (myId == null) return {};
@@ -182,7 +239,7 @@ class Repo {
     if (myId == null) return null;
     final row = await db
         .from('profiles')
-        .select('id, name, phone, city, avatar_url, email_opt_out')
+        .select('id, name, phone, city, avatar_url, email_opt_out, verified')
         .eq('id', myId!)
         .maybeSingle();
     return row == null ? null : Profile.fromMap(row);

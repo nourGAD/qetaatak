@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../category_widgets.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -258,7 +259,10 @@ class _ListingScreenState extends State<ListingScreen> {
                   backgroundImage: l.seller?.avatarUrl == null ? null : NetworkImage(l.seller!.avatarUrl!),
                   child: l.seller?.avatarUrl == null ? const Icon(Icons.person) : null,
                 ),
-                title: Text(l.seller?.name ?? '—', style: const TextStyle(fontWeight: FontWeight.w700)),
+                title: Row(children: [
+                  Flexible(child: Text(l.seller?.name ?? '—', style: const TextStyle(fontWeight: FontWeight.w700))),
+                  if (l.seller?.verified ?? false) ...[const SizedBox(width: 4), const VerifiedBadge()],
+                ]),
                 subtitle: l.seller?.city == null ? null : Text(governorateName(context, l.seller!.city)),
               ),
               const SizedBox(height: 80),

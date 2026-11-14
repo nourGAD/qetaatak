@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../category_widgets.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -25,8 +26,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
   String _describe(SavedSearch s) {
     final parts = <String>[];
     if ((s.query ?? '').isNotEmpty) parts.add('"${s.query}"');
-    final cat = Repo.categories.where((c) => c.id == s.categoryId).firstOrNull;
-    if (cat != null) parts.add(context.pick(cat.nameAr, cat.nameEn));
+    if (s.categoryId != null) parts.add(categoryPathLabel(context, s.categoryId));
     final make = Repo.makes.where((m) => m.id == s.makeId).firstOrNull;
     final model = Repo.modelsOf(s.makeId).where((m) => m.id == s.modelId).firstOrNull;
     if (make != null) parts.add([context.pick(make.nameAr, make.nameEn), model?.name ?? ''].join(' ').trim());

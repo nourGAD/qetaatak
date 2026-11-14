@@ -5,7 +5,7 @@ import '../app_state.dart';
 /// Simple bilingual string table (Arabic / English).
 const Map<String, Map<String, String>> _strings = {
   'appName': {'ar': 'قطعتك', 'en': 'Qetaatak'},
-  'tagline': {'ar': 'كل قطع غيار عربيتك في مكان واحد', 'en': 'Every part for your car, in one place'},
+  'tagline': {'ar': 'اشتري وبيع أي حاجة… من الناس ومن المتاجر', 'en': 'Buy and sell anything, from people and stores'},
 
   // Navigation
   'home': {'ar': 'الرئيسية', 'en': 'Home'},
@@ -47,7 +47,7 @@ const Map<String, Map<String, String>> _strings = {
   'verifyEmailBody': {'ar': 'بعتنا كود على {email}، اكتبه هنا', 'en': 'We sent a code to {email}. Enter it here'},
 
   // Home
-  'searchHint': {'ar': 'دوّر على قطعة... مثلاً: رادياتير فيرنا', 'en': 'Search a part... e.g. Verna radiator'},
+  'searchHint': {'ar': 'دوّر على أي حاجة… موبايل، كنبة، رادياتير', 'en': 'Search anything… phone, sofa, radiator'},
   'categories': {'ar': 'الأقسام', 'en': 'Categories'},
   'latest': {'ar': 'أحدث الإعلانات', 'en': 'Latest listings'},
   'noListings': {'ar': 'مفيش إعلانات لسه', 'en': 'No listings yet'},
@@ -132,6 +132,15 @@ const Map<String, Map<String, String>> _strings = {
   'deleteAccount': {'ar': 'حذف الحساب', 'en': 'Delete account'},
   'deleteAccountConfirm': {'ar': 'هيتم مسح حسابك وكل إعلاناتك ورسايلك نهائياً، ومش هتقدر ترجّعهم. متأكد؟', 'en': 'Your account, listings and messages will be permanently deleted. This cannot be undone. Are you sure?'},
   'accountDeleted': {'ar': 'حسابك اتمسح', 'en': 'Your account was deleted'},
+  'itemName': {'ar': 'اسم المنتج', 'en': 'Item name'},
+  'needCategory': {'ar': 'اختار القسم الأول', 'en': 'Choose a category first'},
+  'allOf': {'ar': 'كل', 'en': 'All of'},
+  'sortRating': {'ar': 'الأعلى تقييماً', 'en': 'Top rated'},
+  'fromStores': {'ar': 'من المتاجر الأونلاين', 'en': 'From online stores'},
+  'fromPeople': {'ar': 'إعلانات الناس', 'en': 'Listings from people'},
+  'storesNote': {'ar': 'الأسعار والتقييمات من المتاجر نفسها، والشراء بيتم على موقع المتجر.', 'en': 'Prices and ratings come from the stores; purchases happen on the store\'s website.'},
+  'verifiedSeller': {'ar': 'بايع موثّق', 'en': 'Verified seller'},
+  'verifiedOnly': {'ar': 'بايعين موثّقين بس', 'en': 'Verified sellers only'},
   'privacyPolicy': {'ar': 'سياسة الخصوصية', 'en': 'Privacy policy'},
 
   // Chat

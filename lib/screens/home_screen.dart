@@ -6,24 +6,11 @@ import '../models.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../category_widgets.dart';
+import 'category_screen.dart';
 import 'listing_screen.dart';
 import 'shell.dart';
 
-IconData categoryIcon(String nameEn) => switch (nameEn) {
-      'Engine' => Icons.settings,
-      'Transmission' => Icons.settings_input_component,
-      'Suspension' => Icons.height,
-      'Brakes' => Icons.album_outlined,
-      'Electrical' => Icons.bolt,
-      'A/C & Cooling' => Icons.ac_unit,
-      'Body Parts' => Icons.directions_car_filled_outlined,
-      'Lights' => Icons.highlight,
-      'Filters & Oils' => Icons.oil_barrel_outlined,
-      'Tires & Rims' => Icons.trip_origin,
-      'Interior' => Icons.event_seat_outlined,
-      'Accessories' => Icons.auto_awesome_outlined,
-      _ => Icons.build_outlined,
-    };
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -135,40 +122,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Text(context.tr('categories'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 96,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: Repo.categories.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 10),
-                    itemBuilder: (_, i) {
-                      final c = Repo.categories[i];
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => shell?.openSearch(categoryId: c.id),
-                        child: SizedBox(
-                          width: 78,
-                          child: Column(children: [
-                            Container(
-                              width: 56,
-                              height: 56,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: Colors.grey.shade200),
-                              ),
-                              child: Icon(categoryIcon(c.nameEn), color: AppColors.primary),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(context.pick(c.nameAr, c.nameEn),
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
-                          ]),
-                        ),
-                      );
-                    },
-                  ),
+              // Main categories → category page
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                sliver: SliverGrid.count(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 4,
+                  childAspectRatio: 0.78,
+                  children: [
+                    for (final c in Repo.topCategories)
+                      CategoryTile(
+                        category: c,
+                        onTap: () => Navigator.of(context)
+                            .push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c))),
+                      ),
+                  ],
                 ),
               ),
               SliverToBoxAdapter(

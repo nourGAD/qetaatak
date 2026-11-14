@@ -1,9 +1,58 @@
 class Category {
   final int id;
+  final int? parentId;
   final String nameAr, nameEn;
-  Category(this.id, this.nameAr, this.nameEn);
-  factory Category.fromMap(Map<String, dynamic> m) =>
-      Category(m['id'] as int, m['name_ar'] as String, m['name_en'] as String);
+  final String? icon;
+  final int sort;
+
+  /// True for the vehicles branch: shows make / model / year fields.
+  final bool vehicleFields;
+
+  Category(this.id, this.nameAr, this.nameEn,
+      {this.parentId, this.icon, this.sort = 100, this.vehicleFields = false});
+
+  factory Category.fromMap(Map<String, dynamic> m) => Category(
+        m['id'] as int,
+        m['name_ar'] as String,
+        m['name_en'] as String,
+        parentId: m['parent_id'] as int?,
+        icon: m['icon'] as String?,
+        sort: (m['sort'] as int?) ?? 100,
+        vehicleFields: (m['vehicle_fields'] as bool?) ?? false,
+      );
+}
+
+/// A product found in an online store (noon, Jumia, ...). Opens the store's page.
+class ExternalProduct {
+  final int id;
+  final String source, title, productUrl, currency;
+  final num? price, rating;
+  final int? reviewsCount;
+  final String? imageUrl;
+
+  ExternalProduct({
+    required this.id,
+    required this.source,
+    required this.title,
+    required this.productUrl,
+    this.currency = 'EGP',
+    this.price,
+    this.rating,
+    this.reviewsCount,
+    this.imageUrl,
+  });
+
+  factory ExternalProduct.fromMap(Map<String, dynamic> m) => ExternalProduct(
+        id: m['id'] as int,
+        source: m['source'] as String,
+        title: m['title'] as String,
+        productUrl: m['product_url'] as String,
+        currency: (m['currency'] as String?) ?? 'EGP',
+        price: m['price'] as num?,
+        rating: m['rating'] as num?,
+        reviewsCount: m['reviews_count'] as int?,
+        imageUrl: m['image_url'] as String?,
+      );
 }
 
 class CarMake {
@@ -26,7 +75,8 @@ class Profile {
   final String id;
   final String? name, phone, city, avatarUrl;
   final bool emailOptOut;
-  Profile({required this.id, this.name, this.phone, this.city, this.avatarUrl, this.emailOptOut = false});
+  final bool verified;
+  Profile({required this.id, this.name, this.phone, this.city, this.avatarUrl, this.emailOptOut = false, this.verified = false});
   factory Profile.fromMap(Map<String, dynamic> m) => Profile(
         id: m['id'] as String,
         name: m['name'] as String?,
@@ -34,6 +84,7 @@ class Profile {
         city: m['city'] as String?,
         avatarUrl: m['avatar_url'] as String?,
         emailOptOut: (m['email_opt_out'] as bool?) ?? false,
+        verified: (m['verified'] as bool?) ?? false,
       );
 }
 
@@ -167,7 +218,8 @@ class ListingFilter {
   int? categoryId, makeId, modelId, year;
   String? condition, governorate;
   num? minPrice, maxPrice;
-  String sort; // newest | price_asc | price_desc
+  bool verifiedOnly;
+  String sort; // newest | price_asc | price_desc | rating
 
   ListingFilter({
     this.query,
@@ -179,6 +231,7 @@ class ListingFilter {
     this.governorate,
     this.minPrice,
     this.maxPrice,
+    this.verifiedOnly = false,
     this.sort = 'newest',
   });
 
@@ -192,12 +245,13 @@ class ListingFilter {
         governorate: governorate,
         minPrice: minPrice,
         maxPrice: maxPrice,
+        verifiedOnly: verifiedOnly,
         sort: sort,
       );
 
-  int get activeCount => [categoryId, makeId, modelId, year, condition, governorate, minPrice, maxPrice]
-      .where((e) => e != null)
-      .length;
+  int get activeCount =>
+      [categoryId, makeId, modelId, year, condition, governorate, minPrice, maxPrice].where((e) => e != null).length +
+      (verifiedOnly ? 1 : 0);
 }
 
 class Conversation {

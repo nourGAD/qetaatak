@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../category_widgets.dart';
 import '../config.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
@@ -127,6 +128,16 @@ class _EditListingScreenState extends State<EditListingScreen> {
       showSnack(context, context.tr('needPhoto'));
       return;
     }
+    if (_categoryId == null) {
+      showSnack(context, context.tr('needCategory'));
+      return;
+    }
+    if (!Repo.isVehicle(_categoryId)) {
+      // Car fields only apply to the vehicles branch.
+      _makeId = _modelId = null;
+      _yearFrom.clear();
+      _yearTo.clear();
+    }
     var yFrom = int.tryParse(_yearFrom.text.trim());
     var yTo = int.tryParse(_yearTo.text.trim());
     if (yFrom != null && yTo == null) yTo = yFrom;
@@ -170,7 +181,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cat = Repo.categories.where((c) => c.id == _categoryId).firstOrNull;
+    final vehicle = Repo.isVehicle(_categoryId);
     final make = Repo.makes.where((m) => m.id == _makeId).firstOrNull;
     final model = Repo.modelsOf(_makeId).where((m) => m.id == _modelId).firstOrNull;
     final digits = [FilteringTextInputFormatter.digitsOnly];
@@ -233,18 +244,15 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   TextFormField(
                     controller: _title,
                     maxLength: 120,
-                    decoration: InputDecoration(labelText: context.tr('partName'), counterText: ''),
+                    decoration: InputDecoration(labelText: context.tr('itemName'), counterText: ''),
                     validator: (v) => (v == null || v.trim().length < 3) ? context.tr('required') : null,
                   ),
                   const SizedBox(height: 12),
                   PickerField(
                     label: context.tr('category'),
-                    value: cat == null ? null : context.pick(cat.nameAr, cat.nameEn),
+                    value: _categoryId == null ? null : categoryPathLabel(context, _categoryId),
                     onTap: () async {
-                      final c = await pickFromList(context,
-                          title: context.tr('category'),
-                          items: Repo.categories,
-                          label: (c) => context.pick(c.nameAr, c.nameEn));
+                      final c = await pickCategory(context, leafOnly: true);
                       if (c != null) setState(() => _categoryId = c.id);
                     },
                   ),
@@ -269,7 +277,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // ---- Car ----
+                  // ---- Car (only for the vehicles branch) ----
+                  if (vehicle) ...[
                   Text(context.tr('fits'), style: const TextStyle(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   PickerField(
@@ -324,6 +333,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                     ),
                   ]),
                   const SizedBox(height: 20),
+                  ],
 
                   // ---- Location + description ----
                   PickerField(

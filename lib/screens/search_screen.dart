@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../category_widgets.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -18,6 +19,8 @@ class SearchScreenState extends State<SearchScreen> {
   final _scroll = ScrollController();
   ListingFilter _filter = ListingFilter();
   final _items = <Listing>[];
+  List<ExternalProduct> _store = const []; // results from online stores
+  bool _storeLoading = false;
   int _page = 0;
   bool _loading = false, _done = false;
   int _generation = 0; // ignores stale responses when the filter changes quickly
@@ -54,7 +57,25 @@ class SearchScreenState extends State<SearchScreen> {
       _loading = false;
     });
     await Repo.loadLookups().catchError((_) {});
+    _searchStores();
     await _loadMore();
+  }
+
+  /// Online-store results for the typed query (runs alongside the listings search).
+  Future<void> _searchStores() async {
+    final q = _filter.query?.trim() ?? '';
+    if (q.length < 2) {
+      setState(() => _store = const []);
+      return;
+    }
+    final gen = _generation;
+    setState(() => _storeLoading = true);
+    final found = await Repo.searchStores(q, categoryId: _filter.categoryId);
+    if (!mounted || gen != _generation) return;
+    setState(() {
+      _store = found;
+      _storeLoading = false;
+    });
   }
 
   Future<void> _loadMore() async {
@@ -184,12 +205,14 @@ class SearchScreenState extends State<SearchScreen> {
                     PopupMenuItem(value: 'newest', child: Text(context.tr('sortNewest'))),
                     PopupMenuItem(value: 'price_asc', child: Text(context.tr('sortPriceLow'))),
                     PopupMenuItem(value: 'price_desc', child: Text(context.tr('sortPriceHigh'))),
+                    PopupMenuItem(value: 'rating', child: Text(context.tr('sortRating'))),
                   ],
                   child: Chip(
                     avatar: const Icon(Icons.sort, size: 18),
                     label: Text(context.tr(switch (_filter.sort) {
                       'price_asc' => 'sortPriceLow',
                       'price_desc' => 'sortPriceHigh',
+                      'rating' => 'sortRating',
                       _ => 'sortNewest',
                     })),
                   ),
@@ -198,21 +221,42 @@ class SearchScreenState extends State<SearchScreen> {
             ),
           ),
           Expanded(
-            child: _items.isEmpty && _done
-                ? EmptyState(
-                    icon: Icons.search_off,
-                    text: '${context.tr('noResults')}\n\n${context.tr('notifyMeHint')}',
-                    action: FilledButton.tonalIcon(
-                      onPressed: _saveAlert,
-                      icon: const Icon(Icons.notifications_active_outlined),
-                      label: Text(context.tr('notifyMe')),
+            child: RefreshIndicator(
+              onRefresh: _reload,
+              child: CustomScrollView(controller: _scroll, slivers: [
+                // Online stores (noon, Jumia, ...) for the typed query
+                if (_storeLoading)
+                  const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2)),
+                if (_store.isNotEmpty)
+                  SliverToBoxAdapter(child: StoreProductsStrip(products: _store, sort: _filter.sort)),
+                if (_store.isNotEmpty && _items.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                      child: Row(children: [
+                        const Icon(Icons.people_alt_outlined, size: 18, color: Colors.blueGrey),
+                        const SizedBox(width: 6),
+                        Text(context.tr('fromPeople'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                  ),
+                if (_items.isEmpty && _done && _store.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyState(
+                      icon: Icons.search_off,
+                      text: '${context.tr('noResults')}\n\n${context.tr('notifyMeHint')}',
+                      action: FilledButton.tonalIcon(
+                        onPressed: _saveAlert,
+                        icon: const Icon(Icons.notifications_active_outlined),
+                        label: Text(context.tr('notifyMe')),
+                      ),
                     ),
                   )
-                : RefreshIndicator(
-                    onRefresh: _reload,
-                    child: GridView.builder(
-                      controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    sliver: SliverGrid.builder(
                       gridDelegate: listingGridDelegate,
                       itemCount: _items.length + (_loading ? 2 : 0),
                       itemBuilder: (_, i) {
@@ -226,6 +270,8 @@ class SearchScreenState extends State<SearchScreen> {
                       },
                     ),
                   ),
+              ]),
+            ),
           ),
         ]),
       ),
@@ -256,7 +302,7 @@ class _FilterSheetState extends State<FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cat = Repo.categories.where((c) => c.id == f.categoryId).firstOrNull;
+    final vehicle = Repo.isVehicle(f.categoryId);
     final make = Repo.makes.where((m) => m.id == f.makeId).firstOrNull;
     final model = Repo.modelsOf(f.makeId).where((m) => m.id == f.modelId).firstOrNull;
 
@@ -272,7 +318,7 @@ class _FilterSheetState extends State<FilterSheet> {
             ),
             TextButton(
               onPressed: () => setState(() {
-                f = ListingFilter(query: f.query, sort: f.sort);
+                f = ListingFilter(query: f.query, sort: f.sort); // verifiedOnly resets too
                 _year.clear();
                 _min.clear();
                 _max.clear();
@@ -283,15 +329,23 @@ class _FilterSheetState extends State<FilterSheet> {
           const SizedBox(height: 8),
           PickerField(
             label: context.tr('category'),
-            value: cat == null ? null : context.pick(cat.nameAr, cat.nameEn),
+            value: f.categoryId == null ? null : categoryPathLabel(context, f.categoryId),
             onTap: () async {
-              final c = await pickFromList(context,
-                  title: context.tr('category'), items: Repo.categories, label: (c) => context.pick(c.nameAr, c.nameEn));
-              if (c != null) setState(() => f.categoryId = c.id);
+              final c = await pickCategory(context);
+              if (c == null) return;
+              setState(() {
+                f.categoryId = c.id;
+                if (!Repo.isVehicle(c.id)) {
+                  // Car fields don't apply outside the vehicles branch.
+                  f.makeId = f.modelId = f.year = null;
+                  _year.clear();
+                }
+              });
             },
             onClear: () => setState(() => f.categoryId = null),
           ),
           const SizedBox(height: 12),
+          if (vehicle) ...[
           PickerField(
             label: context.tr('make'),
             value: make == null ? null : context.pick(make.nameAr, make.nameEn),
@@ -329,6 +383,7 @@ class _FilterSheetState extends State<FilterSheet> {
             keyboardType: TextInputType.number,
             decoration: InputDecoration(labelText: context.tr('year')),
           ),
+          ],
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
@@ -370,7 +425,15 @@ class _FilterSheetState extends State<FilterSheet> {
             selected: {f.condition ?? 'any'},
             onSelectionChanged: (s) => setState(() => f.condition = s.first == 'any' ? null : s.first),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const VerifiedBadge(),
+            title: Text(context.tr('verifiedOnly')),
+            value: f.verifiedOnly,
+            onChanged: (v) => setState(() => f.verifiedOnly = v),
+          ),
+          const SizedBox(height: 12),
           FilledButton(
             onPressed: () {
               f.year = int.tryParse(_year.text.trim());
