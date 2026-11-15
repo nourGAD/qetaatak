@@ -60,49 +60,34 @@ await wait(9000); // app boot + fonts + first data load
 await enableSemantics();
 await shot('01-home');
 
-// Listing details: tap the first price on the home grid.
-if (await tap(/ج\.م/, 'first listing', [295, 400])) {
-  await wait(3000);
-  await shot('02-listing');
-  // Back arrow (top-right in Arabic) of the listing screen.
-  await page.mouse.click(372, 28);
-  await wait(1500);
-}
+// A category page (Mobiles & Electronics: 2nd tile in the first row, RTL).
+await page.mouse.click(247, 189);
+await wait(7000);
+await shot('02-category');
+await page.mouse.click(372, 28); // back
+await wait(2000);
 
-// Search tab + filters sheet.
-if (await tap('بحث', 'search tab', [280, 765])) {
-  await wait(3000);
-  await shot('03-search');
-  if (await tap('الفلاتر', 'filters', [40, 40])) {
-    await shot('04-filters');
-    await page.keyboard.press('Escape').catch(() => {});
-    await page.mouse.click(200, 60);
-    await wait(1000);
-  }
-}
-
-// Account tab → login screen.
-if (await tap('حسابي', 'account tab', [40, 765])) {
-  await wait(1500);
-  if (await tap('تسجيل الدخول', 'login button')) await shot('05-login');
-  else await shot('05-account');
-}
-
-// Store search: close the login screen, search tab → type → press the "search online stores" button.
-await page.mouse.click(372, 27);
+// Listing details: scroll to the latest listings and open the first one.
+await page.mouse.wheel(0, 500);
 await wait(1500);
-if (await tap('بحث', 'search tab', [280, 765])) {
-  await wait(1500);
-  await page.mouse.click(230, 40); // search field
-  await wait(500);
-  await page.keyboard.type('iphone 16');
-  await page.keyboard.press('Enter');
-  await wait(5000);
-  await shot('06-store-before');
-  if (await tap('دوّر في المتاجر الأونلاين', 'store button', [200, 150])) {
-    await wait(15000);
-    await shot('07-store-results');
-  }
-}
+await page.mouse.click(295, 420);
+await wait(5000);
+await shot('03-listing');
+await page.mouse.click(372, 28);
+await wait(2000);
+
+// Search with online-store results (saved results show without using the quota).
+await page.mouse.click(280, 765); // search tab
+await wait(1500);
+await page.mouse.click(230, 40);
+await wait(500);
+await page.keyboard.type('iphone 16');
+await page.keyboard.press('Enter');
+await wait(8000);
+await shot('04-search');
+
+// Filters sheet
+await page.mouse.click(40, 40);
+await shot('05-filters');
 
 await browser.close();
