@@ -149,6 +149,11 @@ const Map<String, Map<String, String>> _strings = {
   'featureRequested': {'ar': 'وصلنا طلبك، وهنتواصل معاك قريب للدفع والتفعيل', 'en': 'Request received. We will contact you soon for payment and activation'},
   'searchIn': {'ar': 'دوّر في', 'en': 'Search in'},
   'beFirstToPost': {'ar': 'لسه مفيش إعلانات هنا. نزّل أول إعلان!', 'en': 'No listings here yet. Be the first to post!'},
+  'searchStores': {'ar': 'دوّر في المتاجر الأونلاين', 'en': 'Search online stores'},
+  'searchStoresMore': {'ar': 'هات نتايج أحدث من المتاجر', 'en': 'Get fresh store results'},
+  'storesNone': {'ar': 'مالقيناش نتايج في المتاجر للبحث ده', 'en': 'No store results for this search'},
+  'storesLimit': {'ar': 'وصلنا للحد اليومي للبحث في المتاجر، جرّب تاني بكرة', 'en': 'Daily store-search limit reached, try again tomorrow'},
+  'storesError': {'ar': 'حصلت مشكلة في البحث في المتاجر', 'en': 'Store search failed'},
   'privacyPolicy': {'ar': 'سياسة الخصوصية', 'en': 'Privacy policy'},
 
   // Chat

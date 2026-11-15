@@ -88,4 +88,19 @@ if (await tap('حسابي', 'account tab', [40, 765])) {
   else await shot('05-account');
 }
 
+// Store search: search tab → type → press the "search online stores" button.
+if (await tap('بحث', 'search tab', [280, 765])) {
+  await wait(1500);
+  await page.mouse.click(230, 40); // search field
+  await wait(500);
+  await page.keyboard.type('iphone 16');
+  await page.keyboard.press('Enter');
+  await wait(5000);
+  await shot('06-store-before');
+  if (await tap('دوّر في المتاجر الأونلاين', 'store button', [200, 150])) {
+    await wait(15000);
+    await shot('07-store-results');
+  }
+}
+
 await browser.close();

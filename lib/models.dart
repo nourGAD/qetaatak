@@ -22,6 +22,13 @@ class Category {
       );
 }
 
+class StoreSearchResult {
+  final List<ExternalProduct> products;
+  final bool limited; // daily outside-search limit reached
+  final bool error;
+  const StoreSearchResult(this.products, {this.limited = false, this.error = false});
+}
+
 /// A product found in an online store (noon, Jumia, ...). Opens the store's page.
 class ExternalProduct {
   final int id;

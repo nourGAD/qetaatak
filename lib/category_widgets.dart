@@ -315,3 +315,80 @@ class VerifiedBadge extends StatelessWidget {
         child: const Icon(Icons.verified, size: 18, color: Color(0xFF1C7ED6)),
       );
 }
+
+/// Online-store results for a query. Shows saved results right away (free) and a
+/// button that runs a live search in the stores (uses the monthly search quota).
+class StoreSearchSection extends StatefulWidget {
+  final String query;
+  final int? categoryId;
+  final bool browse; // category page browsing by the category name
+  final String sort;
+  const StoreSearchSection({super.key, required this.query, this.categoryId, this.browse = false, required this.sort});
+
+  @override
+  State<StoreSearchSection> createState() => _StoreSearchSectionState();
+}
+
+class _StoreSearchSectionState extends State<StoreSearchSection> {
+  List<ExternalProduct> _products = const [];
+  bool _loading = false, _liveDone = false, _limited = false, _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(live: false);
+  }
+
+  @override
+  void didUpdateWidget(StoreSearchSection old) {
+    super.didUpdateWidget(old);
+    if (old.query != widget.query || old.categoryId != widget.categoryId) {
+      _products = const [];
+      _liveDone = _limited = _error = false;
+      _load(live: false);
+    }
+  }
+
+  Future<void> _load({required bool live}) async {
+    final q = widget.query;
+    setState(() => _loading = true);
+    final r = await Repo.searchStores(q, categoryId: widget.categoryId, browse: widget.browse, live: live);
+    if (!mounted || q != widget.query) return;
+    setState(() {
+      _loading = false;
+      if (r.products.isNotEmpty || live) _products = r.products;
+      if (live) _liveDone = true;
+      _limited = r.limited;
+      _error = r.error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final note = _error
+        ? context.tr('storesError')
+        : _limited
+            ? context.tr('storesLimit')
+            : (_liveDone && _products.isEmpty)
+                ? context.tr('storesNone')
+                : null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_loading) const LinearProgressIndicator(minHeight: 2),
+      if (_products.isNotEmpty) StoreProductsStrip(products: _products, sort: widget.sort),
+      if (!_liveDone)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: OutlinedButton.icon(
+            onPressed: _loading ? null : () => _load(live: true),
+            icon: const Icon(Icons.travel_explore),
+            label: Text(context.tr(_products.isEmpty ? 'searchStores' : 'searchStoresMore')),
+          ),
+        ),
+      if (note != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Text(note, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
+        ),
+    ]);
+  }
+}

@@ -22,7 +22,7 @@ const supabase = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
 const SERPAPI_KEY = Deno.env.get("SERPAPI_KEY") ?? "";
-const DAILY_LIMIT = Number(Deno.env.get("DAILY_LIMIT") ?? "10");
+const DAILY_LIMIT = Number(Deno.env.get("DAILY_LIMIT") ?? "20");
 const CACHE_HOURS = Number(Deno.env.get("CACHE_HOURS") ?? "72");
 
 const cors = {
@@ -131,17 +131,18 @@ async function fromSerpApi(q: string, categoryId: number | null): Promise<Produc
     .slice(0, 30);
 }
 
-async function canUseOutsideApi(q: string, cacheHours: number): Promise<boolean> {
-  if (!SERPAPI_KEY) return false;
+/** "ok" = call the outside API; "cached" = fresh results already saved; "limit" = daily cap reached. */
+async function canUseOutsideApi(q: string, cacheHours: number): Promise<"ok" | "cached" | "limit" | "off"> {
+  if (!SERPAPI_KEY) return "off";
   const { data: cached } = await supabase.from("external_search_cache")
     .select("fetched_at").eq("query", q).maybeSingle();
   if (cached && Date.now() - new Date(cached.fetched_at).getTime() < cacheHours * 3600_000) {
-    return false; // fresh enough
+    return "cached"; // fresh enough
   }
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { count } = await supabase.from("external_search_cache")
     .select("query", { count: "exact", head: true }).gte("fetched_at", since);
-  return (count ?? 0) < DAILY_LIMIT;
+  return (count ?? 0) < DAILY_LIMIT ? "ok" : "limit";
 }
 
 Deno.serve(async (req) => {
@@ -155,8 +156,12 @@ Deno.serve(async (req) => {
     const cacheHours = browse ? 720 : CACHE_HOURS;
     if (q.length < 2) return Response.json({ products: [], live: false }, { headers: cors });
 
+    // live=false → only return saved results (costs nothing). The app asks for a live
+    // search only when the user taps "search online stores".
+    const wantLive = body.live !== false;
     let live = false;
-    if (await canUseOutsideApi(q, cacheHours)) {
+    const allowed = wantLive ? await canUseOutsideApi(q, cacheHours) : "cached";
+    if (allowed === "ok") {
       const found = await fromSerpApi(q, categoryId);
       if (found.length) {
         const { error } = await supabase.from("external_products")
@@ -174,7 +179,8 @@ Deno.serve(async (req) => {
     }
 
     const products = await fromDatabase(q, categoryId, browse);
-    return Response.json(body.debug ? { products, live, serp: lastSerpInfo } : { products, live }, { headers: cors });
+    const out = { products, live, limited: allowed === "limit" };
+    return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });
   } catch (e) {
     console.error(e);
     return Response.json({ products: [], error: String(e) }, { status: 500, headers: cors });

@@ -207,19 +207,25 @@ class Repo {
   // ---------- Online stores ----------
   /// Products from online stores for [query] (via the `global-search` Edge Function).
   /// Returns an empty list if the function isn't deployed yet.
-  static Future<List<ExternalProduct>> searchStores(String query, {int? categoryId, bool browse = false}) async {
-    if (query.trim().length < 2) return const [];
+  /// With [live] false only already-saved results are returned (no outside search quota used).
+  static Future<StoreSearchResult> searchStores(String query,
+      {int? categoryId, bool browse = false, bool live = false}) async {
+    if (query.trim().length < 2) return const StoreSearchResult([]);
     try {
       final res = await db.functions.invoke('global-search', body: {
         'q': query.trim(),
         if (categoryId != null) 'category_id': categoryId,
         if (browse) 'kind': 'category',
+        'live': live,
       });
       final data = res.data;
       final list = (data is Map ? data['products'] : null) as List? ?? const [];
-      return list.cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
-    } catch (_) {
-      return const [];
+      return StoreSearchResult(
+        list.cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList(),
+        limited: data is Map && data['limited'] == true,
+      );
+    } catch (e) {
+      return StoreSearchResult(const [], error: true);
     }
   }
 

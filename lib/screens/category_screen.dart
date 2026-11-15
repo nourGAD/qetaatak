@@ -22,8 +22,6 @@ class _CategoryScreenState extends State<CategoryScreen> {
   final _items = <Listing>[];
   final _scroll = ScrollController();
   final _query = TextEditingController();
-  List<ExternalProduct> _store = const [];
-  bool _storeLoading = false;
   int _page = 0;
   bool _loading = false, _done = false;
   String _sort = 'newest';
@@ -47,33 +45,18 @@ class _CategoryScreenState extends State<CategoryScreen> {
   }
 
   String get _text => _query.text.trim();
+  String _searchedText = ''; // last submitted search (drives the store section)
 
   Future<void> _reload() async {
     _generation++;
+    _searchedText = _text;
     setState(() {
       _items.clear();
       _page = 0;
       _done = false;
       _loading = false;
     });
-    _searchStores();
     await _loadMore();
-  }
-
-  /// Store products for the typed text, or for the category name when nothing is typed.
-  Future<void> _searchStores() async {
-    final gen = _generation;
-    final c = widget.category;
-    // Store product titles are mostly English, so browse by the English category name.
-    final browse = _text.isEmpty;
-    final q = browse ? c.nameEn : _text;
-    setState(() => _storeLoading = true);
-    final found = await Repo.searchStores(q, categoryId: c.id, browse: browse);
-    if (!mounted || gen != _generation) return;
-    setState(() {
-      _store = found;
-      _storeLoading = false;
-    });
   }
 
   Future<void> _loadMore() async {
@@ -182,8 +165,15 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 ],
               ),
             ),
-          if (_storeLoading) const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2)),
-          if (_store.isNotEmpty) SliverToBoxAdapter(child: StoreProductsStrip(products: _store, sort: _sort)),
+          // Store products: the typed text, or the category's English name (store titles are mostly English).
+          SliverToBoxAdapter(
+            child: StoreSearchSection(
+              query: _searchedText.isEmpty ? c.nameEn : _searchedText,
+              categoryId: c.id,
+              browse: _searchedText.isEmpty,
+              sort: _sort,
+            ),
+          ),
           if (_items.isNotEmpty)
             SliverToBoxAdapter(
               child: Padding(

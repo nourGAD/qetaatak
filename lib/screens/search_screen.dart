@@ -19,8 +19,6 @@ class SearchScreenState extends State<SearchScreen> {
   final _scroll = ScrollController();
   ListingFilter _filter = ListingFilter();
   final _items = <Listing>[];
-  List<ExternalProduct> _store = const []; // results from online stores
-  bool _storeLoading = false;
   int _page = 0;
   bool _loading = false, _done = false;
   int _generation = 0; // ignores stale responses when the filter changes quickly
@@ -57,25 +55,7 @@ class SearchScreenState extends State<SearchScreen> {
       _loading = false;
     });
     await Repo.loadLookups().catchError((_) {});
-    _searchStores();
     await _loadMore();
-  }
-
-  /// Online-store results for the typed query (runs alongside the listings search).
-  Future<void> _searchStores() async {
-    final q = _filter.query?.trim() ?? '';
-    if (q.length < 2) {
-      setState(() => _store = const []);
-      return;
-    }
-    final gen = _generation;
-    setState(() => _storeLoading = true);
-    final found = await Repo.searchStores(q, categoryId: _filter.categoryId);
-    if (!mounted || gen != _generation) return;
-    setState(() {
-      _store = found;
-      _storeLoading = false;
-    });
   }
 
   Future<void> _loadMore() async {
@@ -225,11 +205,15 @@ class SearchScreenState extends State<SearchScreen> {
               onRefresh: _reload,
               child: CustomScrollView(controller: _scroll, slivers: [
                 // Online stores (noon, Jumia, ...) for the typed query
-                if (_storeLoading)
-                  const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2)),
-                if (_store.isNotEmpty)
-                  SliverToBoxAdapter(child: StoreProductsStrip(products: _store, sort: _filter.sort)),
-                if (_store.isNotEmpty && _items.isNotEmpty)
+                if ((_filter.query ?? '').trim().length >= 2)
+                  SliverToBoxAdapter(
+                    child: StoreSearchSection(
+                      query: _filter.query!.trim(),
+                      categoryId: _filter.categoryId,
+                      sort: _filter.sort,
+                    ),
+                  ),
+                if ((_filter.query ?? '').trim().length >= 2 && _items.isNotEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -240,7 +224,7 @@ class SearchScreenState extends State<SearchScreen> {
                       ]),
                     ),
                   ),
-                if (_items.isEmpty && _done && _store.isEmpty)
+                if (_items.isEmpty && _done)
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: EmptyState(
