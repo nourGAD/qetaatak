@@ -14,7 +14,10 @@ import '../widgets.dart';
 /// Create a new listing, or edit an existing one when [listingId] is given.
 class EditListingScreen extends StatefulWidget {
   final int? listingId;
-  const EditListingScreen({super.key, this.listingId});
+
+  /// Pre-selected category when posting from a category page.
+  final int? initialCategoryId;
+  const EditListingScreen({super.key, this.listingId, this.initialCategoryId});
   @override
   State<EditListingScreen> createState() => _EditListingScreenState();
 }
@@ -62,6 +65,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
       } else {
         final p = await Repo.myProfile();
         _governorate = p?.city;
+        _categoryId = widget.initialCategoryId;
       }
     } catch (_) {
       if (mounted) showSnack(context, context.tr('error'));

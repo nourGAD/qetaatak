@@ -147,6 +147,8 @@ const Map<String, Map<String, String>> _strings = {
   'featureBody': {'ar': 'إعلانك هيظهر في أول الصفحة الرئيسية وفي قسمه، وعليه علامة "مميز". اختار المدة، وهنتواصل معاك على رقمك أو إيميلك عشان الدفع.', 'en': 'Your listing appears at the top of the home page and its category with a "Featured" badge. Pick a duration and we will contact you by phone or email for payment.'},
   'featureDays': {'ar': '{n} يوم', 'en': '{n} days'},
   'featureRequested': {'ar': 'وصلنا طلبك، وهنتواصل معاك قريب للدفع والتفعيل', 'en': 'Request received. We will contact you soon for payment and activation'},
+  'searchIn': {'ar': 'دوّر في', 'en': 'Search in'},
+  'beFirstToPost': {'ar': 'لسه مفيش إعلانات هنا. نزّل أول إعلان!', 'en': 'No listings here yet. Be the first to post!'},
   'privacyPolicy': {'ar': 'سياسة الخصوصية', 'en': 'Privacy policy'},
 
   // Chat

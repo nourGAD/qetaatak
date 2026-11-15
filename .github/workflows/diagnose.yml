@@ -1,0 +1,21 @@
+# Manual check that the online-store search Edge Function answers.
+name: Diagnose store search
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/diagnose.trigger']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call global-search
+        run: |
+          curl -sS -m 60 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
+            -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
+            -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
+            -H "Content-Type: application/json" \
+            -d '{"q":"iphone 15"}' -w "\nHTTP %{http_code}\n" | head -c 1500
+          echo
+          curl -sS -m 30 "https://bzwowgnodhctdygdbrip.supabase.co/rest/v1/categories?select=id,name_ar,parent_id&parent_id=is.null" \
+            -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" -w "\nHTTP %{http_code}\n"
