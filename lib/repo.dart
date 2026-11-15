@@ -207,12 +207,13 @@ class Repo {
   // ---------- Online stores ----------
   /// Products from online stores for [query] (via the `global-search` Edge Function).
   /// Returns an empty list if the function isn't deployed yet.
-  static Future<List<ExternalProduct>> searchStores(String query, {int? categoryId}) async {
+  static Future<List<ExternalProduct>> searchStores(String query, {int? categoryId, bool browse = false}) async {
     if (query.trim().length < 2) return const [];
     try {
       final res = await db.functions.invoke('global-search', body: {
         'q': query.trim(),
         if (categoryId != null) 'category_id': categoryId,
+        if (browse) 'kind': 'category',
       });
       final data = res.data;
       final list = (data is Map ? data['products'] : null) as List? ?? const [];

@@ -22,7 +22,7 @@ const supabase = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
 const SERPAPI_KEY = Deno.env.get("SERPAPI_KEY") ?? "";
-const DAILY_LIMIT = Number(Deno.env.get("DAILY_LIMIT") ?? "8");
+const DAILY_LIMIT = Number(Deno.env.get("DAILY_LIMIT") ?? "10");
 const CACHE_HOURS = Number(Deno.env.get("CACHE_HOURS") ?? "72");
 
 const cors = {
@@ -48,21 +48,24 @@ type Product = {
 
 const SELECT = "id, provider, source, title, price, currency, image_url, product_url, rating, reviews_count, category_id";
 
-async function fromDatabase(q: string, categoryId: number | null) {
+async function fromDatabase(q: string, categoryId: number | null, browse: boolean) {
   const safe = q.replace(/[,()%*\\"]/g, " ");
-  let req = supabase.from("external_products").select(SELECT)
-    .or(`query.eq."${safe}",title.ilike."%${safe}%"`)
-    .limit(40);
+  const text = `query.eq."${safe}",title.ilike."%${safe}%"`;
+  let req = supabase.from("external_products").select(SELECT).limit(40);
   if (categoryId) {
     const { data: ids } = await supabase.rpc("category_subtree", { p_id: categoryId });
-    if (ids && ids.length) req = req.or(`category_id.is.null,category_id.in.(${ids.join(",")})`);
+    const branch = `category_id.in.(${(ids ?? [categoryId]).join(",")})`;
+    // Browsing a category: anything found for it before, or matching its name.
+    // Searching inside a category: must match the text.
+    req = browse ? req.or(`${text},${branch}`) : req.or(text);
+  } else {
+    req = req.or(text);
   }
   const { data, error } = await req;
   if (error) throw error;
   return data ?? [];
 }
 
-/** Google Shopping (Egypt) through SerpApi. */
 let lastSerpInfo: Record<string, unknown> = {};
 
 /**
@@ -128,11 +131,11 @@ async function fromSerpApi(q: string, categoryId: number | null): Promise<Produc
     .slice(0, 30);
 }
 
-async function canUseOutsideApi(q: string): Promise<boolean> {
+async function canUseOutsideApi(q: string, cacheHours: number): Promise<boolean> {
   if (!SERPAPI_KEY) return false;
   const { data: cached } = await supabase.from("external_search_cache")
     .select("fetched_at").eq("query", q).maybeSingle();
-  if (cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_HOURS * 3600_000) {
+  if (cached && Date.now() - new Date(cached.fetched_at).getTime() < cacheHours * 3600_000) {
     return false; // fresh enough
   }
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
@@ -147,10 +150,13 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const q = normalise(String(body.q ?? ""));
     const categoryId = body.category_id ? Number(body.category_id) : null;
+    // Category pages search the category's name: results stay valid for a month.
+    const browse = body.kind === "category";
+    const cacheHours = browse ? 720 : CACHE_HOURS;
     if (q.length < 2) return Response.json({ products: [], live: false }, { headers: cors });
 
     let live = false;
-    if (await canUseOutsideApi(q)) {
+    if (await canUseOutsideApi(q, cacheHours)) {
       const found = await fromSerpApi(q, categoryId);
       if (found.length) {
         const { error } = await supabase.from("external_products")
@@ -167,7 +173,7 @@ Deno.serve(async (req) => {
       live = true;
     }
 
-    const products = await fromDatabase(q, categoryId);
+    const products = await fromDatabase(q, categoryId, browse);
     return Response.json(body.debug ? { products, live, serp: lastSerpInfo } : { products, live }, { headers: cors });
   } catch (e) {
     console.error(e);

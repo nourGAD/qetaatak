@@ -64,9 +64,11 @@ class _CategoryScreenState extends State<CategoryScreen> {
   Future<void> _searchStores() async {
     final gen = _generation;
     final c = widget.category;
-    final q = _text.isNotEmpty ? _text : context.pick(c.nameAr, c.nameEn);
+    // Store product titles are mostly English, so browse by the English category name.
+    final browse = _text.isEmpty;
+    final q = browse ? c.nameEn : _text;
     setState(() => _storeLoading = true);
-    final found = await Repo.searchStores(q, categoryId: c.id);
+    final found = await Repo.searchStores(q, categoryId: c.id, browse: browse);
     if (!mounted || gen != _generation) return;
     setState(() {
       _store = found;
