@@ -165,10 +165,10 @@ class SearchScreenState extends State<SearchScreen> {
                 for (final c in [null, 'new', 'used'])
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ChoiceChip(
-                      label: Text(context.tr(c ?? 'all')),
+                    child: Pill(
+                      label: context.tr(c ?? 'all'),
                       selected: _filter.condition == c,
-                      onSelected: (_) {
+                      onTap: () {
                         _filter.condition = c;
                         _reload();
                       },
@@ -187,14 +187,14 @@ class SearchScreenState extends State<SearchScreen> {
                     PopupMenuItem(value: 'price_desc', child: Text(context.tr('sortPriceHigh'))),
                     PopupMenuItem(value: 'rating', child: Text(context.tr('sortRating'))),
                   ],
-                  child: Chip(
-                    avatar: const Icon(Icons.sort, size: 18),
-                    label: Text(context.tr(switch (_filter.sort) {
+                  child: Pill(
+                    icon: Icons.sort,
+                    label: context.tr(switch (_filter.sort) {
                       'price_asc' => 'sortPriceLow',
                       'price_desc' => 'sortPriceHigh',
                       'rating' => 'sortRating',
                       _ => 'sortNewest',
-                    })),
+                    }),
                   ),
                 ),
               ],

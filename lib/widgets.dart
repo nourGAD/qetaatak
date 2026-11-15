@@ -224,3 +224,33 @@ class PickerField extends StatelessWidget {
         ),
       );
 }
+
+/// Small rounded filter pill. (Material chips clipped Arabic labels with the Cairo font.)
+class Pill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  const Pill({super.key, required this.label, this.selected = false, this.icon, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final body = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+        color: selected ? primary.withValues(alpha: 0.12) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: selected ? primary : Colors.grey.shade300),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (selected) ...[Icon(Icons.check, size: 16, color: primary), const SizedBox(width: 4)],
+        if (icon != null) ...[Icon(icon, size: 16, color: Colors.grey.shade700), const SizedBox(width: 4)],
+        Text(label,
+            style: TextStyle(fontWeight: FontWeight.w600, color: selected ? primary : Colors.grey.shade800)),
+      ]),
+    );
+    if (onTap == null) return Center(child: body);
+    return Center(child: InkWell(borderRadius: BorderRadius.circular(20), onTap: onTap, child: body));
+  }
+}
