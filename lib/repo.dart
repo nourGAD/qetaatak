@@ -23,9 +23,9 @@ class Repo {
   static Future<void> loadLookups() async {
     if (_categories != null) return;
     final res = await Future.wait([
-      db.from('categories').select().order('sort').order('id'),
-      db.from('car_makes').select().order('name_en'),
-      db.from('car_models').select().order('name'),
+      db.from('categories').select().order('sort', ascending: true).order('id', ascending: true),
+      db.from('car_makes').select().order('name_en', ascending: true),
+      db.from('car_models').select().order('name', ascending: true),
     ]);
     _categories = res[0].map(Category.fromMap).toList();
     _makes = res[1].map(CarMake.fromMap).toList();

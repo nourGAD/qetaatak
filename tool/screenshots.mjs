@@ -88,7 +88,9 @@ if (await tap('حسابي', 'account tab', [40, 765])) {
   else await shot('05-account');
 }
 
-// Store search: search tab → type → press the "search online stores" button.
+// Store search: close the login screen, search tab → type → press the "search online stores" button.
+await page.mouse.click(372, 27);
+await wait(1500);
 if (await tap('بحث', 'search tab', [280, 765])) {
   await wait(1500);
   await page.mouse.click(230, 40); // search field
