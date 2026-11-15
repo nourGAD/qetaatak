@@ -138,7 +138,7 @@ const Map<String, Map<String, String>> _strings = {
   'sortRating': {'ar': 'الأعلى تقييماً', 'en': 'Top rated'},
   'fromStores': {'ar': 'من المتاجر الأونلاين', 'en': 'From online stores'},
   'fromPeople': {'ar': 'إعلانات الناس', 'en': 'Listings from people'},
-  'storesNote': {'ar': 'الأسعار والتقييمات من المتاجر نفسها، والشراء بيتم على موقع المتجر.', 'en': 'Prices and ratings come from the stores; purchases happen on the store\'s website.'},
+  'storesNote': {'ar': 'الأسعار والتقييمات من المتاجر نفسها، والشراء بيتم على موقع المتجر. ممكن ناخد عمولة على المشتريات المؤهلة من أمازون (Amazon Associate).', 'en': 'Prices and ratings come from the stores; purchases happen on the store website. As an Amazon Associate we earn from qualifying purchases.'},
   'verifiedSeller': {'ar': 'بايع موثّق', 'en': 'Verified seller'},
   'verifiedOnly': {'ar': 'بايعين موثّقين بس', 'en': 'Verified sellers only'},
   'featured': {'ar': 'مميز', 'en': 'Featured'},
