@@ -63,20 +63,30 @@ async function fromDatabase(q: string, categoryId: number | null) {
 }
 
 /** Google Shopping (Egypt) through SerpApi. */
+let lastSerpInfo: Record<string, unknown> = {};
+
 async function fromSerpApi(q: string, categoryId: number | null): Promise<Product[]> {
   const url = new URL("https://serpapi.com/search.json");
   url.searchParams.set("engine", "google_shopping");
   url.searchParams.set("q", q);
   url.searchParams.set("gl", "eg");
-  url.searchParams.set("hl", "ar");
+  url.searchParams.set("hl", Deno.env.get("SERPAPI_HL") ?? "en");
   url.searchParams.set("api_key", SERPAPI_KEY);
   const res = await fetch(url);
-  if (!res.ok) {
-    console.error("SerpApi error", res.status, await res.text());
+  const json = await res.json().catch(() => ({}));
+  lastSerpInfo = { status: res.status, error: json.error, keys: Object.keys(json) };
+  if (!res.ok || json.error) {
+    console.error("SerpApi error", res.status, json.error);
     return [];
   }
-  const json = await res.json();
-  const items = (json.shopping_results ?? []) as Record<string, unknown>[];
+  // Google Shopping answers in a few shapes; collect all product lists.
+  const items = [
+    ...(json.shopping_results ?? []),
+    ...(json.inline_shopping_results ?? []),
+    ...((json.categorized_shopping_results ?? []) as { shopping_results?: unknown[] }[])
+      .flatMap((c) => c.shopping_results ?? []),
+  ] as Record<string, unknown>[];
+  lastSerpInfo.count = items.length;
   return items
     .map((r): Product | null => {
       const link = (r.link ?? r.product_link) as string | undefined;
@@ -124,17 +134,22 @@ Deno.serve(async (req) => {
     if (await canUseOutsideApi(q)) {
       const found = await fromSerpApi(q, categoryId);
       if (found.length) {
-        await supabase.from("external_products")
+        const { error } = await supabase.from("external_products")
           .upsert(found.map((p) => ({ ...p, updated_at: new Date().toISOString() })),
             { onConflict: "provider,product_url" });
+        if (error) {
+          console.error("upsert failed", error);
+          lastSerpInfo.upsert_error = error.message;
+        }
+        // Only remember searches that found something, so empty ones can be retried.
+        await supabase.from("external_search_cache")
+          .upsert({ query: q, fetched_at: new Date().toISOString(), results: found.length });
       }
-      await supabase.from("external_search_cache")
-        .upsert({ query: q, fetched_at: new Date().toISOString(), results: found.length });
       live = true;
     }
 
     const products = await fromDatabase(q, categoryId);
-    return Response.json({ products, live }, { headers: cors });
+    return Response.json(body.debug ? { products, live, serp: lastSerpInfo } : { products, live }, { headers: cors });
   } catch (e) {
     console.error(e);
     return Response.json({ products: [], error: String(e) }, { status: 500, headers: cors });
