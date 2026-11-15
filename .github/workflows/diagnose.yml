@@ -15,7 +15,7 @@ jobs:
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Content-Type: application/json" \
-            -d '{"q":"samsung galaxy a55","debug":true}' -w "\nHTTP %{http_code}\n" | head -c 1500
+            -d '{"q":"iphone 15","debug":true}' -w "\nHTTP %{http_code}\n" | head -c 1500
           echo
           curl -sS -m 30 "https://bzwowgnodhctdygdbrip.supabase.co/rest/v1/categories?select=id,name_ar,parent_id&parent_id=is.null" \
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" -w "\nHTTP %{http_code}\n"

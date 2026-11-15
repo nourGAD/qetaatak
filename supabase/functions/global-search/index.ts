@@ -65,35 +65,54 @@ async function fromDatabase(q: string, categoryId: number | null) {
 /** Google Shopping (Egypt) through SerpApi. */
 let lastSerpInfo: Record<string, unknown> = {};
 
+/**
+ * Products through SerpApi. Google Shopping doesn't support Egypt, so the
+ * default is Amazon Egypt (amazon.eg): prices in EGP with star ratings.
+ * SERPAPI_ENGINE=google_shopping + SERPAPI_GL=<country> switches to Google Shopping elsewhere.
+ */
 async function fromSerpApi(q: string, categoryId: number | null): Promise<Product[]> {
+  const engine = Deno.env.get("SERPAPI_ENGINE") ?? "amazon";
   const url = new URL("https://serpapi.com/search.json");
-  url.searchParams.set("engine", "google_shopping");
-  url.searchParams.set("q", q);
-  url.searchParams.set("gl", "eg");
-  url.searchParams.set("hl", Deno.env.get("SERPAPI_HL") ?? "en");
+  url.searchParams.set("engine", engine);
   url.searchParams.set("api_key", SERPAPI_KEY);
+  if (engine === "amazon") {
+    url.searchParams.set("k", q);
+    url.searchParams.set("amazon_domain", Deno.env.get("AMAZON_DOMAIN") ?? "amazon.eg");
+  } else {
+    url.searchParams.set("q", q);
+    url.searchParams.set("gl", Deno.env.get("SERPAPI_GL") ?? "ae");
+    url.searchParams.set("hl", Deno.env.get("SERPAPI_HL") ?? "en");
+  }
   const res = await fetch(url);
   const json = await res.json().catch(() => ({}));
-  lastSerpInfo = { status: res.status, error: json.error, keys: Object.keys(json) };
+  lastSerpInfo = { engine, status: res.status, error: json.error, keys: Object.keys(json) };
   if (!res.ok || json.error) {
     console.error("SerpApi error", res.status, json.error);
     return [];
   }
-  // Google Shopping answers in a few shapes; collect all product lists.
   const items = [
+    ...(json.organic_results ?? []),
     ...(json.shopping_results ?? []),
     ...(json.inline_shopping_results ?? []),
     ...((json.categorized_shopping_results ?? []) as { shopping_results?: unknown[] }[])
       .flatMap((c) => c.shopping_results ?? []),
   ] as Record<string, unknown>[];
   lastSerpInfo.count = items.length;
+  const store = engine === "amazon" ? "Amazon.eg" : null;
+  // Optional affiliate tag (Amazon Associates), added to every Amazon link.
+  const tag = Deno.env.get("AMAZON_TAG");
   return items
     .map((r): Product | null => {
-      const link = (r.link ?? r.product_link) as string | undefined;
+      let link = (r.link_clean ?? r.link ?? r.product_link) as string | undefined;
       if (!link || !r.title) return null;
+      if (tag && engine === "amazon") {
+        const u = new URL(link);
+        u.searchParams.set("tag", tag);
+        link = u.toString();
+      }
       return {
         provider: "serpapi",
-        source: String(r.source ?? "متجر"),
+        source: store ?? String(r.source ?? "Store"),
         title: String(r.title),
         price: typeof r.extracted_price === "number" ? r.extracted_price : null,
         currency: "EGP",
