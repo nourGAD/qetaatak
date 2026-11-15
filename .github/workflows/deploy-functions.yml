@@ -28,8 +28,8 @@ jobs:
         if: env.SUPABASE_ACCESS_TOKEN != ''
         run: |
           # Both functions check their own callers, so JWT verification stays off.
-          supabase functions deploy notify --project-ref "$PROJECT_REF" --no-verify-jwt
-          supabase functions deploy global-search --project-ref "$PROJECT_REF" --no-verify-jwt
+          supabase functions deploy notify --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+          supabase functions deploy global-search --project-ref "$PROJECT_REF" --no-verify-jwt --yes
 
       - name: Skipped
         if: env.SUPABASE_ACCESS_TOKEN == ''
