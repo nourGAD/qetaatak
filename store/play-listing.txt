@@ -3,88 +3,100 @@
 =====================================================================
 
 ----- Store settings -----
-App category : Auto & Vehicles
+App category : Shopping
 Contact email: nour0gad@gmail.com
-Privacy policy URL      : https://nourgad.github.io/portfolio/qetaatak/privacy.html
-Delete account URL      : https://nourgad.github.io/portfolio/qetaatak/privacy.html#delete-account
+Privacy policy URL : https://nourgad.github.io/portfolio/qetaatak/privacy.html
+Delete account URL : https://nourgad.github.io/portfolio/qetaatak/privacy.html#delete-account
 
 =====================================================================
 ARABIC (ar) — Default language
 =====================================================================
 
 App name (max 30):
-قطعتك - قطع غيار العربيات
+قطعتك | Qetaatak
 
 Short description (max 80):
-بيع واشتري قطع غيار العربيات الجديدة والمستعملة في مصر بسهولة
+بيع واشتري أي حاجة، جديد ومستعمل، وقارن أسعار المتاجر في مكان واحد
 
 Full description (max 4000):
-قطعتك هو المكان اللي بتلاقي فيه أي قطعة غيار لعربيتك، جديدة أو مستعملة، من ناس وتجار في كل محافظات مصر.
+قطعتك هو المكان اللي بتبيع وتشتري فيه أي حاجة في مصر، من الناس ومن المتاجر الأونلاين، في تطبيق واحد.
 
-🔍 دوّر بسهولة
-• ابحث باسم القطعة
-• فلتر بالماركة والموديل وسنة الصنع
-• فلتر بالقسم: موتور، فتيس، عفشة، فرامل، كهرباء، صاج، وغيرهم
-• فلتر بالسعر والمحافظة، واختار جديد أو مستعمل
+🗂️ كل الأقسام
+• عربيات: قطع غيار، عربيات للبيع، موتوسيكلات
+• موبايلات وإلكترونيات: موبايلات، لابتوب، تابلت، شاشات، إكسسوارات
+• عناية وجمال: عناية بالبشرة والشعر، مكياج، برفانات
+• أجهزة منزلية، أثاث وفرش، كروشيه وهاند ميد، أزياء، أطفال، رياضة، وأكتر
+
+🛒 قارن الأسعار في المتاجر
+دوّر على أي منتج، وشوف أسعاره في المتاجر الأونلاين مع التقييم بالنجوم وعدد الريفيوهات، ورتّب بالأرخص أو الأعلى تقييماً.
 
 💰 بيع في دقيقة
-• صوّر القطعة واكتب سعرها ونزّل إعلانك ببلاش
-• حدّد العربيات اللي القطعة بتركب عليها
+• صوّر وحط السعر ونزّل إعلانك ببلاش
 • عدّل إعلانك أو علّمه كمباع في أي وقت
+• ميّز إعلانك عشان يظهر في أول الصفحة
 
 💬 كلّم البايع على طول
 • شات مباشر جوه التطبيق
 • واتساب أو اتصال بضغطة واحدة
+• علامة ✔️ للبايعين الموثّقين
 
 🔔 نبّهني لما تنزل
-مش لاقي القطعة اللي محتاجها؟ اعمل تنبيه، وأول ما حد ينزّلها هيوصلك إيميل.
+مش لاقي اللي بتدوّر عليه؟ اعمل تنبيه، وأول ما حد ينزّله هيوصلك إيميل.
 
 ⭐ والمزيد
-• احفظ الإعلانات اللي عجبتك في المفضلة
-• بلّغ عن أي إعلان مخالف
-• التطبيق بالعربي والإنجليزي
+• فلاتر بالقسم والسعر والمحافظة والحالة
+• المفضلة
+• الإبلاغ عن أي إعلان مخالف
+• عربي وإنجليزي
 
-حمّل قطعتك دلوقتي، ووفّر وقتك وفلوسك في التدوير على قطع الغيار.
+حمّل قطعتك دلوقتي، ولاقي اللي محتاجه بأحسن سعر.
 
 =====================================================================
 ENGLISH (en-US) — Translation
 =====================================================================
 
 App name (max 30):
-Qetaatak - Car Spare Parts
+Qetaatak | قطعتك
 
 Short description (max 80):
-Buy and sell new and used car spare parts in Egypt, easily and for free
+Buy & sell anything, new or used, and compare online store prices in one app
 
 Full description:
-Qetaatak is the easiest way to find any spare part for your car, new or used, from people and dealers across Egypt.
+Qetaatak is where you buy and sell anything in Egypt, from people and online stores, in one app.
 
-🔍 Find it fast
-• Search by part name
-• Filter by make, model and year
-• Filter by category: engine, transmission, suspension, brakes, electrical, body parts and more
-• Filter by price, governorate, and new or used
+🗂️ Every category
+• Vehicles: spare parts, cars for sale, motorcycles
+• Mobiles & electronics: phones, laptops, tablets, TVs, accessories
+• Beauty & personal care: skincare, haircare, makeup, fragrances
+• Home appliances, furniture, crochet & handmade, fashion, kids, sports and more
+
+🛒 Compare store prices
+Search any product and see prices from online stores with star ratings and review counts. Sort by cheapest or top rated.
 
 💰 Sell in a minute
-• Snap a photo, set a price and post your listing for free
-• Choose which cars the part fits
+• Snap a photo, set a price and post for free
 • Edit your listing or mark it as sold anytime
+• Feature your listing to show it at the top
 
 💬 Contact sellers instantly
 • Built-in chat
 • One-tap WhatsApp or call
+• ✔️ badge for verified sellers
 
 🔔 Notify me
-Can't find the part you need? Set an alert and get an email as soon as someone posts it.
+Can't find what you need? Set an alert and get an email as soon as someone posts it.
 
 ⭐ And more
-• Save listings to your favorites
+• Filters by category, price, governorate and condition
+• Favorites
 • Report inappropriate listings
-• Arabic and English interface
+• Arabic and English
+
+As an Amazon Associate we earn from qualifying purchases.
 
 =====================================================================
 GRAPHICS (in this folder)
 =====================================================================
 App icon 512x512        : play-icon-512.png
 Feature graphic 1024x500: feature-graphic-1024x500.png
-Phone screenshots       : screenshots/
+Phone screenshots       : screenshots/  (framed versions: screenshots/play-*.png)
