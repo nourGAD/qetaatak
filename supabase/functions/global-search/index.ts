@@ -51,7 +51,7 @@ const SELECT = "id, provider, source, title, price, currency, image_url, product
 async function fromDatabase(q: string, categoryId: number | null, browse: boolean) {
   const safe = q.replace(/[,()%*\\"]/g, " ");
   const text = `query.eq."${safe}",title.ilike."%${safe}%"`;
-  let req = supabase.from("external_products").select(SELECT).limit(40);
+  let req = supabase.from("external_products").select(SELECT).order("updated_at", { ascending: false }).limit(60);
   if (categoryId) {
     const { data: ids } = await supabase.rpc("category_subtree", { p_id: categoryId });
     const branch = `category_id.in.(${(ids ?? [categoryId]).join(",")})`;
@@ -68,67 +68,110 @@ async function fromDatabase(q: string, categoryId: number | null, browse: boolea
 
 let lastSerpInfo: Record<string, unknown> = {};
 
-/**
- * Products through SerpApi. Google Shopping doesn't support Egypt, so the
- * default is Amazon Egypt (amazon.eg): prices in EGP with star ratings.
- * SERPAPI_ENGINE=google_shopping + SERPAPI_GL=<country> switches to Google Shopping elsewhere.
- */
-async function fromSerpApi(q: string, categoryId: number | null): Promise<Product[]> {
-  const engine = Deno.env.get("SERPAPI_ENGINE") ?? "amazon";
+async function serp(params: Record<string, string>) {
   const url = new URL("https://serpapi.com/search.json");
-  url.searchParams.set("engine", engine);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   url.searchParams.set("api_key", SERPAPI_KEY);
-  if (engine === "amazon") {
-    url.searchParams.set("k", q);
-    url.searchParams.set("amazon_domain", Deno.env.get("AMAZON_DOMAIN") ?? "amazon.eg");
-  } else {
-    url.searchParams.set("q", q);
-    url.searchParams.set("gl", Deno.env.get("SERPAPI_GL") ?? "ae");
-    url.searchParams.set("hl", Deno.env.get("SERPAPI_HL") ?? "en");
-  }
   const res = await fetch(url);
   const json = await res.json().catch(() => ({}));
-  lastSerpInfo = { engine, status: res.status, error: json.error, keys: Object.keys(json) };
+  lastSerpInfo[params.engine] = { status: res.status, error: json.error };
   if (!res.ok || json.error) {
-    console.error("SerpApi error", res.status, json.error);
-    return [];
+    console.error("SerpApi error", params.engine, res.status, json.error);
+    return null;
   }
-  const items = [
-    ...(json.organic_results ?? []),
-    ...(json.shopping_results ?? []),
-    ...(json.inline_shopping_results ?? []),
-    ...((json.categorized_shopping_results ?? []) as { shopping_results?: unknown[] }[])
-      .flatMap((c) => c.shopping_results ?? []),
-  ] as Record<string, unknown>[];
-  lastSerpInfo.count = items.length;
-  const store = engine === "amazon" ? "Amazon.eg" : null;
-  // Optional affiliate tag (Amazon Associates), added to every Amazon link.
-  const tag = Deno.env.get("AMAZON_TAG");
-  return items
+  return json;
+}
+
+const num = (v: unknown) => (typeof v === "number" ? v : null);
+
+/** Amazon Egypt: prices in EGP with star ratings. */
+async function fromAmazon(q: string, categoryId: number | null): Promise<Product[]> {
+  const json = await serp({ engine: "amazon", k: q, amazon_domain: Deno.env.get("AMAZON_DOMAIN") ?? "amazon.eg" });
+  if (!json) return [];
+  const tag = Deno.env.get("AMAZON_TAG")?.trim(); // affiliate tag
+  return ((json.organic_results ?? []) as Record<string, unknown>[])
     .map((r): Product | null => {
-      let link = (r.link_clean ?? r.link ?? r.product_link) as string | undefined;
+      let link = (r.link_clean ?? r.link) as string | undefined;
       if (!link || !r.title) return null;
-      if (tag && engine === "amazon") {
+      if (tag) {
         const u = new URL(link);
         u.searchParams.set("tag", tag);
         link = u.toString();
       }
       return {
-        provider: "serpapi",
-        source: store ?? String(r.source ?? "Store"),
-        title: String(r.title),
-        price: typeof r.extracted_price === "number" ? r.extracted_price : null,
-        currency: "EGP",
-        image_url: (r.thumbnail as string) ?? null,
-        product_url: link,
-        rating: typeof r.rating === "number" ? r.rating : null,
-        reviews_count: typeof r.reviews === "number" ? r.reviews : null,
-        category_id: categoryId,
-        query: normalise(q),
+        provider: "serpapi", source: "Amazon.eg", title: String(r.title),
+        price: num(r.extracted_price), currency: "EGP", image_url: (r.thumbnail as string) ?? null,
+        product_url: link, rating: num(r.rating), reviews_count: num(r.reviews),
+        category_id: categoryId, query: normalise(q),
       };
     })
     .filter((p): p is Product => p !== null)
-    .slice(0, 30);
+    .slice(0, 20);
+}
+
+// Egyptian stores and classifieds looked up through Google (web results, Egypt).
+const SITES: Record<string, string> = {
+  "noon.com": "noon",
+  "jumia.com.eg": "Jumia",
+  "dubizzle.com.eg": "Dubizzle (OLX)",
+  "olx.com.eg": "OLX",
+  "btech.com": "B.TECH",
+  "2b.com.eg": "2B",
+  "raneen.com": "Raneen",
+  "carrefouregypt.com": "Carrefour",
+};
+
+function siteName(link: string): string | null {
+  const host = new URL(link).hostname.replace(/^www\./, "");
+  for (const [domain, name] of Object.entries(SITES)) {
+    if (host === domain || host.endsWith("." + domain)) return name;
+  }
+  return null;
+}
+
+/** Finds an EGP price like "EGP 12,999", "12.999 جنيه" or "١٢٬٩٩٩ ج.م" in a text. */
+function findPrice(text: string): number | null {
+  const t = text.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/٬/g, ",");
+  const m = t.match(/(?:EGP|E£|ج\.?\s?م|جنيه)\s*([\d][\d,.]*)/i) ?? t.match(/([\d][\d,.]*)\s*(?:EGP|E£|ج\.?\s?م|جنيه)/i);
+  if (!m) return null;
+  const n = Number(m[1].replace(/,/g, "").replace(/\.(?=\d{3}\b)/g, ""));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
+  const sites = Object.keys(SITES).map((d) => `site:${d}`).join(" OR ");
+  const json = await serp({ engine: "google", q: `${q} (${sites})`, gl: "eg", hl: "ar", num: "20" });
+  if (!json) return [];
+  return ((json.organic_results ?? []) as Record<string, unknown>[])
+    .map((r): Product | null => {
+      const link = r.link as string | undefined;
+      if (!link || !r.title) return null;
+      const source = siteName(link);
+      if (!source) return null;
+      // deno-lint-ignore no-explicit-any
+      const ext = (r as any).rich_snippet?.top?.detected_extensions ?? {};
+      const price = num(ext.price) ?? findPrice(`${r.title} ${r.snippet ?? ""} ${JSON.stringify((r as any).rich_snippet ?? {})}`);
+      return {
+        provider: "serpapi", source, title: String(r.title).replace(/\s*[|\-–]\s*(noon|Jumia|dubizzle|OLX).*$/i, ""),
+        price, currency: "EGP", image_url: (r.thumbnail as string) ?? null,
+        product_url: link, rating: num(ext.rating), reviews_count: num(ext.reviews),
+        category_id: categoryId, query: normalise(q),
+      };
+    })
+    .filter((p): p is Product => p !== null);
+}
+
+/** Searches every enabled source at once (SERPAPI_SOURCES, default "amazon,google"). */
+async function fromSerpApi(q: string, categoryId: number | null): Promise<Product[]> {
+  const sources = (Deno.env.get("SERPAPI_SOURCES") ?? "amazon,google").split(",").map((s) => s.trim());
+  lastSerpInfo = { sources };
+  const lists = await Promise.all([
+    sources.includes("amazon") ? fromAmazon(q, categoryId) : Promise.resolve([]),
+    sources.includes("google") ? fromGoogle(q, categoryId) : Promise.resolve([]),
+  ]);
+  const all = lists.flat();
+  lastSerpInfo.count = all.length;
+  return all;
 }
 
 /** "ok" = call the outside API; "cached" = fresh results already saved; "limit" = daily cap reached. */

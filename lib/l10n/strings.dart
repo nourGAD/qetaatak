@@ -154,6 +154,9 @@ const Map<String, Map<String, String>> _strings = {
   'storesNone': {'ar': 'مالقيناش نتايج في المتاجر للبحث ده', 'en': 'No store results for this search'},
   'storesLimit': {'ar': 'وصلنا للحد اليومي للبحث في المتاجر، جرّب تاني بكرة', 'en': 'Daily store-search limit reached, try again tomorrow'},
   'storesError': {'ar': 'حصلت مشكلة في البحث في المتاجر', 'en': 'Store search failed'},
+  'comparePrices': {'ar': 'قارن الأسعار', 'en': 'Compare prices'},
+  'cheapest': {'ar': 'الأرخص', 'en': 'Cheapest'},
+  'seePrice': {'ar': 'شوف السعر', 'en': 'See price'},
   'privacyPolicy': {'ar': 'سياسة الخصوصية', 'en': 'Privacy policy'},
 
   // Chat
