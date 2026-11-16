@@ -9,6 +9,14 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      - name: Forget test searches (so they don't count toward today's limit)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          curl -sS -X POST "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            -d '{"query":"delete from external_search_cache where query in (''iphone 15'',''air fryer'',''tablets'',''samsung galaxy a55'',''redmi note 14'',''playstation 5'',''airpods pro'',''airpods 4'',''iphone 15 pro max'',''iphone 16'') returning query"}'
+          echo
       - name: Call global-search
         run: |
           curl -sS -m 60 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
