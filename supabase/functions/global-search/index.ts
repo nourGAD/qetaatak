@@ -159,17 +159,13 @@ function realLink(r: Record<string, unknown>): string | undefined {
   }
 }
 
-async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
-  // Google only honours a few site: filters reliably, so ask for the main Egyptian stores.
-  const main = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,jumia.com.eg,dubizzle.com.eg,btech.com").split(",");
-  const sites = main.map((d) => `site:${d.trim()}`).join(" OR ");
-  const json = await serp({ engine: "google", q: `${q} ${sites}`, gl: "eg", hl: "en", google_domain: "google.com.eg", num: "20" });
+/** One Google search limited to one store (Google ignores "site:a OR site:b"). */
+async function fromGoogleSite(q: string, site: string, categoryId: number | null): Promise<Product[]> {
+  const json = await serp({ engine: "google", q: `${q} site:${site}`, gl: "eg", hl: "en", google_domain: "google.com.eg" });
   if (!json) return [];
   const organic = (json.organic_results ?? []) as Record<string, unknown>[];
-  lastSerpInfo.google_raw = organic.length;
-  lastSerpInfo.google_sample = organic.slice(0, 3).map((r) => ({
-    link: String(r.link).slice(0, 140), source: r.source, displayed: r.displayed_link, keys: Object.keys(r).join(","),
-  }));
+  (lastSerpInfo.google ??= {} as Record<string, unknown>);
+  (lastSerpInfo.google as Record<string, unknown>)[site] = organic.slice(0, 3).map((r) => String(r.displayed_link ?? ""));
   return organic
     .map((r): Product | null => {
       // Google may hide the target behind a google.com/goto link: it still opens the
@@ -180,16 +176,25 @@ async function fromGoogle(q: string, categoryId: number | null): Promise<Product
       const source = siteName(link) ?? (shown ? siteName(shown.startsWith("http") ? shown : `https://${shown}`) : null);
       if (!source) return null;
       // deno-lint-ignore no-explicit-any
-      const ext = (r as any).rich_snippet?.top?.detected_extensions ?? {};
-      const price = num(ext.price) ?? findPrice(`${r.title} ${r.snippet ?? ""} ${JSON.stringify((r as any).rich_snippet ?? {})}`);
+      const rich = (r as any).rich_snippet ?? {};
+      const ext = rich.top?.detected_extensions ?? rich.bottom?.detected_extensions ?? {};
+      const price = num(ext.price) ?? findPrice(`${r.title} ${r.snippet ?? ""} ${JSON.stringify(rich)}`);
+      const title = String(r.title).replace(/\s*[|\-–]\s*(noon|Jumia|dubizzle|OLX|B\.?TECH|2B).*$/i, "");
       return {
-        provider: "serpapi", source, title: String(r.title).replace(/\s*[|\-–]\s*(noon|Jumia|dubizzle|OLX).*$/i, ""),
+        provider: "serpapi", source, title,
         price, currency: "EGP", image_url: (r.thumbnail as string) ?? null,
         product_url: link, rating: num(ext.rating), reviews_count: num(ext.reviews),
         category_id: categoryId, query: normalise(q),
       };
     })
     .filter((p): p is Product => p !== null);
+}
+
+/** Google results from Egyptian stores (GOOGLE_SITES, default noon + Jumia; each site = 1 search). */
+async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
+  const sites = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,jumia.com.eg").split(",").map((d) => d.trim()).filter(Boolean);
+  const lists = await Promise.all(sites.map((site) => fromGoogleSite(q, site, categoryId)));
+  return lists.flat();
 }
 
 /** Searches every enabled source at once (SERPAPI_SOURCES, default "amazon,google"). */

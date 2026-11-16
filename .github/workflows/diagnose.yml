@@ -14,7 +14,7 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           cat > q.json <<'JSON'
-          {"query":"delete from external_search_cache where query in ('iphone 15','air fryer','tablets','samsung galaxy a55','redmi note 14','playstation 5','airpods pro','airpods 4','iphone 15 pro max','iphone 16') returning query"}
+          {"query":"delete from external_search_cache where query in ('iphone 15','air fryer','tablets','samsung galaxy a55','redmi note 14','playstation 5','airpods pro','airpods 4','iphone 15 pro max','iphone 16','galaxy s25') returning query"}
           JSON
           curl -sS -X POST "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @q.json
@@ -25,7 +25,7 @@ jobs:
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Content-Type: application/json" \
-            -d '{"q":"iphone 15 pro max","debug":true}' -o out.json -w "HTTP %{http_code}\n"; head -c 600 out.json; echo; jq -c '{live, limited, serp, sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | {source, t: .title[0:45], price}][0:15]}' out.json
+            -d '{"q":"galaxy s25","debug":true}' -o out.json -w "HTTP %{http_code}\n"; head -c 600 out.json; echo; jq -c '{live, limited, serp, sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | {source, t: .title[0:45], price}][0:15]}' out.json
           echo
           curl -sS -m 30 "https://bzwowgnodhctdygdbrip.supabase.co/rest/v1/categories?select=id,name_ar,parent_id&parent_id=is.null" \
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" -w "\nHTTP %{http_code}\n"
