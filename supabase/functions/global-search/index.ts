@@ -122,7 +122,12 @@ const SITES: Record<string, string> = {
 };
 
 function siteName(link: string): string | null {
-  const host = new URL(link).hostname.replace(/^www\./, "");
+  let host: string;
+  try {
+    host = new URL(link).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
   for (const [domain, name] of Object.entries(SITES)) {
     if (host === domain || host.endsWith("." + domain)) return name;
   }
@@ -145,7 +150,8 @@ function realLink(r: Record<string, unknown>): string | undefined {
   try {
     const u = new URL(raw);
     if (u.hostname.endsWith("google.com")) {
-      return u.searchParams.get("q") ?? u.searchParams.get("url") ?? u.searchParams.get("adurl") ?? undefined;
+      const inner = u.searchParams.get("url") ?? u.searchParams.get("adurl") ?? u.searchParams.get("q");
+      return inner && /^https?:\/\//.test(inner) ? inner : undefined;
     }
     return raw;
   } catch {
@@ -159,7 +165,9 @@ async function fromGoogle(q: string, categoryId: number | null): Promise<Product
   if (!json) return [];
   const organic = (json.organic_results ?? []) as Record<string, unknown>[];
   lastSerpInfo.google_raw = organic.length;
-  lastSerpInfo.google_sample = organic.slice(0, 2).map((r) => String(r.link).slice(0, 160));
+  lastSerpInfo.google_sample = organic.slice(0, 3).map((r) => ({
+    link: String(r.link).slice(0, 140), source: r.source, displayed: r.displayed_link, keys: Object.keys(r).join(","),
+  }));
   return organic
     .map((r): Product | null => {
       const link = realLink(r);
