@@ -190,9 +190,9 @@ async function fromGoogleSite(q: string, site: string, categoryId: number | null
     .filter((p): p is Product => p !== null);
 }
 
-/** Google results from Egyptian stores (GOOGLE_SITES, default noon + Jumia; each site = 1 search). */
+/** Google results from Egyptian stores (GOOGLE_SITES, default noon + Dubizzle (OLX); each site = 1 search). */
 async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
-  const sites = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,jumia.com.eg").split(",").map((d) => d.trim()).filter(Boolean);
+  const sites = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,dubizzle.com.eg").split(",").map((d) => d.trim()).filter(Boolean);
   const lists = await Promise.all(sites.map((site) => fromGoogleSite(q, site, categoryId)));
   return lists.flat();
 }
