@@ -160,8 +160,10 @@ function realLink(r: Record<string, unknown>): string | undefined {
 }
 
 async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
-  const sites = Object.keys(SITES).map((d) => `site:${d}`).join(" OR ");
-  const json = await serp({ engine: "google", q: `${q} (${sites})`, gl: "eg", hl: "ar", num: "20" });
+  // Google only honours a few site: filters reliably, so ask for the main Egyptian stores.
+  const main = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,jumia.com.eg,dubizzle.com.eg,btech.com").split(",");
+  const sites = main.map((d) => `site:${d.trim()}`).join(" OR ");
+  const json = await serp({ engine: "google", q: `${q} ${sites}`, gl: "eg", hl: "en", google_domain: "google.com.eg", num: "20" });
   if (!json) return [];
   const organic = (json.organic_results ?? []) as Record<string, unknown>[];
   lastSerpInfo.google_raw = organic.length;
@@ -170,9 +172,12 @@ async function fromGoogle(q: string, categoryId: number | null): Promise<Product
   }));
   return organic
     .map((r): Product | null => {
-      const link = realLink(r);
+      // Google may hide the target behind a google.com/goto link: it still opens the
+      // store page, and the store is read from the displayed address.
+      const link = realLink(r) ?? (r.link as string | undefined);
       if (!link || !r.title) return null;
-      const source = siteName(link);
+      const shown = String(r.displayed_link ?? "").split(" ")[0];
+      const source = siteName(link) ?? (shown ? siteName(shown.startsWith("http") ? shown : `https://${shown}`) : null);
       if (!source) return null;
       // deno-lint-ignore no-explicit-any
       const ext = (r as any).rich_snippet?.top?.detected_extensions ?? {};
