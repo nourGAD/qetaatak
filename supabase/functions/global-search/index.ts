@@ -142,7 +142,12 @@ async function fromGoogle(q: string, categoryId: number | null): Promise<Product
   const sites = Object.keys(SITES).map((d) => `site:${d}`).join(" OR ");
   const json = await serp({ engine: "google", q: `${q} (${sites})`, gl: "eg", hl: "ar", num: "20" });
   if (!json) return [];
-  return ((json.organic_results ?? []) as Record<string, unknown>[])
+  const organic = (json.organic_results ?? []) as Record<string, unknown>[];
+  lastSerpInfo.google_raw = organic.length;
+  lastSerpInfo.google_hosts = organic.slice(0, 8).map((r) => {
+    try { return new URL(String(r.link)).hostname; } catch { return "?"; }
+  });
+  return organic
     .map((r): Product | null => {
       const link = r.link as string | undefined;
       if (!link || !r.title) return null;
