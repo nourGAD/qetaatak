@@ -13,9 +13,11 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
+          cat > q.json <<'JSON'
+          {"query":"delete from external_search_cache where query in ('iphone 15','air fryer','tablets','samsung galaxy a55','redmi note 14','playstation 5','airpods pro','airpods 4','iphone 15 pro max','iphone 16') returning query"}
+          JSON
           curl -sS -X POST "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
-            -d '{"query":"delete from external_search_cache where query in (''iphone 15'',''air fryer'',''tablets'',''samsung galaxy a55'',''redmi note 14'',''playstation 5'',''airpods pro'',''airpods 4'',''iphone 15 pro max'',''iphone 16'') returning query"}'
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @q.json
           echo
       - name: Call global-search
         run: |
