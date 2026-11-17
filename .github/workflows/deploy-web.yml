@@ -1,0 +1,42 @@
+# Publishes the website version of the app on Firebase Hosting (free): https://<project>.web.app
+# Needs the repository secret FIREBASE_SERVICE_ACCOUNT (same as the pharmacy app) and,
+# if the Firebase project id isn't "qetaatak", a repository variable FIREBASE_PROJECT_ID.
+name: Deploy website (Firebase Hosting)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['store/**', 'supabase/**', 'docs/**', '.github/*.trigger']
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+
+      - name: Create web folder
+        run: |
+          flutter create --platforms web --org com.qetaatak --project-name qetaatak .
+          bash tool/patch_web.sh
+
+      - run: flutter pub get
+
+      - name: Build web
+        run: flutter build web --release
+
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID || 'qetaatak' }}
+          channelId: live
+
+      - name: Skipped
+        if: env.FIREBASE_SERVICE_ACCOUNT == ''
+        run: echo "Add the FIREBASE_SERVICE_ACCOUNT secret to publish the website."
