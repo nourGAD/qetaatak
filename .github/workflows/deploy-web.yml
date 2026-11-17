@@ -1,6 +1,6 @@
 # Publishes the website version of the app on Firebase Hosting (free): https://<project>.web.app
 # Needs the repository secret FIREBASE_SERVICE_ACCOUNT (same as the pharmacy app) and,
-# if the Firebase project id isn't "qetaatak", a repository variable FIREBASE_PROJECT_ID.
+# if the Firebase project id isn't "qatatak", a repository variable FIREBASE_PROJECT_ID.
 name: Deploy website (Firebase Hosting)
 
 on:
@@ -34,7 +34,7 @@ jobs:
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ vars.FIREBASE_PROJECT_ID || 'qetaatak' }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID || 'qatatak' }}
           channelId: live
 
       - name: Skipped
