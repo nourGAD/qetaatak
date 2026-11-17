@@ -29,3 +29,9 @@ jobs:
           echo
           curl -sS -m 30 "https://bzwowgnodhctdygdbrip.supabase.co/rest/v1/categories?select=id,name_ar,parent_id&parent_id=is.null" \
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" -w "\nHTTP %{http_code}\n"
+      - name: Check website
+        run: |
+          curl -sS -o site.html -w "site HTTP %{http_code}\n" https://qatatak.web.app/
+          grep -o '<title>[^<]*</title>' site.html
+          curl -sS -o /dev/null -w "privacy HTTP %{http_code}\n" https://qatatak.web.app/privacy.html
+          curl -sS -o /dev/null -w "main.dart.js HTTP %{http_code}\n" https://qatatak.web.app/main.dart.js
