@@ -1,0 +1,31 @@
+# Runs the SQL migration files listed in .github/migrate.list on the Supabase project
+# (through the Supabase Management API, using SUPABASE_ACCESS_TOKEN). Every migration
+# is written to be safe to run again.
+name: Database migrations
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/migrate.list']
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: bzwowgnodhctdygdbrip
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run migrations
+        run: |
+          set -e
+          grep -v '^\s*#' .github/migrate.list | grep -v '^\s*$' | while read -r f; do
+            echo "== $f"
+            jq -Rs '{query: .}' "supabase/$f" > body.json
+            code=$(curl -sS -o out.json -w "%{http_code}" -X POST \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @body.json)
+            echo "HTTP $code"; head -c 600 out.json; echo
+            if [ "$code" -ge 300 ]; then exit 1; fi
+          done
