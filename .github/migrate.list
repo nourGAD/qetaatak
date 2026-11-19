@@ -1,3 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-006_more_categories.sql
-007_marketplace_features.sql
+008_owner_admin.sql
