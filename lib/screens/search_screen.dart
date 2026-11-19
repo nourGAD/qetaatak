@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../category_widgets.dart';
+import '../details.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -22,6 +23,7 @@ class SearchScreenState extends State<SearchScreen> {
   int _page = 0;
   bool _loading = false, _done = false;
   int _generation = 0; // ignores stale responses when the filter changes quickly
+  String? _myCity; // for the "in my governorate" shortcut
 
   @override
   void initState() {
@@ -30,6 +32,9 @@ class SearchScreenState extends State<SearchScreen> {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400) _loadMore();
     });
     _reload();
+    Repo.myProfile().then((p) {
+      if (mounted) setState(() => _myCity = p?.city);
+    }).catchError((_) {});
   }
 
   @override
@@ -174,6 +179,19 @@ class SearchScreenState extends State<SearchScreen> {
                       },
                     ),
                   ),
+                if (_myCity != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: Pill(
+                      icon: Icons.near_me_outlined,
+                      label: context.tr('inMyGovernorate'),
+                      selected: _filter.governorate == _myCity,
+                      onTap: () {
+                        _filter.governorate = _filter.governorate == _myCity ? null : _myCity;
+                        _reload();
+                      },
+                    ),
+                  ),
                 const SizedBox(width: 8),
                 PopupMenuButton<String>(
                   initialValue: _filter.sort,
@@ -275,9 +293,12 @@ class _FilterSheetState extends State<FilterSheet> {
   late final _year = TextEditingController(text: f.year?.toString() ?? '');
   late final _min = TextEditingController(text: f.minPrice?.toString() ?? '');
   late final _max = TextEditingController(text: f.maxPrice?.toString() ?? '');
+  late final _area = TextEditingController(text: f.area ?? '');
+  int _detailsKey = 0; // rebuilds the detail fields after "reset"
 
   @override
   void dispose() {
+    _area.dispose();
     _year.dispose();
     _min.dispose();
     _max.dispose();
@@ -303,6 +324,8 @@ class _FilterSheetState extends State<FilterSheet> {
             TextButton(
               onPressed: () => setState(() {
                 f = ListingFilter(query: f.query, sort: f.sort); // verifiedOnly resets too
+                _detailsKey++;
+                _area.clear();
                 _year.clear();
                 _min.clear();
                 _max.clear();
@@ -319,6 +342,8 @@ class _FilterSheetState extends State<FilterSheet> {
               if (c == null) return;
               setState(() {
                 f.categoryId = c.id;
+                f.clearDetails();
+                _detailsKey++;
                 if (!Repo.isVehicle(c.id)) {
                   // Car fields don't apply outside the vehicles branch.
                   f.makeId = f.modelId = f.year = null;
@@ -326,8 +351,12 @@ class _FilterSheetState extends State<FilterSheet> {
                 }
               });
             },
-            onClear: () => setState(() => f.categoryId = null),
+            onClear: () => setState(() {
+              f.categoryId = null;
+              f.clearDetails();
+            }),
           ),
+          DetailFilters(key: ValueKey('${f.categoryId}-$_detailsKey'), f: f),
           const SizedBox(height: 12),
           if (vehicle) ...[
           PickerField(
@@ -398,6 +427,11 @@ class _FilterSheetState extends State<FilterSheet> {
             onClear: () => setState(() => f.governorate = null),
           ),
           const SizedBox(height: 12),
+          TextField(
+            controller: _area,
+            decoration: InputDecoration(labelText: context.tr('areaDistrict'), hintText: context.tr('areaHint')),
+          ),
+          const SizedBox(height: 12),
           Text(context.tr('condition'), style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           SegmentedButton<String>(
@@ -423,6 +457,7 @@ class _FilterSheetState extends State<FilterSheet> {
               f.year = int.tryParse(_year.text.trim());
               f.minPrice = num.tryParse(_min.text.trim());
               f.maxPrice = num.tryParse(_max.text.trim());
+              f.area = _area.text.trim().isEmpty ? null : _area.text.trim();
               Navigator.pop(context, f);
             },
             child: Text(context.tr('apply')),

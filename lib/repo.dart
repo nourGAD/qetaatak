@@ -11,6 +11,10 @@ String? get myId => db.auth.currentUser?.id;
 const _listingSelect = '*, listing_images(url, sort_order), '
     'car_makes(name_ar, name_en), car_models(name), categories(name_ar, name_en)';
 
+/// Public profile columns (visitors can read these; the phone needs a login).
+const _publicProfile = 'id, name, city, avatar_url, verified, created_at, rating_avg, rating_count, '
+    'is_store, store_name, store_bio, store_until';
+
 /// All data access lives here so screens stay simple.
 class Repo {
   Repo._();
@@ -71,9 +75,10 @@ class Repo {
 
   // ---------- Listings ----------
   static Future<List<Listing>> fetchListings(ListingFilter f, {int page = 0}) async {
-    // "Verified sellers only" needs an inner join on the seller's profile.
-    final select = f.verifiedOnly
-        ? '$_listingSelect, seller:profiles!listings_seller_id_fkey!inner(verified)'
+    // Seller columns are needed for "verified only" (inner join) and for sorting by rating.
+    final needSeller = f.verifiedOnly || f.sort == 'rating';
+    final select = needSeller
+        ? '$_listingSelect, seller:profiles!listings_seller_id_fkey${f.verifiedOnly ? '!inner' : ''}(verified, rating_avg)'
         : _listingSelect;
     var q = db.from('listings').select(select).eq('status', 'active');
     if (f.verifiedOnly) q = q.eq('seller.verified', true);
@@ -89,6 +94,16 @@ class Repo {
     if (f.modelId != null) q = q.eq('model_id', f.modelId!);
     if (f.condition != null) q = q.eq('condition', f.condition!);
     if (f.governorate != null) q = q.eq('governorate', f.governorate!);
+    final area = f.area?.trim().replaceAll(RegExp(r'[,()%*\\]'), ' ');
+    if (area != null && area.isNotEmpty) q = q.ilike('area', '%$area%');
+    // Real estate / car details live in the attrs JSON column.
+    if (f.purpose != null) q = q.eq('attrs->>purpose', f.purpose!);
+    if (f.transmission != null) q = q.eq('attrs->>transmission', f.transmission!);
+    if (f.fuel != null) q = q.eq('attrs->>fuel', f.fuel!);
+    if (f.minRooms != null) q = q.gte('attrs->rooms', f.minRooms!);
+    if (f.minAreaM2 != null) q = q.gte('attrs->area_m2', f.minAreaM2!);
+    if (f.maxAreaM2 != null) q = q.lte('attrs->area_m2', f.maxAreaM2!);
+    if (f.maxKm != null) q = q.lte('attrs->km', f.maxKm!);
     if (f.minPrice != null) q = q.gte('price', f.minPrice!);
     if (f.maxPrice != null) q = q.lte('price', f.maxPrice!);
     if (f.year != null) q = q.lte('year_from', f.year!).gte('year_to', f.year!);
@@ -98,6 +113,10 @@ class Repo {
     final rows = switch (f.sort) {
       'price_asc' => await q.order('price', ascending: true).range(from, to),
       'price_desc' => await q.order('price', ascending: false).range(from, to),
+      'rating' => await q
+          .order('seller(rating_avg)', ascending: false, nullsFirst: false)
+          .order('created_at', ascending: false)
+          .range(from, to),
       _ => await q.order('created_at', ascending: false).range(from, to),
     };
     return rows.map(Listing.fromMap).toList();
@@ -108,9 +127,7 @@ class Repo {
     // The FK hint is required: listings ↔ profiles are also linked through
     // `conversations`, which makes a plain `profiles(...)` embed ambiguous.
     const rel = 'profiles!listings_seller_id_fkey';
-    final seller = myId == null
-        ? '$rel(id, name, city, avatar_url, verified)'
-        : '$rel(id, name, phone, city, avatar_url, verified)';
+    final seller = myId == null ? '$rel($_publicProfile)' : '$rel($_publicProfile, phone)';
     final row = await db
         .from('listings')
         .select('$_listingSelect, $seller')
@@ -262,7 +279,7 @@ class Repo {
     if (myId == null) return null;
     final row = await db
         .from('profiles')
-        .select('id, name, phone, city, avatar_url, email_opt_out, verified')
+        .select('$_publicProfile, phone, email_opt_out, is_admin')
         .eq('id', myId!)
         .maybeSingle();
     return row == null ? null : Profile.fromMap(row);
@@ -341,8 +358,8 @@ class Repo {
     final rows = await db
         .from('conversations')
         .select('*, listings(title, listing_images(url, sort_order)), '
-            'buyer:profiles!conversations_buyer_id_fkey(id, name, avatar_url), '
-            'seller:profiles!conversations_seller_id_fkey(id, name, avatar_url)')
+            'buyer:profiles!conversations_buyer_id_fkey(id, name, avatar_url, is_store, store_name, store_until), '
+            'seller:profiles!conversations_seller_id_fkey(id, name, avatar_url, is_store, store_name, store_until)')
         .order('last_message_at', ascending: false);
     return rows.map(Conversation.fromMap).toList();
   }
@@ -351,8 +368,8 @@ class Repo {
     final row = await db
         .from('conversations')
         .select('*, listings(title, listing_images(url, sort_order)), '
-            'buyer:profiles!conversations_buyer_id_fkey(id, name, avatar_url), '
-            'seller:profiles!conversations_seller_id_fkey(id, name, avatar_url)')
+            'buyer:profiles!conversations_buyer_id_fkey(id, name, avatar_url, is_store, store_name, store_until), '
+            'seller:profiles!conversations_seller_id_fkey(id, name, avatar_url, is_store, store_name, store_until)')
         .eq('id', id)
         .single();
     return Conversation.fromMap(row);
@@ -369,4 +386,134 @@ class Repo {
   static Future<void> sendMessage(int conversationId, String body) => db
       .from('messages')
       .insert({'conversation_id': conversationId, 'sender_id': myId, 'body': body});
+
+  /// Friendly message key for a database error (blocked chat, listing limit...).
+  static String errorKey(Object e) {
+    final t = e.toString();
+    if (t.contains('listing_limit')) return 'listingLimit';
+    if (t.contains('row-level security') && t.contains('messages')) return 'blockedCantSend';
+    return 'error';
+  }
+
+  // ---------- Seller page + reviews ----------
+  static Future<Profile> sellerProfile(String id) async {
+    final row = await db
+        .from('profiles')
+        .select(myId == null ? _publicProfile : '$_publicProfile, phone')
+        .eq('id', id)
+        .single();
+    return Profile.fromMap(row);
+  }
+
+  static Future<List<Listing>> sellerListings(String sellerId) async {
+    final rows = await db
+        .from('listings')
+        .select(_listingSelect)
+        .eq('seller_id', sellerId)
+        .eq('status', 'active')
+        .order('created_at', ascending: false)
+        .limit(60);
+    return rows.map(Listing.fromMap).toList();
+  }
+
+  static Future<List<SellerReview>> sellerReviews(String sellerId) async {
+    final rows = await db
+        .from('seller_reviews')
+        .select('*, reviewer:profiles!seller_reviews_reviewer_id_fkey(name)')
+        .eq('seller_id', sellerId)
+        .order('created_at', ascending: false)
+        .limit(100);
+    return rows.map(SellerReview.fromMap).toList();
+  }
+
+  /// Buyers can rate a seller after chatting with them.
+  static Future<bool> canReview(String sellerId) async {
+    if (myId == null || myId == sellerId) return false;
+    final row = await db
+        .from('conversations')
+        .select('id')
+        .eq('buyer_id', myId!)
+        .eq('seller_id', sellerId)
+        .limit(1)
+        .maybeSingle();
+    return row != null;
+  }
+
+  static Future<void> saveReview(String sellerId, int rating, String? comment) => db.from('seller_reviews').upsert({
+        'seller_id': sellerId,
+        'reviewer_id': myId,
+        'rating': rating,
+        'comment': (comment ?? '').trim().isEmpty ? null : comment!.trim(),
+      }, onConflict: 'seller_id,reviewer_id');
+
+  // ---------- Block + report users ----------
+  static Future<bool> isBlocked(String userId) async {
+    final row = await db.from('user_blocks').select('blocked_id').eq('blocker_id', myId!).eq('blocked_id', userId).maybeSingle();
+    return row != null;
+  }
+
+  static Future<void> setBlocked(String userId, bool blocked) async {
+    if (blocked) {
+      await db.from('user_blocks').upsert({'blocker_id': myId, 'blocked_id': userId});
+    } else {
+      await db.from('user_blocks').delete().eq('blocker_id', myId!).eq('blocked_id', userId);
+    }
+  }
+
+  static Future<void> reportUser(String userId, String reason) =>
+      db.from('user_reports').insert({'reported_id': userId, 'reason': reason});
+
+  // ---------- Store packages ----------
+  static Future<void> requestStore(String storeName, int months) =>
+      db.from('store_requests').insert({'store_name': storeName.trim(), 'months': months});
+
+  static Future<String?> pendingStoreRequest() async {
+    if (myId == null) return null;
+    final row = await db
+        .from('store_requests')
+        .select('status')
+        .eq('user_id', myId!)
+        .eq('status', 'pending')
+        .limit(1)
+        .maybeSingle();
+    return row?['status'] as String?;
+  }
+
+  static Future<void> updateStoreInfo(String name, String bio) => db
+      .from('profiles')
+      .update({'store_name': name.trim(), 'store_bio': bio.trim().isEmpty ? null : bio.trim()}).eq('id', myId!);
+
+  // ---------- Push notifications ----------
+  static Future<void> registerDevice(String token) =>
+      db.rpc('register_device', params: {'p_token': token, 'p_platform': 'android'});
+
+  static Future<void> unregisterDevice(String token) => db.rpc('unregister_device', params: {'p_token': token});
+
+  // ---------- Admin (the database checks is_admin on every call) ----------
+  static Future<Map<String, dynamic>> adminStats() async =>
+      ((await db.rpc('admin_stats')) as Map).cast<String, dynamic>();
+
+  static Future<List<Map<String, dynamic>>> adminRequests() async =>
+      ((await db.rpc('admin_requests')) as List).cast<Map<String, dynamic>>();
+
+  static Future<String> adminActivate(String kind, int id) async =>
+      '${await db.rpc('admin_activate', params: {'p_kind': kind, 'p_id': id})}';
+
+  static Future<void> adminReject(String kind, int id) =>
+      db.rpc('admin_reject', params: {'p_kind': kind, 'p_id': id});
+
+  static Future<List<Map<String, dynamic>>> adminReports() async =>
+      ((await db.rpc('admin_reports')) as List).cast<Map<String, dynamic>>();
+
+  static Future<void> adminDismissReport(String kind, int id) =>
+      db.rpc('admin_dismiss_report', params: {'p_kind': kind, 'p_id': id});
+
+  static Future<void> adminDeleteListing(int listingId) =>
+      db.rpc('admin_delete_listing', params: {'p_listing_id': listingId});
+
+  static Future<List<Map<String, dynamic>>> adminFindUsers(String query) async =>
+      ((await db.rpc('admin_find_users', params: {'p_query': query.trim()})) as List).cast<Map<String, dynamic>>();
+
+  static Future<void> adminSetFlag(String userId, String flag, bool value) =>
+      db.rpc('admin_set_flag', params: {'p_user': userId, 'p_flag': flag, 'p_value': value});
 }

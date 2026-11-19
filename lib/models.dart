@@ -83,7 +83,36 @@ class Profile {
   final String? name, phone, city, avatarUrl;
   final bool emailOptOut;
   final bool verified;
-  Profile({required this.id, this.name, this.phone, this.city, this.avatarUrl, this.emailOptOut = false, this.verified = false});
+  final bool isAdmin;
+  final bool isStoreFlag;
+  final String? storeName, storeBio;
+  final DateTime? storeUntil, createdAt;
+  final num? ratingAvg;
+  final int ratingCount;
+  Profile({
+    required this.id,
+    this.name,
+    this.phone,
+    this.city,
+    this.avatarUrl,
+    this.emailOptOut = false,
+    this.verified = false,
+    this.isAdmin = false,
+    this.isStoreFlag = false,
+    this.storeName,
+    this.storeBio,
+    this.storeUntil,
+    this.createdAt,
+    this.ratingAvg,
+    this.ratingCount = 0,
+  });
+
+  /// An active store subscription.
+  bool get isStore => isStoreFlag && (storeUntil == null || storeUntil!.isAfter(DateTime.now()));
+
+  /// Store name for stores, otherwise the person's name.
+  String get displayName => (isStore && (storeName ?? '').isNotEmpty) ? storeName! : (name ?? '—');
+
   factory Profile.fromMap(Map<String, dynamic> m) => Profile(
         id: m['id'] as String,
         name: m['name'] as String?,
@@ -92,6 +121,31 @@ class Profile {
         avatarUrl: m['avatar_url'] as String?,
         emailOptOut: (m['email_opt_out'] as bool?) ?? false,
         verified: (m['verified'] as bool?) ?? false,
+        isAdmin: (m['is_admin'] as bool?) ?? false,
+        isStoreFlag: (m['is_store'] as bool?) ?? false,
+        storeName: m['store_name'] as String?,
+        storeBio: m['store_bio'] as String?,
+        storeUntil: m['store_until'] == null ? null : DateTime.parse(m['store_until'] as String),
+        createdAt: m['created_at'] == null ? null : DateTime.parse(m['created_at'] as String),
+        ratingAvg: m['rating_avg'] as num?,
+        ratingCount: (m['rating_count'] as int?) ?? 0,
+      );
+}
+
+class SellerReview {
+  final int id;
+  final String reviewerId;
+  final int rating;
+  final String? comment, reviewerName;
+  final DateTime createdAt;
+  SellerReview(this.id, this.reviewerId, this.rating, this.comment, this.reviewerName, this.createdAt);
+  factory SellerReview.fromMap(Map<String, dynamic> m) => SellerReview(
+        m['id'] as int,
+        m['reviewer_id'] as String,
+        m['rating'] as int,
+        m['comment'] as String?,
+        (m['reviewer'] as Map<String, dynamic>?)?['name'] as String?,
+        DateTime.parse(m['created_at'] as String),
       );
 }
 
@@ -149,7 +203,8 @@ class Listing {
   final int? categoryId, makeId, modelId, yearFrom, yearTo;
   final String condition; // 'new' | 'used'
   final num price;
-  final String? governorate;
+  final String? governorate, area;
+  final Map<String, dynamic> attrs; // extra details: rooms, area_m2, km, ...
   final String status; // 'active' | 'sold'
   final DateTime createdAt;
   final DateTime? featuredUntil;
@@ -172,6 +227,8 @@ class Listing {
     required this.condition,
     required this.price,
     this.governorate,
+    this.area,
+    this.attrs = const {},
     required this.status,
     this.featuredUntil,
     required this.createdAt,
@@ -210,6 +267,8 @@ class Listing {
       condition: m['condition'] as String,
       price: m['price'] as num,
       governorate: m['governorate'] as String?,
+      area: m['area'] as String?,
+      attrs: (m['attrs'] as Map?)?.cast<String, dynamic>() ?? const {},
       status: m['status'] as String,
       featuredUntil: m['featured_until'] == null ? null : DateTime.parse(m['featured_until'] as String),
       createdAt: DateTime.parse(m['created_at'] as String),
@@ -227,9 +286,12 @@ class Listing {
 class ListingFilter {
   String? query;
   int? categoryId, makeId, modelId, year;
-  String? condition, governorate;
+  String? condition, governorate, area;
   num? minPrice, maxPrice;
   bool verifiedOnly;
+  // Real estate / car details (stored in listings.attrs)
+  String? purpose, transmission, fuel; // sale|rent, automatic|manual
+  int? minRooms, minAreaM2, maxAreaM2, maxKm;
   String sort; // newest | price_asc | price_desc | rating
 
   ListingFilter({
@@ -240,11 +302,25 @@ class ListingFilter {
     this.year,
     this.condition,
     this.governorate,
+    this.area,
     this.minPrice,
     this.maxPrice,
     this.verifiedOnly = false,
     this.sort = 'newest',
+    this.purpose,
+    this.transmission,
+    this.fuel,
+    this.minRooms,
+    this.minAreaM2,
+    this.maxAreaM2,
+    this.maxKm,
   });
+
+  /// Clears the real-estate / car details (when the category changes).
+  void clearDetails() {
+    purpose = transmission = fuel = null;
+    minRooms = minAreaM2 = maxAreaM2 = maxKm = null;
+  }
 
   ListingFilter copy() => ListingFilter(
         query: query,
@@ -254,14 +330,23 @@ class ListingFilter {
         year: year,
         condition: condition,
         governorate: governorate,
+        area: area,
         minPrice: minPrice,
         maxPrice: maxPrice,
         verifiedOnly: verifiedOnly,
         sort: sort,
+        purpose: purpose,
+        transmission: transmission,
+        fuel: fuel,
+        minRooms: minRooms,
+        minAreaM2: minAreaM2,
+        maxAreaM2: maxAreaM2,
+        maxKm: maxKm,
       );
 
   int get activeCount =>
-      [categoryId, makeId, modelId, year, condition, governorate, minPrice, maxPrice].where((e) => e != null).length +
+      [categoryId, makeId, modelId, year, condition, governorate, area, minPrice, maxPrice,
+       purpose, transmission, fuel, minRooms, minAreaM2, maxAreaM2, maxKm].where((e) => e != null).length +
       (verifiedOnly ? 1 : 0);
 }
 

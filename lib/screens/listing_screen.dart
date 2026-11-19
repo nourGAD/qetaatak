@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../category_widgets.dart';
+import '../details.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
+import '../share.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'chat_screen.dart';
 import 'edit_listing_screen.dart';
+import 'seller_screen.dart';
 import 'shell.dart';
 
 class ListingScreen extends StatefulWidget {
@@ -155,6 +158,11 @@ class _ListingScreenState extends State<ListingScreen> {
           backgroundColor: Colors.white,
           actions: [
             IconButton.filledTonal(
+              onPressed: () => shareLink(context, listingLink(l.id), '${l.title} — ${formatPrice(context, l.price)}'),
+              icon: const Icon(Icons.share_outlined),
+              tooltip: context.tr('share'),
+            ),
+            IconButton.filledTonal(
               onPressed: _toggleFav,
               icon: Icon(_fav ? Icons.favorite : Icons.favorite_border, color: _fav ? Colors.red : null),
             ),
@@ -223,7 +231,11 @@ class _ListingScreenState extends State<ListingScreen> {
               Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 ConditionBadge(l.condition),
                 if (l.categoryAr != null) _Info(Icons.category_outlined, context.pick(l.categoryAr, l.categoryEn)),
-                if (l.governorate != null) _Info(Icons.place_outlined, governorateName(context, l.governorate)),
+                if (l.governorate != null)
+                  _Info(
+                    Icons.place_outlined,
+                    [governorateName(context, l.governorate), l.area ?? ''].where((s) => s.isNotEmpty).join(' · '),
+                  ),
                 _Info(Icons.schedule, context.timeAgo(l.createdAt)),
               ]),
               if (car.isNotEmpty) ...[
@@ -244,6 +256,25 @@ class _ListingScreenState extends State<ListingScreen> {
                   ]),
                 ),
               ],
+              if (Details.rows(context, l).isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                  child: Wrap(spacing: 18, runSpacing: 12, children: [
+                    for (final (icon, label, value) in Details.rows(context, l))
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(icon, size: 20, color: AppColors.primary),
+                        const SizedBox(width: 6),
+                        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                          Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ]),
+                      ]),
+                  ]),
+                ),
+              ],
               if ((l.description ?? '').isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(context.tr('description'), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -253,17 +284,33 @@ class _ListingScreenState extends State<ListingScreen> {
               const SizedBox(height: 16),
               Text(context.tr('seller'), style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundImage: l.seller?.avatarUrl == null ? null : NetworkImage(l.seller!.avatarUrl!),
-                  child: l.seller?.avatarUrl == null ? const Icon(Icons.person) : null,
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => SellerScreen(sellerId: l.sellerId))),
+                  leading: CircleAvatar(
+                    backgroundImage: l.seller?.avatarUrl == null ? null : NetworkImage(l.seller!.avatarUrl!),
+                    child: l.seller?.avatarUrl == null
+                        ? Icon((l.seller?.isStore ?? false) ? Icons.storefront : Icons.person)
+                        : null,
+                  ),
+                  title: Row(children: [
+                    Flexible(
+                      child: Text(l.seller?.displayName ?? '—', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    if (l.seller?.verified ?? false) ...[const SizedBox(width: 4), const VerifiedBadge()],
+                    if (l.seller?.isStore ?? false) ...[const SizedBox(width: 6), const StoreBadge()],
+                  ]),
+                  subtitle: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    if (l.seller?.ratingAvg != null)
+                      StarRating(rating: l.seller!.ratingAvg!, count: l.seller!.ratingCount, size: 12),
+                    if (l.seller?.city != null) Text(governorateName(context, l.seller!.city)),
+                    Text(context.tr('viewSellerPage'),
+                        style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
+                  ]),
+                  trailing: const Icon(Icons.chevron_right),
                 ),
-                title: Row(children: [
-                  Flexible(child: Text(l.seller?.name ?? '—', style: const TextStyle(fontWeight: FontWeight.w700))),
-                  if (l.seller?.verified ?? false) ...[const SizedBox(width: 4), const VerifiedBadge()],
-                ]),
-                subtitle: l.seller?.city == null ? null : Text(governorateName(context, l.seller!.city)),
               ),
               const SizedBox(height: 80),
             ]),

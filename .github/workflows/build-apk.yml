@@ -42,6 +42,12 @@ jobs:
           sed -i -E 's/applicationId = "[^"]+"/applicationId = "com.Qetaatak"/' android/app/build.gradle.kts
           grep -n 'applicationId' android/app/build.gradle.kts
 
+      # Push notifications (Firebase) need Android 6+.
+      - name: Android minimum version for push notifications
+        run: |
+          sed -i -E 's/minSdk = flutter.minSdkVersion/minSdk = maxOf(23, flutter.minSdkVersion)/' android/app/build.gradle.kts
+          grep -n 'minSdk' android/app/build.gradle.kts
+
       # Release builds run Android lint over every plugin, and lint sometimes crashes
       # on third-party plugin code (e.g. google_sign_in_android). It isn't needed for the build.
       - name: Skip Android release lint

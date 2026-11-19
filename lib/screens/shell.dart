@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app_state.dart';
 import '../l10n/strings.dart';
+import '../push.dart';
 import '../repo.dart';
 import 'account_screen.dart';
 import 'auth_screen.dart';
@@ -40,9 +41,10 @@ class ShellState extends State<Shell> {
   void initState() {
     super.initState();
     // Rebuild tabs (chats / account) when the user logs in or out.
-    _authSub = db.auth.onAuthStateChange.listen((_) {
+    _authSub = db.auth.onAuthStateChange.listen((e) {
       if (mounted) setState(() {});
       _touch();
+      if (e.event == AuthChangeEvent.signedIn) Push.register();
     });
   }
 

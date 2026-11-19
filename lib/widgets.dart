@@ -108,7 +108,10 @@ class ListingCard extends StatelessWidget {
                     ConditionBadge(l.condition),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(governorateName(context, l.governorate),
+                      child: Text(
+                          [governorateName(context, l.governorate), l.area ?? '']
+                              .where((s) => s.isNotEmpty)
+                              .join(' · '),
                           maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                     ),

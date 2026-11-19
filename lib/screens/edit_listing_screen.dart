@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../category_widgets.dart';
 import '../config.dart';
+import '../details.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
 import '../theme.dart';
@@ -29,6 +30,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
   final _price = TextEditingController();
   final _yearFrom = TextEditingController();
   final _yearTo = TextEditingController();
+  final _area = TextEditingController();
+  Map<String, dynamic> _attrs = {};
   int? _categoryId, _makeId, _modelId;
   String _condition = 'used';
   String? _governorate;
@@ -61,6 +64,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
         _modelId = l.modelId;
         _condition = l.condition;
         _governorate = l.governorate;
+        _area.text = l.area ?? '';
+        _attrs = Map.of(l.attrs);
         _kept.addAll(l.images);
       } else {
         final p = await Repo.myProfile();
@@ -75,7 +80,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _desc, _price, _yearFrom, _yearTo]) {
+    for (final c in [_title, _desc, _price, _yearFrom, _yearTo, _area]) {
       c.dispose();
     }
     super.dispose();
@@ -142,6 +147,23 @@ class _EditListingScreenState extends State<EditListingScreen> {
       _yearFrom.clear();
       _yearTo.clear();
     }
+    // Keep only the details that apply to the chosen category.
+    final attrs = <String, dynamic>{};
+    if (Details.isRealEstate(_categoryId)) {
+      final keep = Details.isLand(_categoryId)
+          ? const ['purpose', 'area_m2']
+          : const ['purpose', 'area_m2', 'rooms', 'bathrooms', 'floor', 'furnished'];
+      for (final k in keep) {
+        if (_attrs[k] != null) attrs[k] = _attrs[k];
+      }
+      final p = Details.purposeOf(_categoryId);
+      if (p != null) attrs['purpose'] = p;
+    } else if (Details.isCar(_categoryId)) {
+      for (final k in const ['km', 'transmission', 'fuel']) {
+        if (_attrs[k] != null) attrs[k] = _attrs[k];
+      }
+    }
+
     var yFrom = int.tryParse(_yearFrom.text.trim());
     var yTo = int.tryParse(_yearTo.text.trim());
     if (yFrom != null && yTo == null) yTo = yFrom;
@@ -167,6 +189,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
           'condition': _condition,
           'price': num.parse(_price.text.trim()),
           'governorate': _governorate,
+          'area': _area.text.trim().isEmpty ? null : _area.text.trim(),
+          'attrs': attrs,
         },
         keptImages: _kept,
         newImages: _new,
@@ -175,7 +199,9 @@ class _EditListingScreenState extends State<EditListingScreen> {
       showSnack(context, context.tr(_isEdit ? 'saved' : 'published'));
       Navigator.pop(context, id);
     } catch (e) {
-      if (mounted) showSnack(context, '${context.tr('error')}: $e');
+      if (!mounted) return;
+      final key = Repo.errorKey(e);
+      showSnack(context, key == 'error' ? '${context.tr('error')}: $e' : context.tr(key, args: {'n': '${AppConfig.freeListingLimit}'}));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -339,6 +365,9 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   const SizedBox(height: 20),
                   ],
 
+                  // ---- Real estate / car details ----
+                  DetailFields(key: ValueKey(_categoryId), categoryId: _categoryId, attrs: _attrs),
+
                   // ---- Location + description ----
                   PickerField(
                     label: context.tr('governorate'),
@@ -348,6 +377,16 @@ class _EditListingScreenState extends State<EditListingScreen> {
                           title: context.tr('governorate'), items: governorates, label: (g) => context.pick(g.$2, g.$3));
                       if (g != null) setState(() => _governorate = g.$1);
                     },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _area,
+                    maxLength: 60,
+                    decoration: InputDecoration(
+                      labelText: '${context.tr('areaDistrict')} (${context.tr('optional')})',
+                      hintText: context.tr('areaHint'),
+                      counterText: '',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(

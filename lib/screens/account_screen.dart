@@ -2,16 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../app_state.dart';
+import '../category_widgets.dart';
 import '../config.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
+import '../push.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'admin_screen.dart';
 import 'alerts_screen.dart';
 import 'edit_listing_screen.dart';
 import 'listing_screen.dart';
+import 'seller_screen.dart';
 import 'shell.dart';
+import 'store_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -37,6 +42,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _logout() async {
+    await Push.unregister();
     try {
       await GoogleSignIn().signOut();
     } catch (_) {}
@@ -123,13 +129,47 @@ class _AccountScreenState extends State<AccountScreen> {
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p?.name ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                Row(children: [
+                  Flexible(
+                    child: Text(p?.displayName ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  ),
+                  if (p?.verified ?? false) ...[const SizedBox(width: 4), const VerifiedBadge()],
+                  if (p?.isStore ?? false) ...[const SizedBox(width: 6), const StoreBadge()],
+                ]),
                 Text(db.auth.currentUser?.email ?? '', style: TextStyle(color: Colors.grey.shade600)),
               ]),
             ),
           ]),
         ),
+        if (p?.isAdmin ?? false)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: FilledButton.tonalIcon(
+              onPressed: () => _push(const AdminScreen()),
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              label: Text(context.tr('adminPanel')),
+            ),
+          ),
         const Divider(),
+        ListTile(
+          leading: const Icon(Icons.badge_outlined),
+          title: Text(context.tr('mySellerPage')),
+          subtitle: p?.ratingAvg == null
+              ? null
+              : Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StarRating(rating: p!.ratingAvg!, count: p.ratingCount),
+                ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _push(SellerScreen(sellerId: myId!)),
+        ),
+        ListTile(
+          leading: const Icon(Icons.storefront_outlined),
+          title: Text(context.tr((p?.isStore ?? false) ? 'myStore' : 'becomeStore')),
+          subtitle: Text(context.tr((p?.isStore ?? false) ? 'myStoreSub' : 'becomeStoreSub')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: p == null ? null : () => _push(StoreScreen(profile: p)),
+        ),
         ListTile(
           leading: const Icon(Icons.inventory_2_outlined),
           title: Text(context.tr('myListings')),

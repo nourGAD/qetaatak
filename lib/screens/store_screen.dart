@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../config.dart';
+import '../l10n/strings.dart';
+import '../models.dart';
+import '../repo.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+/// Store packages: request a subscription, or edit the store's name and bio when active.
+class StoreScreen extends StatefulWidget {
+  final Profile profile;
+  const StoreScreen({super.key, required this.profile});
+  @override
+  State<StoreScreen> createState() => _StoreScreenState();
+}
+
+class _StoreScreenState extends State<StoreScreen> {
+  late final _name = TextEditingController(text: widget.profile.storeName ?? widget.profile.name ?? '');
+  late final _bio = TextEditingController(text: widget.profile.storeBio ?? '');
+  int _months = AppConfig.storePrices.keys.first;
+  bool _busy = false;
+  bool _pending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Repo.pendingStoreRequest().then((s) {
+      if (mounted && s != null) setState(() => _pending = true);
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _bio.dispose();
+    super.dispose();
+  }
+
+  Future<void> _request() async {
+    if (_name.text.trim().length < 2) {
+      showSnack(context, context.tr('storeNameRequired'));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await Repo.requestStore(_name.text, _months);
+      if (!mounted) return;
+      setState(() => _pending = true);
+      showSnack(context, context.tr('storeRequested'));
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _saveInfo() async {
+    setState(() => _busy = true);
+    try {
+      await Repo.updateStoreInfo(_name.text, _bio.text);
+      if (mounted) showSnack(context, context.tr('saved'));
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    final active = p.isStore;
+    final until = p.storeUntil == null ? null : DateFormat.yMMMd(context.isAr ? 'ar' : 'en').format(p.storeUntil!.toLocal());
+
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr(active ? 'myStore' : 'becomeStore'))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF2B8A3E).withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.storefront, color: Color(0xFF2B8A3E)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(context.tr(active ? 'storeActive' : 'storeWhy'),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            if (active && until != null)
+              Text(context.tr('storeUntil', args: {'d': until}))
+            else
+              for (final k in ['storeBenefit1', 'storeBenefit2', 'storeBenefit3', 'storeBenefit4'])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.check_circle, size: 18, color: Color(0xFF2B8A3E)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(context.tr(k, args: {'n': '${AppConfig.freeListingLimit}'}),
+                          style: const TextStyle(height: 1.4)),
+                    ),
+                  ]),
+                ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _name,
+          maxLength: 60,
+          decoration: InputDecoration(labelText: context.tr('storeName')),
+        ),
+        if (active) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: _bio,
+            maxLines: 4,
+            maxLength: 300,
+            decoration: InputDecoration(labelText: context.tr('storeBio'), alignLabelWithHint: true),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: _busy ? null : _saveInfo, child: Text(context.tr('saveChanges'))),
+          const SizedBox(height: 24),
+        ],
+        Text(context.tr(active ? 'renewStore' : 'choosePackage'), style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        for (final e in AppConfig.storePrices.entries)
+          Card(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: _months == e.key ? AppColors.primary : Colors.transparent, width: 2),
+            ),
+            child: ListTile(
+              onTap: () => setState(() => _months = e.key),
+              leading: Icon(_months == e.key ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  color: AppColors.primary),
+              title: Text(context.tr('storeMonths', args: {'n': '${e.key}'}),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              trailing: Text(formatPrice(context, e.value),
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Text(context.tr('storePayNote'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700, height: 1.5)),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _busy || _pending ? null : _request,
+          icon: Icon(_pending ? Icons.hourglass_top : Icons.send),
+          label: Text(context.tr(_pending ? 'storePending' : 'sendRequest')),
+        ),
+      ]),
+    );
+  }
+}

@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'l10n/strings.dart';
+import 'models.dart';
+import 'repo.dart';
+import 'widgets.dart';
+
+/// Extra listing details for real estate and cars (stored in listings.attrs).
+class Details {
+  Details._();
+
+  static bool isRealEstate(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Real Estate');
+
+  /// Land and burial plots have no rooms / floors.
+  static bool isLand(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.icon == 'land' || c.icon == 'plot');
+
+  static bool isCar(int? categoryId) => Repo.pathOf(categoryId)
+      .any((c) => const {'Cars for Sale', 'Cars for Rent', 'Motorcycles', 'Trucks & Trailers'}.contains(c.nameEn));
+
+  /// Sale or rent, guessed from the category name when it says so.
+  static String? purposeOf(int? categoryId) {
+    final names = Repo.pathOf(categoryId).map((c) => c.nameEn.toLowerCase()).join(' ');
+    if (names.contains('for rent')) return 'rent';
+    if (names.contains('for sale')) return 'sale';
+    return null;
+  }
+
+  static const transmissions = ['automatic', 'manual'];
+  static const fuels = ['petrol', 'diesel', 'natural_gas', 'hybrid', 'electric'];
+
+  /// Rows shown on the listing page: (icon, label, value).
+  static List<(IconData, String, String)> rows(BuildContext context, Listing l) {
+    final a = l.attrs;
+    final out = <(IconData, String, String)>[];
+    void add(IconData i, String key, Object? v, [String? unit]) {
+      if (v == null || '$v'.isEmpty) return;
+      out.add((i, context.tr(key), unit == null ? '$v' : '$v ${context.tr(unit)}'));
+    }
+
+    if (a['purpose'] != null) add(Icons.sell_outlined, 'purpose', context.tr('purpose_${a['purpose']}'));
+    add(Icons.square_foot, 'areaM2', a['area_m2'], 'm2');
+    add(Icons.bed_outlined, 'rooms', a['rooms']);
+    add(Icons.bathtub_outlined, 'bathrooms', a['bathrooms']);
+    add(Icons.stairs_outlined, 'floor', a['floor']);
+    if (a['furnished'] != null) add(Icons.chair_outlined, 'furnished', context.tr(a['furnished'] == true ? 'yes' : 'no'));
+    if (a['km'] != null) add(Icons.speed, 'km', formatNumber(a['km'] as num), 'kmUnit');
+    if (a['transmission'] != null) add(Icons.settings_outlined, 'transmission', context.tr('tr_${a['transmission']}'));
+    if (a['fuel'] != null) add(Icons.local_gas_station_outlined, 'fuel', context.tr('fuel_${a['fuel']}'));
+    return out;
+  }
+}
+
+String formatNumber(num n) {
+  final s = n.round().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
+/// Form fields for real estate / car details. Edits [attrs] in place.
+class DetailFields extends StatefulWidget {
+  final int? categoryId;
+  final Map<String, dynamic> attrs;
+  const DetailFields({super.key, required this.categoryId, required this.attrs});
+  @override
+  State<DetailFields> createState() => _DetailFieldsState();
+}
+
+class _DetailFieldsState extends State<DetailFields> {
+  Map<String, dynamic> get a => widget.attrs;
+
+  Widget _num(String key, String label, {String? suffix}) => TextFormField(
+        initialValue: a[key]?.toString() ?? '',
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(9)],
+        decoration: InputDecoration(labelText: context.tr(label), suffixText: suffix == null ? null : context.tr(suffix)),
+        onChanged: (v) {
+          final n = int.tryParse(v.trim());
+          if (n == null) {
+            a.remove(key);
+          } else {
+            a[key] = n;
+          }
+        },
+      );
+
+  Widget _choice(String key, String label, List<String> values, String prefix) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.tr(label), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final v in values)
+              Pill(
+                label: context.tr('$prefix$v'),
+                selected: a[key] == v,
+                onTap: () => setState(() {
+                  if (a[key] == v) {
+                    a.remove(key);
+                  } else {
+                    a[key] = v;
+                  }
+                }),
+              ),
+          ]),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = widget.categoryId;
+    final realEstate = Details.isRealEstate(cat);
+    final car = Details.isCar(cat);
+    if (!realEstate && !car) return const SizedBox.shrink();
+    final land = Details.isLand(cat);
+    const gap = SizedBox(height: 12, width: 12);
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(context.tr('details'), style: const TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      if (realEstate) ...[
+        if (Details.purposeOf(cat) == null) ...[_choice('purpose', 'purpose', const ['sale', 'rent'], 'purpose_'), gap],
+        _num('area_m2', 'areaM2', suffix: 'm2'),
+        if (!land) ...[
+          gap,
+          Row(children: [
+            Expanded(child: _num('rooms', 'rooms')),
+            gap,
+            Expanded(child: _num('bathrooms', 'bathrooms')),
+            gap,
+            Expanded(child: _num('floor', 'floor')),
+          ]),
+          gap,
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.tr('furnished')),
+            value: a['furnished'] == true,
+            onChanged: (v) => setState(() => a['furnished'] = v),
+          ),
+        ],
+      ],
+      if (car) ...[
+        _num('km', 'km', suffix: 'kmUnit'),
+        gap,
+        _choice('transmission', 'transmission', Details.transmissions, 'tr_'),
+        gap,
+        _choice('fuel', 'fuel', Details.fuels, 'fuel_'),
+      ],
+      const SizedBox(height: 20),
+    ]);
+  }
+}
+
+/// Filter fields for real estate / car details inside the filter sheet.
+class DetailFilters extends StatefulWidget {
+  final ListingFilter f;
+  const DetailFilters({super.key, required this.f});
+  @override
+  State<DetailFilters> createState() => _DetailFiltersState();
+}
+
+class _DetailFiltersState extends State<DetailFilters> {
+  ListingFilter get f => widget.f;
+
+  Widget _num(String label, int? value, void Function(int?) set, {String? suffix}) => TextFormField(
+        initialValue: value?.toString() ?? '',
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(labelText: context.tr(label), suffixText: suffix == null ? null : context.tr(suffix)),
+        onChanged: (v) => set(int.tryParse(v.trim())),
+      );
+
+  Widget _pills(List<String> values, String prefix, String? selected, void Function(String?) set) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final v in values)
+            Pill(
+              label: context.tr('$prefix$v'),
+              selected: selected == v,
+              onTap: () => setState(() => set(selected == v ? null : v)),
+            ),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = f.categoryId;
+    final realEstate = Details.isRealEstate(cat);
+    final car = Details.isCar(cat);
+    if (!realEstate && !car) return const SizedBox.shrink();
+    const gap = SizedBox(height: 12, width: 12);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 12),
+      if (realEstate) ...[
+        if (Details.purposeOf(cat) == null) ...[
+          _pills(const ['sale', 'rent'], 'purpose_', f.purpose, (v) => f.purpose = v),
+          gap,
+        ],
+        Row(children: [
+          Expanded(child: _num('areaMin', f.minAreaM2, (v) => f.minAreaM2 = v, suffix: 'm2')),
+          gap,
+          Expanded(child: _num('areaMax', f.maxAreaM2, (v) => f.maxAreaM2 = v, suffix: 'm2')),
+        ]),
+        if (!Details.isLand(cat)) ...[gap, _num('minRooms', f.minRooms, (v) => f.minRooms = v)],
+      ],
+      if (car) ...[
+        _num('maxKm', f.maxKm, (v) => f.maxKm = v, suffix: 'kmUnit'),
+        gap,
+        _pills(Details.transmissions, 'tr_', f.transmission, (v) => f.transmission = v),
+        gap,
+        _pills(Details.fuels, 'fuel_', f.fuel, (v) => f.fuel = v),
+      ],
+    ]);
+  }
+}

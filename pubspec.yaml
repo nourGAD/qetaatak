@@ -20,6 +20,9 @@ dependencies:
   shared_preferences: ^2.3.2
   google_fonts: ^6.2.1
   intl: any
+  share_plus: ^10.1.4
+  firebase_core: ^3.13.0
+  firebase_messaging: ^15.2.5
 
 dev_dependencies:
   flutter_test:
@@ -34,7 +37,7 @@ flutter_launcher_icons:
   image_path: assets/icon/icon-1024.png
   adaptive_icon_background: "#E8590C"
   adaptive_icon_foreground: assets/icon/icon-foreground-1024.png
-  min_sdk_android: 21
+  min_sdk_android: 23
 
 flutter:
   uses-material-design: true
