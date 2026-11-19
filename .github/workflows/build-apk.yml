@@ -89,6 +89,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: qetaatak-apk
+          retention-days: 5
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Build AAB (Google Play)
@@ -99,4 +100,5 @@ jobs:
         if: env.KEYSTORE_BASE64 != ''
         with:
           name: qetaatak-aab
+          retention-days: 30
           path: build/app/outputs/bundle/release/app-release.aab
