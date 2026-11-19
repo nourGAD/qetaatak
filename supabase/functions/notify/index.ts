@@ -101,7 +101,7 @@ async function newListing(listingId: number) {
   if (error) throw error;
 
   let sent = 0;
-  for (const m of (matches ?? []) as Recipient[]) {
+  for (const m of (matches ?? []) as (Recipient & { user_id: string })[]) {
     const lang = langOf(m);
     const price = new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-US").format(l.price);
     const cond = l.condition === "new" ? (lang === "ar" ? "جديد" : "New") : (lang === "ar" ? "مستعمل" : "Used");
@@ -116,6 +116,8 @@ async function newListing(listingId: number) {
          <p>Open the Qetaatak app and contact the seller before someone else does.</p>`;
     const subject = lang === "ar" ? `🔔 نزلت: ${l.title}` : `🔔 Now available: ${l.title}`;
     if (await sendEmail(m, subject, layout(lang, hello(lang, m.name), html))) sent++;
+    await sendPush(m.user_id, subject, lang === "ar" ? "افتح التطبيق وكلّم البايع" : "Open the app to contact the seller",
+      { type: "listing", listing_id: String(listingId) });
   }
   return { sent };
 }
@@ -174,6 +176,138 @@ async function featureRequest(requestId: number) {
   return { sent: ok ? 1 : 0 };
 }
 
+
+// ---------------------------------------------------------------- push (Firebase Cloud Messaging)
+
+type ServiceAccount = { client_email: string; private_key: string; project_id: string };
+let fcmToken: { value: string; expires: number } | null = null;
+
+function serviceAccount(): ServiceAccount | null {
+  const b64 = Deno.env.get("FCM_SERVICE_ACCOUNT_B64");
+  if (!b64) return null;
+  try {
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+  } catch {
+    return null;
+  }
+}
+
+const b64url = (data: ArrayBuffer | string) =>
+  btoa(typeof data === "string" ? data : String.fromCharCode(...new Uint8Array(data)))
+    .replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+
+/** OAuth token for FCM, made from the service account (JWT signed with its private key). */
+async function fcmAccessToken(sa: ServiceAccount): Promise<string | null> {
+  if (fcmToken && fcmToken.expires > Date.now() + 60_000) return fcmToken.value;
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = b64url(JSON.stringify({
+    iss: sa.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  }));
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey(
+    "pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"],
+  );
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${header}.${claims}`));
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: `${header}.${claims}.${b64url(sig)}`,
+    }),
+  });
+  if (!res.ok) {
+    console.error("FCM token error", res.status, await res.text());
+    return null;
+  }
+  const json = await res.json();
+  fcmToken = { value: json.access_token, expires: Date.now() + json.expires_in * 1000 };
+  return fcmToken.value;
+}
+
+/** Sends a push notification to every device of a user. Returns how many were delivered. */
+async function sendPush(userId: string, title: string, body: string, data: Record<string, string>): Promise<number> {
+  const sa = serviceAccount();
+  if (!sa) return 0;
+  const { data: devices } = await supabase.from("device_tokens").select("token").eq("user_id", userId);
+  if (!devices?.length) return 0;
+  const access = await fcmAccessToken(sa);
+  if (!access) return 0;
+  let sent = 0;
+  for (const d of devices) {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        message: {
+          token: d.token,
+          notification: { title, body },
+          data,
+          android: { priority: "high", notification: { sound: "default", channel_id: "qetaatak_default" } },
+        },
+      }),
+    });
+    if (res.ok) {
+      sent++;
+    } else {
+      const text = await res.text();
+      // App uninstalled or token replaced: forget it.
+      if (res.status === 404 || text.includes("UNREGISTERED") || text.includes("INVALID_ARGUMENT")) {
+        await supabase.from("device_tokens").delete().eq("token", d.token);
+      } else {
+        console.error("FCM send error", res.status, text);
+      }
+    }
+  }
+  return sent;
+}
+
+/** Push to the other person in a chat when a message arrives. */
+async function newMessage(messageId: number) {
+  const { data: m } = await supabase
+    .from("messages")
+    .select("id, body, sender_id, conversation_id, conversations(buyer_id, seller_id, listings(title))")
+    .eq("id", messageId)
+    .single();
+  if (!m) return { sent: 0 };
+  // deno-lint-ignore no-explicit-any
+  const c = (m as any).conversations as { buyer_id: string; seller_id: string; listings: { title: string } | null };
+  const to = m.sender_id === c.buyer_id ? c.seller_id : c.buyer_id;
+  const { data: sender } = await supabase.from("profiles").select("name").eq("id", m.sender_id).single();
+  const { data: rcpt } = await supabase.from("profiles").select("locale").eq("id", to).single();
+  const ar = (rcpt?.locale ?? "ar") !== "en";
+  const who = sender?.name ?? (ar ? "حد" : "Someone");
+  const title = ar ? `💬 ${who}` : `💬 ${who}`;
+  const listing = c.listings?.title ? (ar ? ` • ${c.listings.title}` : ` • ${c.listings.title}`) : "";
+  const body = `${String(m.body).slice(0, 120)}${listing}`;
+  const sent = await sendPush(to, title, body, { type: "chat", conversation_id: String(m.conversation_id) });
+  return { sent };
+}
+
+/** Emails the admin when a merchant asks for a store package. */
+async function storeRequest(requestId: number) {
+  const { data: r } = await supabase.from("store_requests").select("id, store_name, months, user_id").eq("id", requestId).single();
+  if (!r) return { sent: 0 };
+  const { data: u } = await supabase.auth.admin.getUserById(r.user_id);
+  const { data: p } = await supabase.from("profiles").select("name, phone").eq("id", r.user_id).single();
+  const html = `<p>طلب اشتراك متجر جديد:</p>
+    <ul>
+      <li>اسم المتجر: <b>${esc(r.store_name)}</b></li>
+      <li>المدة: ${r.months} شهر</li>
+      <li>صاحب الطلب: ${esc(p?.name ?? "")} – ${esc(u?.user?.email ?? "")} – ${esc(p?.phone ?? "مفيش رقم")}</li>
+    </ul>
+    <p>بعد الدفع فعّله من التطبيق: حسابي ← لوحة الأدمن ← الطلبات.</p>`;
+  const ok = await sendEmail({ email: ADMIN_EMAIL, name: "Admin", locale: "ar" },
+    `🏪 طلب متجر (${r.months} شهر) – ${r.store_name}`, layout("ar", "طلب اشتراك متجر", html));
+  return { sent: ok ? 1 : 0 };
+}
+
 // ---------------------------------------------------------------- entry
 
 Deno.serve(async (req) => {
@@ -192,6 +326,12 @@ Deno.serve(async (req) => {
         break;
       case "inactive":
         result = await inactive();
+        break;
+      case "new_message":
+        result = await newMessage(Number(body.message_id));
+        break;
+      case "store_request":
+        result = await storeRequest(Number(body.request_id));
         break;
       case "feature_request":
         result = await featureRequest(Number(body.request_id));

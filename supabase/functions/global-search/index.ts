@@ -63,7 +63,45 @@ async function fromDatabase(q: string, categoryId: number | null, browse: boolea
   }
   const { data, error } = await req;
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) }));
+}
+
+/**
+ * Adds your affiliate code to store links, also for products saved earlier.
+ *   AMAZON_TAG       → ?tag=... on amazon links
+ *   AFFILIATE_RULES  → JSON per store domain, e.g.
+ *     {"noon.com": {"param": "utm_source", "value": "qetaatak"},
+ *      "jumia.com.eg": {"wrap": "https://track.example.com/?url={url}"}}
+ * Links that go through google.com/goto can't be changed (the store address is hidden).
+ */
+function withAffiliate(link: string): string {
+  let u: URL;
+  try {
+    u = new URL(link);
+  } catch {
+    return link;
+  }
+  const host = u.hostname.replace(/^www\./, "");
+  const tag = Deno.env.get("AMAZON_TAG")?.trim();
+  if (tag && /(^|\.)amazon\./.test(host) && !u.searchParams.get("tag")) {
+    u.searchParams.set("tag", tag);
+    return u.toString();
+  }
+  let rules: Record<string, { param?: string; value?: string; wrap?: string }> = {};
+  try {
+    rules = JSON.parse(Deno.env.get("AFFILIATE_RULES") ?? "{}");
+  } catch {
+    return link;
+  }
+  for (const [domain, rule] of Object.entries(rules)) {
+    if (host !== domain && !host.endsWith("." + domain)) continue;
+    if (rule.wrap) return rule.wrap.replace("{url}", encodeURIComponent(link));
+    if (rule.param && rule.value) {
+      u.searchParams.set(rule.param, rule.value);
+      return u.toString();
+    }
+  }
+  return link;
 }
 
 let lastSerpInfo: Record<string, unknown> = {};

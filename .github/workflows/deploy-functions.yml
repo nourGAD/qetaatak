@@ -19,6 +19,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Push-notification key for the functions
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$SA" ]; then
+            echo "FCM_SERVICE_ACCOUNT_B64=$(printf '%s' "$SA" | jq -c . | base64 -w0)" > fcm.env
+            npx -y supabase@2 secrets set --env-file fcm.env --project-ref "$PROJECT_REF"
+            rm fcm.env
+          fi
+
       - name: Deploy functions
         if: env.SUPABASE_ACCESS_TOKEN != ''
         run: |
