@@ -213,7 +213,6 @@ async function fromGoogleSite(q: string, site: string, categoryId: number | null
       const shown = String(r.displayed_link ?? "").split(" ")[0];
       const source = siteName(link) ?? (shown ? siteName(shown.startsWith("http") ? shown : `https://${shown}`) : null);
       if (!source) return null;
-      if (!isProductPage(source, link)) return null; // skip category / search pages
       // deno-lint-ignore no-explicit-any
       const rich = (r as any).rich_snippet ?? {};
       const ext = rich.top?.detected_extensions ?? rich.bottom?.detected_extensions ?? {};
@@ -271,23 +270,40 @@ async function pagePhoto(link: string): Promise<string | null> {
   }
 }
 
-/** Fills missing photos from the store pages (in parallel). */
-async function addPhotos(products: Product[]): Promise<Product[]> {
-  const missing = products.filter((p) => !p.image_url).slice(0, 16);
-  await Promise.all(missing.map(async (p) => {
-    p.image_url = await pagePhoto(p.product_url);
+/** Google hides some store addresses behind google.com/goto links: find the real page. */
+async function resolveLink(link: string): Promise<string> {
+  if (!/google\.[a-z.]+\/(goto|url)/.test(link)) return link;
+  try {
+    const res = await fetch(link, { redirect: "manual", signal: AbortSignal.timeout(4000) });
+    const loc = res.headers.get("location");
+    if (loc && /^https?:\/\//.test(loc) && !/google\./.test(new URL(loc).hostname)) return loc;
+    const html = await res.text();
+    const m = html.match(/URL='?([^'">]+)/i) ?? html.match(/href="(https?:\/\/(?!www\.google)[^"]+)"/i);
+    return m ? m[1].replace(/&amp;/g, "&") : link;
+  } catch {
+    return link;
+  }
+}
+
+/** Real store address, only product pages (no category pages), and a photo for each. */
+async function refine(products: Product[]): Promise<Product[]> {
+  const out = await Promise.all(products.slice(0, 24).map(async (p) => {
+    p.product_url = withAffiliate(await resolveLink(p.product_url));
+    if (!isProductPage(p.source, p.product_url)) return null;
+    if (!p.image_url) p.image_url = await pagePhoto(p.product_url);
+    return p;
   }));
-  (lastSerpInfo.photos ??= {} as Record<string, unknown>);
-  (lastSerpInfo.photos as Record<string, unknown>).filled = missing.filter((p) => p.image_url).length;
-  (lastSerpInfo.photos as Record<string, unknown>).tried = missing.length;
-  return products;
+  const kept = out.filter((p): p is Product => p !== null);
+  lastSerpInfo.refine = { in: products.length, kept: kept.length, photos: kept.filter((p) => p.image_url).length,
+    resolved: kept.filter((p) => !/google\./.test(p.product_url)).length };
+  return kept;
 }
 
 /** Google results from Egyptian stores (GOOGLE_SITES, default noon + Dubizzle (OLX); each site = 1 search). */
 async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
   const sites = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,dubizzle.com.eg").split(",").map((d) => d.trim()).filter(Boolean);
   const lists = await Promise.all(sites.map((site) => fromGoogleSite(q, site, categoryId)));
-  return await addPhotos(lists.flat());
+  return await refine(lists.flat());
 }
 
 /** Searches every enabled source at once (SERPAPI_SOURCES, default "amazon,google"). */
