@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-009_listing_status_tips_jobs.sql
+010_clean_store_results.sql

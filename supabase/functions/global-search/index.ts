@@ -299,9 +299,39 @@ async function refine(products: Product[]): Promise<Product[]> {
   return kept;
 }
 
+/** Google Images limited to one store: every result is a product photo with its page. */
+async function fromGoogleImages(q: string, site: string, categoryId: number | null): Promise<Product[]> {
+  const json = await serp({ engine: "google_images", q: `${q} site:${site}`, gl: "eg", hl: "en", google_domain: "google.com.eg" });
+  if (!json) return [];
+  // deno-lint-ignore no-explicit-any
+  const imgs = (json.images_results ?? []) as any[];
+  (lastSerpInfo.images ??= {} as Record<string, unknown>);
+  (lastSerpInfo.images as Record<string, unknown>)[site] = imgs.length;
+  const seen = new Set<string>();
+  return imgs.map((r): Product | null => {
+    const link = r.link as string | undefined;
+    if (!link || !r.title || seen.has(link)) return null;
+    seen.add(link);
+    const source = siteName(link);
+    if (!source || !isProductPage(source, link)) return null;
+    const title = String(r.title).replace(/\s*[|\-–]\s*(noon|Jumia|dubizzle|OLX|B\.?TECH|2B).*$/i, "").trim();
+    return {
+      provider: "serpapi", source, title, price: findPrice(String(r.title)), currency: "EGP",
+      image_url: (r.thumbnail ?? r.original ?? null) as string | null, product_url: withAffiliate(link),
+      rating: null, reviews_count: null, category_id: categoryId, query: normalise(q),
+    };
+  }).filter((p): p is Product => p !== null).slice(0, 15);
+}
+
 /** Google results from Egyptian stores (GOOGLE_SITES, default noon + Dubizzle (OLX); each site = 1 search). */
 async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
   const sites = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,dubizzle.com.eg").split(",").map((d) => d.trim()).filter(Boolean);
+  // GOOGLE_MODE=images (default): Google Images → every product has a photo.
+  // GOOGLE_MODE=web: normal results (sometimes with a price, often without a photo).
+  if ((Deno.env.get("GOOGLE_MODE") ?? "images") === "images") {
+    const lists = await Promise.all(sites.map((site) => fromGoogleImages(q, site, categoryId)));
+    return lists.flat();
+  }
   const lists = await Promise.all(sites.map((site) => fromGoogleSite(q, site, categoryId)));
   return await refine(lists.flat());
 }
