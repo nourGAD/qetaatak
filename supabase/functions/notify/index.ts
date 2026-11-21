@@ -308,6 +308,72 @@ async function storeRequest(requestId: number) {
   return { sent: ok ? 1 : 0 };
 }
 
+/** Tells a seller that an admin removed their listing, and why (push + email). */
+async function listingRemoved(listingId: number) {
+  const { data: l } = await supabase.from("listings").select("id, title, seller_id, removed_reason").eq("id", listingId).single();
+  if (!l) return { sent: 0 };
+  const { data: p } = await supabase.from("profiles").select("name, locale").eq("id", l.seller_id).single();
+  const lang: Lang = p?.locale === "en" ? "en" : "ar";
+  const reason = l.removed_reason ?? (lang === "ar" ? "مخالف لشروط النشر" : "It breaks the posting rules");
+  const title = lang === "ar" ? "إعلانك اتشال" : "Your listing was removed";
+  const pushBody = lang === "ar" ? `"${l.title}" — السبب: ${reason}` : `"${l.title}" — reason: ${reason}`;
+  const pushed = await sendPush(l.seller_id, title, pushBody, { type: "listing", listing_id: String(l.id) });
+
+  const { data: u } = await supabase.auth.admin.getUserById(l.seller_id);
+  let mailed = false;
+  if (u?.user?.email) {
+    const html = lang === "ar"
+      ? `<p>شيلنا إعلانك <b>${esc(l.title)}</b> من قطعتك.</p><p><b>السبب:</b> ${esc(reason)}</p>
+         <p>لو شايف إن ده غلط، رد على الإيميل ده أو كلمنا من التطبيق.</p>`
+      : `<p>We removed your listing <b>${esc(l.title)}</b> from Qetaatak.</p><p><b>Reason:</b> ${esc(reason)}</p>
+         <p>If you think this is a mistake, reply to this email.</p>`;
+    mailed = await sendEmail({ email: u.user.email, name: p?.name ?? null, locale: lang }, title,
+      layout(lang, hello(lang, p?.name ?? null), html));
+  }
+  return { pushed, mailed };
+}
+
+/** Daily suggestion push: something new they may like, or "what are you looking for today?". */
+async function dailyTips() {
+  const { data, error } = await supabase.rpc("daily_picks");
+  if (error) throw error;
+  type Pick = { user_id: string; locale: string; kind: string; listing_id: number | null; title: string | null;
+    query: string | null; category_id: number | null };
+  const asks = {
+    ar: ["بتدور على إيه النهارده؟ 🔎", "فيه حاجة محتاجها؟ دوّر عليها في قطعتك 👀", "عندك حاجة مش محتاجها؟ بيعها في دقيقة 💰"],
+    en: ["What are you looking for today? 🔎", "Need something? Search for it on Qetaatak 👀", "Got something you don't need? Sell it in a minute 💰"],
+  };
+  let sent = 0;
+  const done: string[] = [];
+  for (const p of (data ?? []) as Pick[]) {
+    const ar = p.locale !== "en";
+    let title: string, body: string;
+    let payload: Record<string, string>;
+    if ((p.kind === "listing" || p.kind === "featured") && p.listing_id) {
+      title = ar ? (p.kind === "listing" ? "نزل جديد ممكن يعجبك ✨" : "إعلان مميز النهارده ⭐") :
+        (p.kind === "listing" ? "Something new you may like ✨" : "Today's featured listing ⭐");
+      body = p.title ?? "";
+      payload = { type: "listing", listing_id: String(p.listing_id) };
+    } else if (p.kind === "search" && (p.query || p.category_id)) {
+      title = ar ? "لسه بتدور؟ 🔎" : "Still looking? 🔎";
+      body = p.query ? (ar ? `شوف الجديد في "${p.query}"` : `See what's new for "${p.query}"`)
+        : (ar ? "فيه إعلانات جديدة في القسم اللي كنت بتدور فيه" : "New listings in the category you were browsing");
+      payload = { type: "search", q: p.query ?? "", category_id: p.category_id ? String(p.category_id) : "" };
+    } else {
+      const list = ar ? asks.ar : asks.en;
+      title = ar ? "قطعتك" : "Qetaatak";
+      body = list[new Date().getDate() % list.length];
+      payload = { type: "home" };
+    }
+    if (await sendPush(p.user_id, title, body, payload) > 0) sent++;
+    done.push(p.user_id);
+  }
+  for (let i = 0; i < done.length; i += 500) {
+    await supabase.rpc("mark_tipped", { p_users: done.slice(i, i + 500) });
+  }
+  return { users: done.length, sent };
+}
+
 // ---------------------------------------------------------------- entry
 
 Deno.serve(async (req) => {
@@ -332,6 +398,12 @@ Deno.serve(async (req) => {
         break;
       case "store_request":
         result = await storeRequest(Number(body.request_id));
+        break;
+      case "listing_removed":
+        result = await listingRemoved(Number(body.listing_id));
+        break;
+      case "daily_tips":
+        result = await dailyTips();
         break;
       case "feature_request":
         result = await featureRequest(Number(body.request_id));

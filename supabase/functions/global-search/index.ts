@@ -213,6 +213,7 @@ async function fromGoogleSite(q: string, site: string, categoryId: number | null
       const shown = String(r.displayed_link ?? "").split(" ")[0];
       const source = siteName(link) ?? (shown ? siteName(shown.startsWith("http") ? shown : `https://${shown}`) : null);
       if (!source) return null;
+      if (!isProductPage(source, link)) return null; // skip category / search pages
       // deno-lint-ignore no-explicit-any
       const rich = (r as any).rich_snippet ?? {};
       const ext = rich.top?.detected_extensions ?? rich.bottom?.detected_extensions ?? {};
@@ -228,11 +229,65 @@ async function fromGoogleSite(q: string, site: string, categoryId: number | null
     .filter((p): p is Product => p !== null);
 }
 
+/** Store pages that are one product (category and search pages have no single photo or price). */
+function isProductPage(source: string, link: string): boolean {
+  if (/google\./.test(link)) return true; // hidden target: can't tell
+  if (source === "noon") return /\/p\/?(\?|$)|\/p\//.test(link);
+  if (source === "Dubizzle (OLX)" || source === "OLX") return /\/ad\//.test(link);
+  return true;
+}
+
+/** Reads the product photo (og:image) from the store page. Best effort, 4 s max. */
+async function pagePhoto(link: string): Promise<string | null> {
+  if (/google\./.test(link)) return null;
+  try {
+    const res = await fetch(link, {
+      signal: AbortSignal.timeout(4000),
+      headers: {
+        "user-agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
+        "accept-language": "ar-EG,ar;q=0.9,en;q=0.8",
+        accept: "text/html",
+      },
+    });
+    if (!res.ok || !res.body) return null;
+    // Only the page head is needed.
+    const reader = res.body.getReader();
+    let html = "";
+    const dec = new TextDecoder();
+    while (html.length < 300_000) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      html += dec.decode(value, { stream: true });
+      if (/<\/head>/i.test(html)) break;
+    }
+    reader.cancel().catch(() => {});
+    const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*content=["']([^"']+)["']/i) ??
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image|twitter:image)["']/i);
+    if (!m) return null;
+    const img = m[1].replace(/&amp;/g, "&");
+    return img.startsWith("//") ? `https:${img}` : new URL(img, link).toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Fills missing photos from the store pages (in parallel). */
+async function addPhotos(products: Product[]): Promise<Product[]> {
+  const missing = products.filter((p) => !p.image_url).slice(0, 16);
+  await Promise.all(missing.map(async (p) => {
+    p.image_url = await pagePhoto(p.product_url);
+  }));
+  (lastSerpInfo.photos ??= {} as Record<string, unknown>);
+  (lastSerpInfo.photos as Record<string, unknown>).filled = missing.filter((p) => p.image_url).length;
+  (lastSerpInfo.photos as Record<string, unknown>).tried = missing.length;
+  return products;
+}
+
 /** Google results from Egyptian stores (GOOGLE_SITES, default noon + Dubizzle (OLX); each site = 1 search). */
 async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
   const sites = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,dubizzle.com.eg").split(",").map((d) => d.trim()).filter(Boolean);
   const lists = await Promise.all(sites.map((site) => fromGoogleSite(q, site, categoryId)));
-  return lists.flat();
+  return await addPhotos(lists.flat());
 }
 
 /** Searches every enabled source at once (SERPAPI_SOURCES, default "amazon,google"). */
@@ -246,6 +301,70 @@ async function fromSerpApi(q: string, categoryId: number | null): Promise<Produc
   const all = lists.flat();
   lastSerpInfo.count = all.length;
   return all;
+}
+
+// ---------------------------------------------------------------- jobs
+
+type Job = { url: string; title: string; company: string | null; location: string | null; via: string | null;
+  posted: string | null; job_type: string | null; logo: string | null; query: string };
+
+/** Google Jobs (collects LinkedIn, Wuzzuf, Bayt, Indeed... in Egypt). Falls back to Wuzzuf pages. */
+async function fetchJobs(q: string): Promise<Job[]> {
+  const search = q === "jobs" ? "jobs" : q;
+  const json = await serp({ engine: "google_jobs", q: search, location: "Egypt", gl: "eg", hl: "en" });
+  // deno-lint-ignore no-explicit-any
+  const list = ((json?.jobs_results ?? []) as any[]).map((j): Job | null => {
+    const url = j.apply_options?.[0]?.link ?? j.share_link;
+    if (!url || !j.title) return null;
+    return {
+      url, title: String(j.title), company: j.company_name ?? null, location: j.location ?? null,
+      via: (j.via ?? "").replace(/^via\s+/i, "") || null,
+      posted: j.detected_extensions?.posted_at ?? null, job_type: j.detected_extensions?.schedule_type ?? null,
+      logo: j.thumbnail ?? null, query: q,
+    };
+  }).filter((j): j is Job => j !== null);
+  if (list.length) return list;
+
+  // Fallback: job pages on Wuzzuf through normal Google results.
+  const g = await serp({ engine: "google", q: `${search} site:wuzzuf.net/jobs/p`, gl: "eg", hl: "en", google_domain: "google.com.eg" });
+  // deno-lint-ignore no-explicit-any
+  return ((g?.organic_results ?? []) as any[]).map((r): Job | null => {
+    const url = realLink(r) ?? r.link;
+    if (!url || !r.title) return null;
+    // "Accountant Job in Cairo, Egypt - Company Name - Wuzzuf"
+    const parts = String(r.title).split(" - ").map((x: string) => x.trim());
+    const [head, company] = parts;
+    const loc = head.match(/ Job in (.+)$/i);
+    return {
+      url, title: loc ? head.slice(0, loc.index) : head, company: company && !/wuzzuf/i.test(company) ? company : null,
+      location: loc ? loc[1] : null, via: "Wuzzuf", posted: null, job_type: null, logo: (r.thumbnail as string) ?? null,
+      query: q,
+    };
+  }).filter((j): j is Job => j !== null);
+}
+
+async function searchJobs(q: string, wantLive: boolean) {
+  const key = `jobs:${q}`;
+  let live = false;
+  const allowed = wantLive ? await canUseOutsideApi(key, 24) : "cached";
+  if (allowed === "ok") {
+    const found = await fetchJobs(q);
+    if (found.length) {
+      await supabase.from("external_jobs").upsert(
+        found.map((j) => ({ ...j, updated_at: new Date().toISOString() })), { onConflict: "url" });
+      await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: found.length });
+    }
+    live = true;
+  }
+  let req = supabase.from("external_jobs").select("id, url, title, company, location, via, posted, job_type, logo, updated_at")
+    .order("updated_at", { ascending: false }).limit(60);
+  if (q !== "jobs") {
+    const safe = q.replace(/[,()%*\\"]/g, " ");
+    req = req.or(`query.eq."${safe}",title.ilike."%${safe}%",company.ilike."%${safe}%"`);
+  }
+  const { data, error } = await req;
+  if (error) throw error;
+  return { jobs: data ?? [], live, limited: allowed === "limit" };
 }
 
 /** "ok" = call the outside API; "cached" = fresh results already saved; "limit" = daily cap reached. */
@@ -268,6 +387,10 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const q = normalise(String(body.q ?? ""));
     const categoryId = body.category_id ? Number(body.category_id) : null;
+    if (body.kind === "jobs") {
+      const out = await searchJobs(normalise(String(body.q ?? "")) || "jobs", body.live !== false);
+      return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });
+    }
     // Category pages search the category's name: results stay valid for a month.
     const browse = body.kind === "category";
     const cacheHours = browse ? 720 : CACHE_HOURS;
