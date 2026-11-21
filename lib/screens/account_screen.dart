@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
 import '../category_widgets.dart';
-import '../config.dart';
+import '../listing_actions.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../push.dart';
@@ -26,6 +27,22 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   Profile? _profile;
+  bool _tips = true;
+  bool _uploading = false;
+
+  Future<void> _changePhoto() async {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 600, maxHeight: 600, imageQuality: 80);
+    if (f == null) return;
+    setState(() => _uploading = true);
+    try {
+      await Repo.uploadAvatar(await f.readAsBytes());
+      await _load();
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
 
   @override
   void initState() {
@@ -37,7 +54,13 @@ class _AccountScreenState extends State<AccountScreen> {
     if (myId == null) return;
     try {
       final p = await Repo.myProfile();
-      if (mounted) setState(() => _profile = p);
+      final tips = await Repo.dailyTipsOn().catchError((_) => true);
+      if (mounted) {
+        setState(() {
+          _profile = p;
+          _tips = tips;
+        });
+      }
     } catch (_) {}
   }
 
@@ -117,14 +140,30 @@ class _AccountScreenState extends State<AccountScreen> {
         Padding(
           padding: const EdgeInsets.all(16),
           child: Row(children: [
-            CircleAvatar(
-              radius: 32,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-              backgroundImage: p?.avatarUrl == null ? null : NetworkImage(p!.avatarUrl!),
-              child: p?.avatarUrl == null
-                  ? Text((p?.name ?? '').trim().isEmpty ? '?' : p!.name!.trim().characters.first.toUpperCase(),
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.primary))
-                  : null,
+            GestureDetector(
+              onTap: _uploading ? null : _changePhoto,
+              child: Stack(children: [
+                CircleAvatar(
+                  radius: 32,
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                  backgroundImage: p?.avatarUrl == null ? null : NetworkImage(p!.avatarUrl!),
+                  child: _uploading
+                      ? const CircularProgressIndicator()
+                      : p?.avatarUrl == null
+                          ? Text((p?.name ?? '').trim().isEmpty ? '?' : p!.name!.trim().characters.first.toUpperCase(),
+                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.primary))
+                          : null,
+                ),
+                const PositionedDirectional(
+                  bottom: 0,
+                  end: 0,
+                  child: CircleAvatar(
+                    radius: 11,
+                    backgroundColor: AppColors.primary,
+                    child: Icon(Icons.camera_alt, size: 13, color: Colors.white),
+                  ),
+                ),
+              ]),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -189,6 +228,20 @@ class _AccountScreenState extends State<AccountScreen> {
           onTap: () => _push(const AlertsScreen()),
         ),
         SwitchListTile(
+          secondary: const Icon(Icons.tips_and_updates_outlined),
+          title: Text(context.tr('dailyTips')),
+          subtitle: Text(context.tr('dailyTipsSub')),
+          value: _tips,
+          onChanged: (on) async {
+            setState(() => _tips = on);
+            try {
+              await Repo.setDailyTips(on);
+            } catch (_) {
+              if (mounted) setState(() => _tips = !on);
+            }
+          },
+        ),
+        SwitchListTile(
           secondary: const Icon(Icons.mail_outline),
           title: Text(context.tr('emailNotifications')),
           subtitle: Text(context.tr('emailNotificationsSub')),
@@ -241,68 +294,6 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
   void _refresh() => setState(() => _future = Repo.myListings());
 
-  /// Choose 7 or 30 days → a request is saved and the admin is emailed.
-  Future<void> _feature(Listing l) async {
-    final days = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('⭐ ${context.tr('featureListing')}',
-                style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            Text(context.tr('featureBody'), style: TextStyle(color: Colors.grey.shade700)),
-            const SizedBox(height: 12),
-            for (final e in AppConfig.featurePrices.entries)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.star_rounded, color: Color(0xFFF59F00)),
-                  title: Text(context.tr('featureDays', args: {'n': '${e.key}'}),
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  trailing: Text(formatPrice(context, e.value),
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
-                  onTap: () => Navigator.pop(ctx, e.key),
-                ),
-              ),
-          ]),
-        ),
-      ),
-    );
-    if (days == null) return;
-    try {
-      await Repo.requestFeature(l.id, days);
-      if (mounted) showSnack(context, context.tr('featureRequested'));
-    } catch (_) {
-      if (mounted) showSnack(context, context.tr('error'));
-    }
-  }
-
-  Future<void> _delete(Listing l) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        content: Text(context.tr('deleteConfirm')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.tr('cancel'))),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red, minimumSize: const Size(80, 40)),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(context.tr('delete')),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await Repo.deleteListing(l);
-      _refresh();
-    } catch (_) {
-      if (mounted) showSnack(context, context.tr('error'));
-    }
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(context.tr('myListings'))),
@@ -351,16 +342,17 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                             Text(formatPrice(context, l.price),
                                 style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800)),
                             const SizedBox(height: 4),
-                            Row(children: [
-                              if (l.isSold)
-                                Text(context.tr('sold'),
-                                    style: TextStyle(color: Colors.grey.shade700, fontWeight: FontWeight.w700))
-                              else
-                                ConditionBadge(l.condition),
-                              const SizedBox(width: 8),
-                              Text(context.timeAgo(l.createdAt),
+                            Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                              StatusBadge(l.status),
+                              if (l.isFeatured) const Icon(Icons.star_rounded, size: 18, color: Color(0xFFF59F00)),
+                              Text('👁 ${l.views} · ${context.timeAgo(l.createdAt)}',
                                   style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                             ]),
+                            if (l.isRemoved && l.removedReason != null)
+                              Text('${context.tr('removedReasonLabel')}: ${l.removedReason}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11, color: Colors.red)),
                           ]),
                         ),
                       ),
@@ -372,18 +364,19 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                                   MaterialPageRoute(builder: (_) => EditListingScreen(listingId: l.id)));
                               _refresh();
                             case 'status':
-                              await Repo.setStatus(l.id, l.isSold ? 'active' : 'sold');
-                              _refresh();
+                              if (await ListingActions.changeStatus(context, l)) _refresh();
                             case 'feature':
-                              _feature(l);
+                              await ListingActions.requestFeature(context, l);
                             case 'delete':
-                              _delete(l);
+                              if (await ListingActions.delete(context, l)) _refresh();
                           }
                         },
                         itemBuilder: (_) => [
-                          PopupMenuItem(value: 'edit', child: Text(context.tr('edit'))),
-                          PopupMenuItem(value: 'status', child: Text(context.tr(l.isSold ? 'markActive' : 'markSold'))),
-                          if (!l.isSold)
+                          if (!l.isRemoved) ...[
+                            PopupMenuItem(value: 'edit', child: Text(context.tr('edit'))),
+                            PopupMenuItem(value: 'status', child: Text(context.tr('changeStatus'))),
+                          ],
+                          if (l.status == 'active' && !l.isFeatured)
                             PopupMenuItem(value: 'feature', child: Text('⭐ ${context.tr('featureListing')}')),
                           PopupMenuItem(
                               value: 'delete',

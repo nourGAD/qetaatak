@@ -247,7 +247,10 @@ class StoreProductCard extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (p.price != null)
                   Text(formatPrice(context, p.price!),
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary))
+                else
+                  Text(context.tr('seePriceInStore'),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.primary)),
                 Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.3)),
                 const SizedBox(height: 4),
                 if (p.rating != null) StarRating(rating: p.rating!, count: p.reviewsCount, size: 12),

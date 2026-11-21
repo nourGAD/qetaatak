@@ -7,7 +7,10 @@ import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../category_widgets.dart';
+import '../games/games_screen.dart';
 import 'category_screen.dart';
+import 'edit_listing_screen.dart';
+import 'jobs_screen.dart';
 import 'listing_screen.dart';
 import 'shell.dart';
 
@@ -21,6 +24,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _items = <Listing>[];
   List<Listing> _featured = const [];
+  List<Listing> _forYou = const [];
   final _scroll = ScrollController();
   int _page = 0;
   bool _loading = false, _done = false;
@@ -54,6 +58,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _error = e;
     }
     _loadFeatured();
+    Repo.suggestedForYou().then((l) {
+      if (mounted) setState(() => _forYou = l);
+    }).catchError((_) {});
     await _loadMore();
   }
 
@@ -100,8 +107,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
                   child: Row(children: [
-                    const Icon(Icons.settings_suggest_rounded, color: AppColors.primary, size: 30),
-                    const SizedBox(width: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.asset('assets/brand/logo.png', width: 42, height: 42),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(context.tr('appName'),
@@ -123,8 +133,43 @@ class _HomeScreenState extends State<HomeScreen> {
                       hintText: context.tr('searchHint'),
                       prefixIcon: const Icon(Icons.search),
                     ),
-                    onSubmitted: (q) => shell?.openSearch(query: q),
+                    onSubmitted: (q) {
+                      Repo.trackSearch(q, null);
+                      shell?.openSearch(query: q);
+                    },
                   ),
+                ),
+              ),
+              // Shortcuts: post, jobs, games
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: Row(children: [
+                    _Shortcut(
+                      icon: Icons.add_circle_outline,
+                      label: context.tr('sellSomething'),
+                      colors: const [Color(0xFFE8590C), Color(0xFFFFA94D)],
+                      onTap: () async {
+                        if (!await requireAuth(context) || !context.mounted) return;
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditListingScreen()));
+                        _refresh();
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    _Shortcut(
+                      icon: Icons.work_outline,
+                      label: context.tr('jobs'),
+                      colors: const [Color(0xFF13286B), Color(0xFF1C4FB8)],
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const JobsScreen())),
+                    ),
+                    const SizedBox(width: 8),
+                    _Shortcut(
+                      icon: Icons.sports_esports_outlined,
+                      label: context.tr('games'),
+                      colors: const [Color(0xFF862E9C), Color(0xFFDA77F2)],
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen())),
+                    ),
+                  ]),
                 ),
               ),
               SliverToBoxAdapter(
@@ -175,6 +220,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+              if (_forYou.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Text('✨ ${context.tr('forYou')}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 280,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _forYou.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, i) => SizedBox(
+                        width: 170,
+                        child: ListingCard(listing: _forYou[i], onTap: () => _open(_forYou[i])),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -214,4 +283,32 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _Shortcut extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final List<Color> colors;
+  final VoidCallback onTap;
+  const _Shortcut({required this.icon, required this.label, required this.colors, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              Icon(icon, color: Colors.white, size: 26),
+              const SizedBox(height: 4),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+            ]),
+          ),
+        ),
+      );
 }

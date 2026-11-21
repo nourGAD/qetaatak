@@ -139,6 +139,7 @@ class SearchScreenState extends State<SearchScreen> {
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (q) {
                     _filter.query = q;
+                    Repo.trackSearch(q, _filter.categoryId);
                     _reload();
                   },
                 ),

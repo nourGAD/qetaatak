@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../category_widgets.dart';
 import '../details.dart';
+import '../listing_actions.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -27,11 +28,17 @@ class _ListingScreenState extends State<ListingScreen> {
   bool _fav = false;
   int _photo = 0;
   bool _opening = false;
+  bool _admin = false;
+  List<Listing> _similar = const [];
 
   @override
   void initState() {
     super.initState();
     _load();
+    Repo.trackView(widget.listingId);
+    Repo.amAdmin().then((a) {
+      if (mounted && a) setState(() => _admin = true);
+    });
   }
 
   Future<void> _load() async {
@@ -44,8 +51,35 @@ class _ListingScreenState extends State<ListingScreen> {
         _fav = favs.contains(l.id);
         _error = null;
       });
+      Repo.loadLookups().then((_) => Repo.similarListings(l)).then((s) {
+        if (mounted) setState(() => _similar = s);
+      }).catchError((_) {});
     } catch (e) {
       if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Future<void> _menu(String v) async {
+    final l = _l!;
+    switch (v) {
+      case 'report':
+        _report();
+      case 'edit':
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EditListingScreen(listingId: l.id)));
+        _load();
+      case 'status':
+        if (await ListingActions.changeStatus(context, l)) _load();
+      case 'feature':
+        await ListingActions.requestFeature(context, l);
+      case 'delete':
+        if (await ListingActions.delete(context, l) && mounted) Navigator.pop(context);
+      case 'admin_remove':
+        if (await ListingActions.adminRemove(context, l.id)) _load();
+      case 'admin_restore':
+        await Repo.adminRestoreListing(l.id);
+        _load();
+      case 'admin_feature':
+        if (await ListingActions.adminFeature(context, l.id, featured: l.isFeatured)) _load();
     }
   }
 
@@ -167,11 +201,27 @@ class _ListingScreenState extends State<ListingScreen> {
               icon: Icon(_fav ? Icons.favorite : Icons.favorite_border, color: _fav ? Colors.red : null),
             ),
             PopupMenuButton<String>(
-              onSelected: (v) {
-                if (v == 'report') _report();
-              },
+              onSelected: _menu,
               itemBuilder: (_) => [
-                PopupMenuItem(value: 'report', child: Text(context.tr('report'))),
+                if (mine && !l.isRemoved) ...[
+                  PopupMenuItem(value: 'edit', child: Text(context.tr('edit'))),
+                  PopupMenuItem(value: 'status', child: Text(context.tr('changeStatus'))),
+                  if (l.status == 'active' && !l.isFeatured)
+                    PopupMenuItem(value: 'feature', child: Text('⭐ ${context.tr('featureListing')}')),
+                ],
+                if (mine)
+                  PopupMenuItem(value: 'delete', child: Text(context.tr('delete'), style: const TextStyle(color: Colors.red))),
+                if (!mine) PopupMenuItem(value: 'report', child: Text(context.tr('report'))),
+                if (_admin) ...[
+                  const PopupMenuDivider(),
+                  PopupMenuItem(value: 'admin_feature', child: Text('🛡 ${context.tr('adminFeature')}')),
+                  if (l.isRemoved)
+                    PopupMenuItem(value: 'admin_restore', child: Text('🛡 ${context.tr('restoreListing')}'))
+                  else
+                    PopupMenuItem(
+                        value: 'admin_remove',
+                        child: Text('🛡 ${context.tr('removeListing')}', style: const TextStyle(color: Colors.red))),
+                ],
               ],
             ),
           ],
@@ -218,13 +268,42 @@ class _ListingScreenState extends State<ListingScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Text(formatPrice(context, l.price),
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.primary)),
+              if (l.isRemoved)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(12)),
+                  child: Text(
+                    '${context.tr('removedBanner')}\n${context.tr('removedReasonLabel')}: ${l.removedReason ?? '—'}',
+                    style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w700, height: 1.5),
+                  ),
                 ),
-                if (l.isSold)
-                  Chip(label: Text(context.tr('sold')), backgroundColor: Colors.grey.shade300),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(
+                  child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Text(formatPrice(context, l.price),
+                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                    if (l.discount != null) ...[
+                      Text(formatPrice(context, l.oldPrice!),
+                          style: TextStyle(
+                              fontSize: 15,
+                              color: Colors.grey.shade600,
+                              decoration: TextDecoration.lineThrough,
+                              decorationColor: Colors.grey.shade600)),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(6)),
+                        child: Text('-${l.discount}%',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                      ),
+                    ],
+                    if (l.negotiable)
+                      Text(context.tr('negotiableShort'),
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+                StatusBadge(l.status),
               ]),
               Text(l.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
@@ -236,7 +315,10 @@ class _ListingScreenState extends State<ListingScreen> {
                     Icons.place_outlined,
                     [governorateName(context, l.governorate), l.area ?? ''].where((s) => s.isNotEmpty).join(' · '),
                   ),
-                _Info(Icons.schedule, context.timeAgo(l.createdAt)),
+                _Info(Icons.calendar_today_outlined,
+                    '${context.tr('postedOn')} ${MaterialLocalizations.of(context).formatShortDate(l.createdAt.toLocal())}'),
+                _Info(Icons.visibility_outlined, context.tr('viewsN', args: {'n': '${l.views}'})),
+                if (l.isFeatured) _Info(Icons.star_rounded, context.tr('featured')),
               ]),
               if (car.isNotEmpty) ...[
                 const SizedBox(height: 16),
@@ -312,10 +394,35 @@ class _ListingScreenState extends State<ListingScreen> {
                   trailing: const Icon(Icons.chevron_right),
                 ),
               ),
-              const SizedBox(height: 80),
+              if (_similar.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(context.tr('similarListings'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 8),
+              ],
             ]),
           ),
         ),
+        if (_similar.isNotEmpty)
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 280,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: _similar.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (_, i) => SizedBox(
+                  width: 170,
+                  child: ListingCard(
+                    listing: _similar[i],
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: _similar[i].id))),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 80)),
       ]),
       bottomNavigationBar: SafeArea(
         child: Container(
@@ -331,20 +438,34 @@ class _ListingScreenState extends State<ListingScreen> {
                   label: Text(context.tr('loginToContact')),
                 )
               : mine
-              ? FilledButton.icon(
-                  onPressed: () async {
-                    await Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => EditListingScreen(listingId: l.id)));
-                    _load();
-                  },
-                  icon: const Icon(Icons.edit),
-                  label: Text(context.tr('edit')),
-                )
+              ? Row(children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: l.isRemoved ? null : () => _menu('edit'),
+                      icon: const Icon(Icons.edit),
+                      label: Text(context.tr('edit')),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: l.isRemoved ? null : () => _menu('status'),
+                      icon: const Icon(Icons.swap_horiz),
+                      label: Text(context.tr('changeStatus')),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    onPressed: () => _menu('delete'),
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    tooltip: context.tr('delete'),
+                  ),
+                ])
               : Row(children: [
                   Expanded(
                     flex: 3,
                     child: FilledButton.icon(
-                      onPressed: _opening || l.isSold ? null : _chat,
+                      onPressed: _opening || l.isSold || l.isRemoved ? null : _chat,
                       icon: const Icon(Icons.chat_bubble_outline),
                       label: Text(context.tr('chatSeller')),
                     ),
@@ -382,18 +503,65 @@ class _Info extends StatelessWidget {
       ]);
 }
 
-class _PhotoViewer extends StatelessWidget {
+class _PhotoViewer extends StatefulWidget {
   final List<String> urls;
   final int initial;
   const _PhotoViewer({required this.urls, required this.initial});
   @override
+  State<_PhotoViewer> createState() => _PhotoViewerState();
+}
+
+/// Full-screen photos: swipe between them, pinch or double-tap to zoom.
+class _PhotoViewerState extends State<_PhotoViewer> {
+  late int _i = widget.initial;
+  late final _page = PageController(initialPage: widget.initial);
+  final _zoom = TransformationController();
+  TapDownDetails? _tap;
+
+  @override
+  void dispose() {
+    _page.dispose();
+    _zoom.dispose();
+    super.dispose();
+  }
+
+  void _toggleZoom() {
+    if (_zoom.value != Matrix4.identity()) {
+      _zoom.value = Matrix4.identity();
+    } else {
+      final p = _tap?.localPosition ?? Offset.zero;
+      _zoom.value = Matrix4.identity()
+        ..translate(-p.dx * 1.5, -p.dy * 1.5)
+        ..scale(2.5);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          title: Text('${_i + 1} / ${widget.urls.length}', style: const TextStyle(color: Colors.white)),
+          centerTitle: true,
+        ),
         body: PageView.builder(
-          controller: PageController(initialPage: initial),
-          itemCount: urls.length,
-          itemBuilder: (_, i) => InteractiveViewer(child: Center(child: NetImage(urls[i], fit: BoxFit.contain))),
+          controller: _page,
+          itemCount: widget.urls.length,
+          onPageChanged: (i) => setState(() {
+            _i = i;
+            _zoom.value = Matrix4.identity();
+          }),
+          itemBuilder: (_, i) => GestureDetector(
+            onDoubleTapDown: (d) => _tap = d,
+            onDoubleTap: _toggleZoom,
+            child: InteractiveViewer(
+              transformationController: i == _i ? _zoom : null,
+              minScale: 1,
+              maxScale: 5,
+              child: Center(child: NetImage(widget.urls[i], fit: BoxFit.contain)),
+            ),
+          ),
         ),
       );
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/strings.dart';
+import '../listing_actions.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -14,7 +15,7 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 4,
+        length: 5,
         child: Scaffold(
           appBar: AppBar(
             title: Text(context.tr('adminPanel')),
@@ -22,10 +23,11 @@ class AdminScreen extends StatelessWidget {
               Tab(text: context.tr('adminStats')),
               Tab(text: context.tr('adminRequests')),
               Tab(text: context.tr('adminReports')),
+              Tab(text: context.tr('adminListings')),
               Tab(text: context.tr('adminUsers')),
             ]),
           ),
-          body: const TabBarView(children: [_Stats(), _Requests(), _Reports(), _Users()]),
+          body: const TabBarView(children: [_Stats(), _Requests(), _Reports(), _Listings(), _Users()]),
         ),
       );
 }
@@ -103,7 +105,12 @@ class _Stats extends StatelessWidget {
     ('active_today', Icons.bolt),
     ('active_7d', Icons.timeline),
     ('listings_active', Icons.sell_outlined),
+    ('new_listings_7d', Icons.fiber_new_outlined),
     ('listings_sold', Icons.check_circle_outline),
+    ('listings_removed', Icons.remove_circle_outline),
+    ('views_7d', Icons.visibility_outlined),
+    ('push_devices', Icons.phone_android),
+    ('banned', Icons.block),
     ('featured_now', Icons.star_outline_rounded),
     ('stores', Icons.storefront_outlined),
     ('pending_featured', Icons.hourglass_top),
@@ -114,36 +121,162 @@ class _Stats extends StatelessWidget {
     ('messages_7d', Icons.chat_bubble_outline),
   ];
 
+  static Future<(Map<String, dynamic>, List<Map<String, dynamic>>, List<Map<String, dynamic>>)> _load() async {
+    final r = await Future.wait([Repo.adminStats(), Repo.adminDaily(14), Repo.adminTopCategories()]);
+    return (
+      r[0] as Map<String, dynamic>,
+      r[1] as List<Map<String, dynamic>>,
+      r[2] as List<Map<String, dynamic>>,
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => _Loader<Map<String, dynamic>>(
-        load: Repo.adminStats,
-        builder: (context, s, _) => GridView.builder(
-          padding: const EdgeInsets.all(12),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 220, mainAxisExtent: 92, crossAxisSpacing: 10, mainAxisSpacing: 10),
-          itemCount: _items.length,
-          itemBuilder: (_, i) {
-            final (key, icon) = _items[i];
-            return Container(
+  Widget build(BuildContext context) =>
+      _Loader<(Map<String, dynamic>, List<Map<String, dynamic>>, List<Map<String, dynamic>>)>(
+        load: _load,
+        builder: (context, data, _) {
+          final (s, daily, top) = data;
+          return CustomScrollView(slivers: [
+            SliverPadding(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Icon(icon, size: 18, color: AppColors.primary),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(context.tr('st_$key'),
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
-                  ),
-                ]),
-                const Spacer(),
-                Text('${s[key] ?? 0}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-              ]),
-            );
-          },
-        ),
+              sliver: SliverGrid.builder(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 180, mainAxisExtent: 86, crossAxisSpacing: 10, mainAxisSpacing: 10),
+                itemCount: _items.length,
+                itemBuilder: (_, i) {
+                  final (key, icon) = _items[i];
+                  return Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Icon(icon, size: 18, color: AppColors.primary),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(context.tr('st_$key'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                        ),
+                      ]),
+                      const Spacer(),
+                      Text('${s[key] ?? 0}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                    ]),
+                  );
+                },
+              ),
+            ),
+            SliverToBoxAdapter(child: _DailyChart(daily)),
+            if (top.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(context.tr('topCategories'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 10),
+                    for (final c in top)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(children: [
+                          SizedBox(
+                            width: 110,
+                            child: Text(context.pick(c['name_ar'] as String?, c['name_en'] as String?),
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                          ),
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: LinearProgressIndicator(
+                                value: (c['listings'] as num) / ((top.first['listings'] as num) == 0 ? 1 : (top.first['listings'] as num)),
+                                minHeight: 12,
+                                backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text('${c['listings']}  ·  👁 ${c['views']}', style: const TextStyle(fontSize: 12)),
+                        ]),
+                      ),
+                  ]),
+                ),
+              ),
+          ]);
+        },
       );
+}
+
+/// Bars for the last 14 days: new users, new listings, messages.
+class _DailyChart extends StatefulWidget {
+  final List<Map<String, dynamic>> rows;
+  const _DailyChart(this.rows);
+  @override
+  State<_DailyChart> createState() => _DailyChartState();
+}
+
+class _DailyChartState extends State<_DailyChart> {
+  String _metric = 'listings';
+
+  @override
+  Widget build(BuildContext context) {
+    final vals = [for (final r in widget.rows) (r[_metric] as num?)?.toInt() ?? 0];
+    final maxV = vals.isEmpty ? 1 : vals.reduce((a, b) => a > b ? a : b).clamp(1, 1 << 30);
+    final total = vals.fold<int>(0, (a, b) => a + b);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text('${context.tr('last14Days')} · $total',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, children: [
+          for (final m in const ['listings', 'users', 'messages'])
+            Pill(label: context.tr('chart_$m'), selected: _metric == m, onTap: () => setState(() => _metric = m)),
+        ]),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 140,
+          child: Directionality(
+            textDirection: TextDirection.ltr, // time goes left → right
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (var i = 0; i < vals.length; i++)
+                Expanded(
+                  child: Tooltip(
+                    message: '${widget.rows[i]['day']}: ${vals[i]}',
+                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      if (vals[i] > 0)
+                        Text('${vals[i]}', style: TextStyle(fontSize: 9, color: Colors.grey.shade700)),
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        height: 110 * vals[i] / maxV + 2,
+                        decoration: BoxDecoration(
+                          color: i == vals.length - 1 ? AppColors.primary : AppColors.primary.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            if (widget.rows.isNotEmpty) Text('${widget.rows.first['day']}'.substring(5), style: const TextStyle(fontSize: 10)),
+            if (widget.rows.isNotEmpty) Text('${widget.rows.last['day']}'.substring(5), style: const TextStyle(fontSize: 10)),
+          ]),
+        ),
+      ]),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -301,13 +434,9 @@ class _Reports extends StatelessWidget {
                         FilledButton(
                           style: FilledButton.styleFrom(backgroundColor: Colors.red, minimumSize: const Size(80, 40)),
                           onPressed: () async {
-                            if (await _confirm(context, context.tr('deleteConfirm'))) {
-                              if (context.mounted) {
-                                await _run(context, () => Repo.adminDeleteListing(int.parse(target)), reload);
-                              }
-                            }
+                            if (await ListingActions.adminRemove(context, int.parse(target))) reload();
                           },
-                          child: Text(context.tr('deleteListing')),
+                          child: Text(context.tr('removeListing')),
                         ),
                     ]),
                   ]),
@@ -317,6 +446,132 @@ class _Reports extends StatelessWidget {
           );
         },
       );
+}
+
+// ---------------------------------------------------------------------------
+
+/// Every listing: search, filter by status, open, feature, remove with a reason.
+class _Listings extends StatefulWidget {
+  const _Listings();
+  @override
+  State<_Listings> createState() => _ListingsState();
+}
+
+class _ListingsState extends State<_Listings> {
+  final _q = TextEditingController();
+  String _query = '', _status = '';
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+          child: TextField(
+            controller: _q,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(hintText: context.tr('findListingHint'), prefixIcon: const Icon(Icons.search)),
+            onSubmitted: (v) => setState(() => _query = v.trim()),
+          ),
+        ),
+        SizedBox(
+          height: 40,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+            for (final (v, k) in const [
+              ('', 'all'), ('active', 'st_available'), ('reserved', 'st_reserved'), ('sold', 'sold'),
+              ('featured', 'featured'), ('removed', 'st_removed'),
+            ])
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: Pill(label: context.tr(k), selected: _status == v, onTap: () => setState(() => _status = v)),
+              ),
+          ]),
+        ),
+        Expanded(
+          child: _Loader<List<Map<String, dynamic>>>(
+            key: ValueKey('$_query|$_status'),
+            load: () => Repo.adminListings(_query, _status),
+            builder: (context, rows, reload) {
+              if (rows.isEmpty) return ListView(children: [EmptyState(icon: Icons.inventory_2_outlined, text: context.tr('noResults'))]);
+              return ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: rows.length,
+                itemBuilder: (_, i) {
+                  final r = rows[i];
+                  final id = r['id'] as int;
+                  final status = r['status'] as String;
+                  final featured = r['featured_until'] != null && DateTime.parse(r['featured_until'] as String).isAfter(DateTime.now());
+                  final reports = (r['reports'] as num?)?.toInt() ?? 0;
+                  return Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () async {
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: id)));
+                        reload();
+                      },
+                      child: Row(children: [
+                        SizedBox(width: 84, height: 96, child: NetImage(r['image'] as String?)),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${r['title']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                              Text('${formatPrice(context, r['price'] as num)} · ${r['seller_name'] ?? r['seller_email'] ?? ''}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                              const SizedBox(height: 4),
+                              Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                                StatusBadge(status),
+                                if (featured) const Icon(Icons.star_rounded, size: 18, color: Color(0xFFF59F00)),
+                                if (reports > 0)
+                                  Text('🚩 $reports', style: const TextStyle(fontSize: 12, color: Colors.red)),
+                                Text('👁 ${r['views']} · ${context.timeAgo(DateTime.parse(r['created_at'] as String))}',
+                                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                              ]),
+                              if (status == 'removed' && r['removed_reason'] != null)
+                                Text('${r['removed_reason']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11, color: Colors.red)),
+                            ]),
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          onSelected: (v) async {
+                            switch (v) {
+                              case 'feature':
+                                if (await ListingActions.adminFeature(context, id, featured: featured)) reload();
+                              case 'remove':
+                                if (await ListingActions.adminRemove(context, id)) reload();
+                              case 'restore':
+                                await _run(context, () => Repo.adminRestoreListing(id), reload);
+                              case 'seller':
+                                Navigator.of(context).push(MaterialPageRoute(
+                                    builder: (_) => SellerScreen(sellerId: r['seller_id'] as String)));
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(value: 'feature', child: Text('⭐ ${context.tr('adminFeature')}')),
+                            if (status == 'removed')
+                              PopupMenuItem(value: 'restore', child: Text(context.tr('restoreListing')))
+                            else
+                              PopupMenuItem(
+                                  value: 'remove',
+                                  child: Text(context.tr('removeListing'), style: const TextStyle(color: Colors.red))),
+                            PopupMenuItem(value: 'seller', child: Text(context.tr('viewSellerPage'))),
+                          ],
+                        ),
+                      ]),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ]);
 }
 
 // ---------------------------------------------------------------------------
@@ -391,11 +646,15 @@ class _UserCard extends StatelessWidget {
         selected: on,
         selectedColor: color.withValues(alpha: 0.15),
         showCheckmark: false,
-        onSelected: (me && flag == 'is_admin' && on)
+        onSelected: (me && (flag == 'is_banned' || (flag == 'is_admin' && on)))
             ? null // can't remove your own admin access
             : (v) async {
                 if (flag == 'is_admin' && v) {
                   final ok = await _confirm(context, context.tr('makeAdminConfirm', args: {'n': '${u['email']}'}));
+                  if (!ok) return;
+                }
+                if (flag == 'is_banned' && v) {
+                  final ok = await _confirm(context, context.tr('banConfirm', args: {'n': '${u['email']}'}));
                   if (!ok) return;
                 }
                 if (context.mounted) await _run(context, () => Repo.adminSetFlag(id, flag, v), reload);
@@ -425,6 +684,7 @@ class _UserCard extends StatelessWidget {
             flag('verified', 'verifiedFlag', Icons.verified, const Color(0xFF1C7ED6)),
             flag('is_store', 'storeFlag', Icons.storefront, const Color(0xFF2B8A3E)),
             flag('is_admin', 'adminFlag', Icons.admin_panel_settings, AppColors.primary),
+            flag('is_banned', 'bannedFlag', Icons.block, Colors.red),
           ]),
         ]),
       ),

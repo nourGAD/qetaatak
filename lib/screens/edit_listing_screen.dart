@@ -28,24 +28,29 @@ class _EditListingScreenState extends State<EditListingScreen> {
   final _title = TextEditingController();
   final _desc = TextEditingController();
   final _price = TextEditingController();
+  final _oldPrice = TextEditingController();
   final _yearFrom = TextEditingController();
   final _yearTo = TextEditingController();
   final _area = TextEditingController();
   Map<String, dynamic> _attrs = {};
   int? _categoryId, _makeId, _modelId;
   String _condition = 'used';
+  String _status = 'active';
+  bool _negotiable = false;
   String? _governorate;
 
-  final _kept = <String>[]; // existing photo URLs (edit mode)
-  final _new = <Uint8List>[]; // newly picked photos
+  /// Photos in display order: a String is an uploaded photo (URL), Uint8List a new one.
+  final _photos = <Object>[];
   bool _loading = true, _saving = false;
 
   bool get _isEdit => widget.listingId != null;
-  int get _photoCount => _kept.length + _new.length;
 
   @override
   void initState() {
     super.initState();
+    for (final c in [_title, _price, _desc]) {
+      c.addListener(() => setState(() {})); // progress bar
+    }
     _init();
   }
 
@@ -56,7 +61,10 @@ class _EditListingScreenState extends State<EditListingScreen> {
         final l = await Repo.fetchListing(widget.listingId!);
         _title.text = l.title;
         _desc.text = l.description ?? '';
-        _price.text = l.price.toString();
+        _price.text = _num(l.price);
+        _oldPrice.text = l.oldPrice == null ? '' : _num(l.oldPrice!);
+        _negotiable = l.negotiable;
+        _status = l.status == 'removed' ? 'active' : l.status;
         _yearFrom.text = l.yearFrom?.toString() ?? '';
         _yearTo.text = l.yearTo?.toString() ?? '';
         _categoryId = l.categoryId;
@@ -66,7 +74,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
         _governorate = l.governorate;
         _area.text = l.area ?? '';
         _attrs = Map.of(l.attrs);
-        _kept.addAll(l.images);
+        _photos.addAll(l.images);
       } else {
         final p = await Repo.myProfile();
         _governorate = p?.city;
@@ -78,9 +86,11 @@ class _EditListingScreenState extends State<EditListingScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  static String _num(num n) => n == n.roundToDouble() ? n.round().toString() : n.toString();
+
   @override
   void dispose() {
-    for (final c in [_title, _desc, _price, _yearFrom, _yearTo, _area]) {
+    for (final c in [_title, _desc, _price, _oldPrice, _yearFrom, _yearTo, _area]) {
       c.dispose();
     }
     super.dispose();
@@ -90,7 +100,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
     final picker = ImagePicker();
     // Resize + compress on the phone → small uploads, stays inside the free tier.
     const w = 1280.0, q = 75;
-    final remaining = AppConfig.maxImages - _photoCount;
+    final remaining = AppConfig.maxImages - _photos.length;
     if (remaining <= 0) return;
     List<XFile> files;
     if (source == ImageSource.camera) {
@@ -101,7 +111,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
     }
     final bytes = await Future.wait(files.take(remaining).map((f) => f.readAsBytes()));
     if (!mounted) return;
-    setState(() => _new.addAll(bytes));
+    setState(() => _photos.addAll(bytes));
   }
 
   void _choosePhotoSource() {
@@ -131,9 +141,24 @@ class _EditListingScreenState extends State<EditListingScreen> {
     );
   }
 
+  /// How complete the listing is (photos, title, category, price, place, description).
+  double get _progress {
+    var done = 0;
+    if (_photos.isNotEmpty) done++;
+    if (_title.text.trim().length >= 3) done++;
+    if (_categoryId != null) done++;
+    if (_price.text.trim().isNotEmpty) done++;
+    if (_governorate != null) done++;
+    if (_desc.text.trim().length >= 20) done++;
+    return done / 6;
+  }
+
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    if (_photoCount == 0) {
+    if (!_form.currentState!.validate()) {
+      showSnack(context, context.tr('fixFields'));
+      return;
+    }
+    if (_photos.isEmpty) {
       showSnack(context, context.tr('needPhoto'));
       return;
     }
@@ -173,6 +198,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
       yFrom = yTo;
       yTo = tmp;
     }
+    final price = num.parse(_price.text.trim());
+    final old = num.tryParse(_oldPrice.text.trim());
 
     setState(() => _saving = true);
     try {
@@ -187,13 +214,15 @@ class _EditListingScreenState extends State<EditListingScreen> {
           'year_from': yFrom,
           'year_to': yTo,
           'condition': _condition,
-          'price': num.parse(_price.text.trim()),
+          'price': price,
+          'old_price': (old != null && old > price) ? old : null,
+          'negotiable': _negotiable,
           'governorate': _governorate,
           'area': _area.text.trim().isEmpty ? null : _area.text.trim(),
           'attrs': attrs,
+          if (_isEdit) 'status': _status,
         },
-        keptImages: _kept,
-        newImages: _new,
+        photos: _photos,
       );
       if (!mounted) return;
       showSnack(context, context.tr(_isEdit ? 'saved' : 'published'));
@@ -215,189 +244,283 @@ class _EditListingScreenState extends State<EditListingScreen> {
     final make = Repo.makes.where((m) => m.id == _makeId).firstOrNull;
     final model = Repo.modelsOf(_makeId).where((m) => m.id == _modelId).firstOrNull;
     final digits = [FilteringTextInputFormatter.digitsOnly];
+    final price = num.tryParse(_price.text.trim());
+    final old = num.tryParse(_oldPrice.text.trim());
+    final discount = (price != null && old != null && old > price && old > 0) ? ((old - price) * 100 / old).round() : null;
 
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr(_isEdit ? 'editListing' : 'addListing'))),
+      appBar: AppBar(
+        title: Text(context.tr(_isEdit ? 'editListing' : 'addListing')),
+        bottom: _loading
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(4),
+                child: LinearProgressIndicator(
+                  value: _progress,
+                  minHeight: 4,
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                ),
+              ),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _form,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
                 children: [
-                  // ---- Photos ----
-                  Text(context.tr('photos'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 96,
-                    child: ListView(scrollDirection: Axis.horizontal, children: [
-                      if (_photoCount < AppConfig.maxImages)
-                        InkWell(
-                          onTap: _choosePhotoSource,
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            width: 96,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+                  if (!_isEdit) const _Tips(),
+
+                  // ---- 1. Photos ----
+                  _Section(
+                    step: 1,
+                    title: context.tr('photos'),
+                    hint: context.tr('photosHint', args: {'n': '${AppConfig.maxImages}'}),
+                    child: SizedBox(
+                      height: 104,
+                      child: Row(children: [
+                        if (_photos.length < AppConfig.maxImages)
+                          InkWell(
+                            onTap: _choosePhotoSource,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              width: 96,
+                              height: 96,
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+                              ),
+                              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                const Icon(Icons.add_a_photo_outlined, color: AppColors.primary),
+                                const SizedBox(height: 4),
+                                Text('${_photos.length}/${AppConfig.maxImages}', style: const TextStyle(fontSize: 12)),
+                              ]),
                             ),
-                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              const Icon(Icons.add_a_photo_outlined, color: AppColors.primary),
-                              const SizedBox(height: 4),
-                              Text('$_photoCount/${AppConfig.maxImages}', style: const TextStyle(fontSize: 12)),
-                            ]),
+                          ),
+                        Expanded(
+                          child: ReorderableListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            buildDefaultDragHandles: false,
+                            itemCount: _photos.length,
+                            onReorder: (a, b) => setState(() {
+                              if (b > a) b--;
+                              _photos.insert(b, _photos.removeAt(a));
+                            }),
+                            itemBuilder: (_, i) {
+                              final p = _photos[i];
+                              return ReorderableDelayedDragStartListener(
+                                key: ValueKey(p),
+                                index: i,
+                                child: _Thumb(
+                                  first: i == 0,
+                                  onRemove: () => setState(() => _photos.removeAt(i)),
+                                  onMakeCover: i == 0 ? null : () => setState(() => _photos.insert(0, _photos.removeAt(i))),
+                                  child: p is String ? NetImage(p) : Image.memory(p as Uint8List, fit: BoxFit.cover),
+                                ),
+                              );
+                            },
                           ),
                         ),
-                      for (var i = 0; i < _kept.length; i++)
-                        _Thumb(
-                          child: NetImage(_kept[i]),
-                          first: i == 0,
-                          onRemove: () => setState(() => _kept.removeAt(i)),
+                      ]),
+                    ),
+                  ),
+
+                  // ---- 2. What are you selling ----
+                  _Section(
+                    step: 2,
+                    title: context.tr('whatSelling'),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      PickerField(
+                        label: context.tr('category'),
+                        value: _categoryId == null ? null : categoryPathLabel(context, _categoryId),
+                        onTap: () async {
+                          final c = await pickCategory(context, leafOnly: true);
+                          if (c != null) setState(() => _categoryId = c.id);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _title,
+                        maxLength: 120,
+                        decoration: InputDecoration(
+                          labelText: context.tr('itemName'),
+                          hintText: context.tr('titleHint'),
                         ),
-                      for (var i = 0; i < _new.length; i++)
-                        _Thumb(
-                          child: Image.memory(_new[i], fit: BoxFit.cover),
-                          first: _kept.isEmpty && i == 0,
-                          onRemove: () => setState(() => _new.removeAt(i)),
-                        ),
+                        validator: (v) => (v == null || v.trim().length < 3) ? context.tr('required') : null,
+                      ),
+                      Text(context.tr('condition'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      SegmentedButton<String>(
+                        segments: [
+                          ButtonSegment(value: 'new', label: Text(context.tr('new')), icon: const Icon(Icons.new_releases_outlined)),
+                          ButtonSegment(value: 'used', label: Text(context.tr('used')), icon: const Icon(Icons.recycling)),
+                        ],
+                        selected: {_condition},
+                        onSelectionChanged: (s) => setState(() => _condition = s.first),
+                      ),
                     ]),
                   ),
-                  if (_photoCount == 0)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(context.tr('addPhotos'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+
+                  // ---- 3. Price ----
+                  _Section(
+                    step: 3,
+                    title: context.tr('price'),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      TextFormField(
+                        controller: _price,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: digits,
+                        decoration: InputDecoration(labelText: context.tr('price'), suffixText: context.tr('currency')),
+                        validator: _required,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _oldPrice,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: digits,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: '${context.tr('oldPrice')} (${context.tr('optional')})',
+                          helperText: discount == null ? context.tr('oldPriceHint') : context.tr('discountN', args: {'n': '$discount'}),
+                          suffixText: context.tr('currency'),
+                        ),
+                        validator: (v) {
+                          final o = num.tryParse((v ?? '').trim());
+                          return (o != null && price != null && o <= price) ? context.tr('oldPriceHigher') : null;
+                        },
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(context.tr('negotiable')),
+                        value: _negotiable,
+                        onChanged: (v) => setState(() => _negotiable = v),
+                      ),
+                    ]),
+                  ),
+
+                  // ---- 4. Details (car, real estate) ----
+                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId))
+                    _Section(
+                      step: 4,
+                      title: context.tr('details'),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (vehicle) ...[
+                          Text(context.tr('fits'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 8),
+                          PickerField(
+                            label: context.tr('make'),
+                            value: make == null ? null : context.pick(make.nameAr, make.nameEn),
+                            onTap: () async {
+                              final m = await pickFromList(context,
+                                  title: context.tr('make'), items: Repo.makes, label: (m) => context.pick(m.nameAr, m.nameEn));
+                              if (m != null) {
+                                setState(() {
+                                  _makeId = m.id;
+                                  _modelId = null;
+                                });
+                              }
+                            },
+                            onClear: () => setState(() {
+                              _makeId = null;
+                              _modelId = null;
+                            }),
+                          ),
+                          const SizedBox(height: 12),
+                          PickerField(
+                            label: context.tr('model'),
+                            value: model?.name,
+                            onTap: _makeId == null
+                                ? null
+                                : () async {
+                                    final m = await pickFromList(context,
+                                        title: context.tr('model'), items: Repo.modelsOf(_makeId), label: (m) => m.name);
+                                    if (m != null) setState(() => _modelId = m.id);
+                                  },
+                            onClear: () => setState(() => _modelId = null),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _yearFrom,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [...digits, LengthLimitingTextInputFormatter(4)],
+                                decoration: InputDecoration(labelText: context.tr('yearFrom'), hintText: '2015'),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _yearTo,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [...digits, LengthLimitingTextInputFormatter(4)],
+                                decoration: InputDecoration(labelText: context.tr('yearTo'), hintText: '2020'),
+                              ),
+                            ),
+                          ]),
+                          const SizedBox(height: 16),
+                        ],
+                        DetailFields(key: ValueKey(_categoryId), categoryId: _categoryId, attrs: _attrs),
+                      ]),
                     ),
-                  const SizedBox(height: 20),
 
-                  // ---- Details ----
-                  TextFormField(
-                    controller: _title,
-                    maxLength: 120,
-                    decoration: InputDecoration(labelText: context.tr('itemName'), counterText: ''),
-                    validator: (v) => (v == null || v.trim().length < 3) ? context.tr('required') : null,
+                  // ---- 5. Place + description ----
+                  _Section(
+                    step: 5,
+                    title: context.tr('placeAndDescription'),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      PickerField(
+                        label: context.tr('governorate'),
+                        value: _governorate == null ? null : governorateName(context, _governorate),
+                        onTap: () async {
+                          final g = await pickFromList(context,
+                              title: context.tr('governorate'), items: governorates, label: (g) => context.pick(g.$2, g.$3));
+                          if (g != null) setState(() => _governorate = g.$1);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _area,
+                        maxLength: 60,
+                        decoration: InputDecoration(
+                          labelText: '${context.tr('areaDistrict')} (${context.tr('optional')})',
+                          hintText: context.tr('areaHint'),
+                          counterText: '',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _desc,
+                        maxLines: 6,
+                        maxLength: 3000,
+                        decoration: InputDecoration(
+                          labelText: '${context.tr('description')} (${context.tr('optional')})',
+                          hintText: context.tr('descHint'),
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                    ]),
                   ),
-                  const SizedBox(height: 12),
-                  PickerField(
-                    label: context.tr('category'),
-                    value: _categoryId == null ? null : categoryPathLabel(context, _categoryId),
-                    onTap: () async {
-                      final c = await pickCategory(context, leafOnly: true);
-                      if (c != null) setState(() => _categoryId = c.id);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Text(context.tr('condition'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  SegmentedButton<String>(
-                    segments: [
-                      ButtonSegment(value: 'new', label: Text(context.tr('new')), icon: const Icon(Icons.new_releases_outlined)),
-                      ButtonSegment(value: 'used', label: Text(context.tr('used')), icon: const Icon(Icons.recycling)),
-                    ],
-                    selected: {_condition},
-                    onSelectionChanged: (s) => setState(() => _condition = s.first),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _price,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: digits,
-                    decoration: InputDecoration(labelText: context.tr('price'), suffixText: context.tr('currency')),
-                    validator: _required,
-                  ),
-                  const SizedBox(height: 20),
 
-                  // ---- Car (only for the vehicles branch) ----
-                  if (vehicle) ...[
-                  Text(context.tr('fits'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  // ---- Status (editing only) ----
+                  if (_isEdit)
+                    _Section(
+                      step: 6,
+                      title: context.tr('listingStatus'),
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(value: 'active', label: Text(context.tr('st_available'))),
+                          ButtonSegment(value: 'reserved', label: Text(context.tr('st_reserved'))),
+                          ButtonSegment(value: 'sold', label: Text(context.tr('sold'))),
+                        ],
+                        selected: {_status},
+                        onSelectionChanged: (s) => setState(() => _status = s.first),
+                      ),
+                    ),
+
                   const SizedBox(height: 8),
-                  PickerField(
-                    label: context.tr('make'),
-                    value: make == null ? null : context.pick(make.nameAr, make.nameEn),
-                    onTap: () async {
-                      final m = await pickFromList(context,
-                          title: context.tr('make'), items: Repo.makes, label: (m) => context.pick(m.nameAr, m.nameEn));
-                      if (m != null) {
-                        setState(() {
-                          _makeId = m.id;
-                          _modelId = null;
-                        });
-                      }
-                    },
-                    onClear: () => setState(() {
-                      _makeId = null;
-                      _modelId = null;
-                    }),
-                  ),
-                  const SizedBox(height: 12),
-                  PickerField(
-                    label: context.tr('model'),
-                    value: model?.name,
-                    onTap: _makeId == null
-                        ? null
-                        : () async {
-                            final m = await pickFromList(context,
-                                title: context.tr('model'), items: Repo.modelsOf(_makeId), label: (m) => m.name);
-                            if (m != null) setState(() => _modelId = m.id);
-                          },
-                    onClear: () => setState(() => _modelId = null),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _yearFrom,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [...digits, LengthLimitingTextInputFormatter(4)],
-                        decoration: InputDecoration(labelText: context.tr('yearFrom'), hintText: '2015'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _yearTo,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [...digits, LengthLimitingTextInputFormatter(4)],
-                        decoration: InputDecoration(labelText: context.tr('yearTo'), hintText: '2020'),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 20),
-                  ],
-
-                  // ---- Real estate / car details ----
-                  DetailFields(key: ValueKey(_categoryId), categoryId: _categoryId, attrs: _attrs),
-
-                  // ---- Location + description ----
-                  PickerField(
-                    label: context.tr('governorate'),
-                    value: _governorate == null ? null : governorateName(context, _governorate),
-                    onTap: () async {
-                      final g = await pickFromList(context,
-                          title: context.tr('governorate'), items: governorates, label: (g) => context.pick(g.$2, g.$3));
-                      if (g != null) setState(() => _governorate = g.$1);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _area,
-                    maxLength: 60,
-                    decoration: InputDecoration(
-                      labelText: '${context.tr('areaDistrict')} (${context.tr('optional')})',
-                      hintText: context.tr('areaHint'),
-                      counterText: '',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _desc,
-                    maxLines: 5,
-                    decoration: InputDecoration(
-                      labelText: '${context.tr('description')} (${context.tr('optional')})',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
                   FilledButton(
                     onPressed: _saving ? null : _save,
                     child: _saving
@@ -415,11 +538,63 @@ class _EditListingScreenState extends State<EditListingScreen> {
   }
 }
 
+class _Section extends StatelessWidget {
+  final int step;
+  final String title;
+  final String? hint;
+  final Widget child;
+  const _Section({required this.step, required this.title, this.hint, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            CircleAvatar(
+              radius: 12,
+              backgroundColor: AppColors.primary,
+              child: Text('$step', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+          ]),
+          if (hint != null) ...[
+            const SizedBox(height: 4),
+            Text(hint!, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+          ],
+          const SizedBox(height: 12),
+          child,
+        ]),
+      );
+}
+
+class _Tips extends StatelessWidget {
+  const _Tips();
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF4E6),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFFFD8A8)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.tips_and_updates_outlined, color: Color(0xFFE67700)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(context.tr('sellTips'), style: const TextStyle(fontSize: 13, height: 1.6))),
+        ]),
+      );
+}
+
 class _Thumb extends StatelessWidget {
   final Widget child;
   final bool first;
   final VoidCallback onRemove;
-  const _Thumb({required this.child, required this.first, required this.onRemove});
+  final VoidCallback? onMakeCover;
+  const _Thumb({required this.child, required this.first, required this.onRemove, this.onMakeCover});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -428,26 +603,30 @@ class _Thumb extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: SizedBox(
             width: 96,
+            height: 96,
             child: Stack(fit: StackFit.expand, children: [
-              child,
-              if (first)
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: Container(
-                    color: Colors.black54,
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: const Icon(Icons.star, size: 14, color: Colors.amber),
-                  ),
-                ),
+              GestureDetector(onTap: onMakeCover, child: child),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: first
+                    ? Container(
+                        color: AppColors.primary.withValues(alpha: 0.9),
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text(context.tr('cover'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                      )
+                    : const SizedBox.shrink(),
+              ),
               PositionedDirectional(
                 top: 4,
                 end: 4,
                 child: InkWell(
                   onTap: onRemove,
-                  child: const CircleAvatar(radius: 12, backgroundColor: Colors.black54,
-                      child: Icon(Icons.close, size: 14, color: Colors.white)),
+                  child: const CircleAvatar(
+                      radius: 12, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 14, color: Colors.white)),
                 ),
               ),
             ]),

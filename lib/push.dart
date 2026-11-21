@@ -9,6 +9,7 @@ import 'firebase_config.dart';
 import 'repo.dart';
 import 'screens/chat_screen.dart';
 import 'screens/listing_screen.dart';
+import 'screens/shell.dart';
 
 /// Used to open screens from a notification tap and to show in-app banners.
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -93,6 +94,16 @@ class Push {
       case 'listing':
         final id = int.tryParse('${data['listing_id']}');
         if (id != null) nav.push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: id)));
+      case 'search':
+        nav.popUntil((r) => r.isFirst);
+        final q = '${data['q'] ?? ''}';
+        Shell.current?.openSearch(
+          query: q.isEmpty ? null : q,
+          categoryId: int.tryParse('${data['category_id'] ?? ''}'),
+        );
+      case 'home':
+        nav.popUntil((r) => r.isFirst);
+        Shell.current?.openHome();
     }
   }
 }

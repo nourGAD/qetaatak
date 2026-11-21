@@ -35,9 +35,11 @@ flutter_launcher_icons:
   android: true
   ios: false
   image_path: assets/icon/icon-1024.png
-  adaptive_icon_background: "#E8590C"
+  adaptive_icon_background: "#001C52"
   adaptive_icon_foreground: assets/icon/icon-foreground-1024.png
   min_sdk_android: 23
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/

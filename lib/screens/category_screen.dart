@@ -6,6 +6,7 @@ import '../models.dart';
 import '../repo.dart';
 import '../widgets.dart';
 import 'edit_listing_screen.dart';
+import 'jobs_screen.dart';
 import 'listing_screen.dart';
 import 'shell.dart';
 
@@ -26,6 +27,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
   bool _loading = false, _done = false;
   String _sort = 'newest';
   int _generation = 0;
+  List<Listing> _featured = const [];
+
+  bool get _isJobs => Repo.pathOf(widget.category.id).any((c) => c.nameEn == 'Jobs');
 
   @override
   void initState() {
@@ -35,6 +39,10 @@ class _CategoryScreenState extends State<CategoryScreen> {
     });
     // Wait for the first frame: the store search reads the app language from context.
     WidgetsBinding.instance.addPostFrameCallback((_) => _reload());
+    Repo.featuredListings(categoryId: widget.category.id).then((f) {
+      if (mounted) setState(() => _featured = f);
+    }).catchError((_) {});
+    Repo.trackSearch(null, widget.category.id);
   }
 
   @override
@@ -143,7 +151,10 @@ class _CategoryScreenState extends State<CategoryScreen> {
                         ),
                 ),
                 onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _reload(),
+                onSubmitted: (q) {
+                  Repo.trackSearch(q, widget.category.id);
+                  _reload();
+                },
               ),
             ),
           ),
@@ -165,15 +176,51 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 ],
               ),
             ),
-          // Store products: the typed text, or the category's English name (store titles are mostly English).
-          SliverToBoxAdapter(
-            child: StoreSearchSection(
-              query: _searchedText.isEmpty ? c.nameEn : _searchedText,
-              categoryId: c.id,
-              browse: _searchedText.isEmpty,
-              sort: _sort,
+          if (_isJobs)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: JobsBanner(query: _searchedText),
+              ),
             ),
-          ),
+          if (_featured.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Text('⭐ ${context.tr('featuredListings')}',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 280,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: _featured.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (_, i) => SizedBox(
+                    width: 170,
+                    child: ListingCard(
+                      listing: _featured[i],
+                      onTap: () => Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: _featured[i].id))),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          // Store products: the typed text, or the category's English name (store titles are mostly English).
+          if (!_isJobs)
+            SliverToBoxAdapter(
+              child: StoreSearchSection(
+                query: _searchedText.isEmpty ? c.nameEn : _searchedText,
+                categoryId: c.id,
+                browse: _searchedText.isEmpty,
+                sort: _sort,
+              ),
+            ),
           if (_items.isNotEmpty)
             SliverToBoxAdapter(
               child: Padding(

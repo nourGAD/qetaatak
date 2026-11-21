@@ -24,6 +24,7 @@ class _SellerScreenState extends State<SellerScreen> {
   List<Listing> _listings = const [];
   List<SellerReview> _reviews = const [];
   bool _canReview = false;
+  SellerStats? _stats;
   Object? _error;
 
   @override
@@ -48,6 +49,9 @@ class _SellerScreenState extends State<SellerScreen> {
         _canReview = res[3] as bool;
         _error = null;
       });
+      Repo.sellerStats(widget.sellerId).then((st) {
+        if (mounted) setState(() => _stats = st);
+      }).catchError((_) {});
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -148,6 +152,33 @@ class _SellerScreenState extends State<SellerScreen> {
                   if (since != null) _Meta(Icons.calendar_month_outlined, context.tr('memberSince', args: {'d': since})),
                   _Meta(Icons.sell_outlined, context.tr('activeListingsN', args: {'n': '${_listings.length}'})),
                 ]),
+                const SizedBox(height: 14),
+                Row(children: [
+                  _Stat(
+                    value: p.ratingAvg == null ? '—' : p.ratingAvg!.toStringAsFixed(1),
+                    label: context.tr('ratingN', args: {'n': '${p.ratingCount}'}),
+                    icon: Icons.star_rounded,
+                    color: const Color(0xFFF59F00),
+                  ),
+                  _Stat(
+                    value: _stats?.replyRate == null ? '—' : '${_stats!.replyRate}%',
+                    label: context.tr('replyRate'),
+                    icon: Icons.forum_outlined,
+                    color: const Color(0xFF1C7ED6),
+                  ),
+                  _Stat(
+                    value: _replyTime(context, _stats?.replyMinutes),
+                    label: context.tr('replyTime'),
+                    icon: Icons.timer_outlined,
+                    color: const Color(0xFF2B8A3E),
+                  ),
+                  _Stat(
+                    value: '${_stats?.sold ?? 0}',
+                    label: context.tr('soldItems'),
+                    icon: Icons.sell_outlined,
+                    color: AppColors.primary,
+                  ),
+                ]),
                 if (myId != p.id) ...[
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
@@ -217,6 +248,37 @@ class _SellerScreenState extends State<SellerScreen> {
       ),
     );
   }
+}
+
+String _replyTime(BuildContext context, int? minutes) {
+  if (minutes == null) return '—';
+  if (minutes < 60) return context.tr('minutesN', args: {'n': '${minutes < 1 ? 1 : minutes}'});
+  if (minutes < 60 * 24) return context.tr('hoursN', args: {'n': '${(minutes / 60).round()}'});
+  return context.tr('daysN', args: {'n': '${(minutes / 1440).round()}'});
+}
+
+class _Stat extends StatelessWidget {
+  final String value, label;
+  final IconData icon;
+  final Color color;
+  const _Stat({required this.value, required this.label, required this.icon, required this.color});
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
+          child: Column(children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(height: 2),
+            Text(value, maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
+          ]),
+        ),
+      );
 }
 
 class StoreBadge extends StatelessWidget {

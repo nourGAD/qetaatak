@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-010_clean_store_results.sql
+011_views_read_own.sql

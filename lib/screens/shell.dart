@@ -28,6 +28,9 @@ class Shell extends StatefulWidget {
 
   static ShellState? of(BuildContext context) => context.findAncestorStateOfType<ShellState>();
 
+  /// The running shell (used by notification taps that open the search tab).
+  static ShellState? current;
+
   @override
   State<Shell> createState() => ShellState();
 }
@@ -40,6 +43,7 @@ class ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    Shell.current = this;
     // Rebuild tabs (chats / account) when the user logs in or out.
     _authSub = db.auth.onAuthStateChange.listen((e) {
       if (mounted) setState(() {});
@@ -73,6 +77,8 @@ class ShellState extends State<Shell> {
   }
 
   /// Jump to the search tab with a query and/or category preselected.
+  void openHome() => setState(() => _index = 0);
+
   void openSearch({String? query, int? categoryId}) {
     setState(() => _index = 1);
     WidgetsBinding.instance.addPostFrameCallback((_) {

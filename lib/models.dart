@@ -203,9 +203,13 @@ class Listing {
   final int? categoryId, makeId, modelId, yearFrom, yearTo;
   final String condition; // 'new' | 'used'
   final num price;
+  final num? oldPrice; // price before a discount
+  final bool negotiable;
+  final int views;
+  final String? removedReason;
   final String? governorate, area;
   final Map<String, dynamic> attrs; // extra details: rooms, area_m2, km, ...
-  final String status; // 'active' | 'sold'
+  final String status; // 'active' | 'reserved' | 'sold' | 'removed' (by an admin)
   final DateTime createdAt;
   final DateTime? featuredUntil;
   final List<String> images;
@@ -226,6 +230,10 @@ class Listing {
     this.yearTo,
     required this.condition,
     required this.price,
+    this.oldPrice,
+    this.negotiable = false,
+    this.views = 0,
+    this.removedReason,
     this.governorate,
     this.area,
     this.attrs = const {},
@@ -242,6 +250,12 @@ class Listing {
   });
 
   bool get isSold => status == 'sold';
+  bool get isReserved => status == 'reserved';
+  bool get isRemoved => status == 'removed';
+
+  /// Discount percent when an old (higher) price is set.
+  int? get discount =>
+      (oldPrice != null && oldPrice! > price && oldPrice! > 0) ? ((oldPrice! - price) * 100 / oldPrice!).round() : null;
   bool get isFeatured => featuredUntil != null && featuredUntil!.isAfter(DateTime.now());
   String? get cover => images.isEmpty ? null : images.first;
 
@@ -266,6 +280,10 @@ class Listing {
       yearTo: m['year_to'] as int?,
       condition: m['condition'] as String,
       price: m['price'] as num,
+      oldPrice: m['old_price'] as num?,
+      negotiable: (m['negotiable'] as bool?) ?? false,
+      views: (m['views'] as int?) ?? 0,
+      removedReason: m['removed_reason'] as String?,
       governorate: m['governorate'] as String?,
       area: m['area'] as String?,
       attrs: (m['attrs'] as Map?)?.cast<String, dynamic>() ?? const {},
@@ -400,5 +418,35 @@ class Message {
         m['sender_id'] as String,
         m['body'] as String,
         DateTime.parse(m['created_at'] as String),
+      );
+}
+
+/// A job from job sites (Wuzzuf, LinkedIn, Bayt...), found through Google Jobs.
+class ExternalJob {
+  final String url, title;
+  final String? company, location, via, posted, jobType, logo;
+  ExternalJob(this.url, this.title, this.company, this.location, this.via, this.posted, this.jobType, this.logo);
+  factory ExternalJob.fromMap(Map<String, dynamic> m) => ExternalJob(
+        m['url'] as String,
+        m['title'] as String,
+        m['company'] as String?,
+        m['location'] as String?,
+        m['via'] as String?,
+        m['posted'] as String?,
+        m['job_type'] as String?,
+        m['logo'] as String?,
+      );
+}
+
+/// Seller page numbers: how often and how fast they answer chats.
+class SellerStats {
+  final int chats, sold;
+  final int? replyRate, replyMinutes;
+  SellerStats(this.chats, this.sold, this.replyRate, this.replyMinutes);
+  factory SellerStats.fromMap(Map<String, dynamic> m) => SellerStats(
+        (m['chats'] as num?)?.toInt() ?? 0,
+        (m['sold'] as num?)?.toInt() ?? 0,
+        (m['reply_rate'] as num?)?.toInt(),
+        (m['reply_minutes'] as num?)?.toInt(),
       );
 }

@@ -80,7 +80,7 @@ class Repo {
     final select = needSeller
         ? '$_listingSelect, seller:profiles!listings_seller_id_fkey${f.verifiedOnly ? '!inner' : ''}(verified, rating_avg)'
         : _listingSelect;
-    var q = db.from('listings').select(select).eq('status', 'active');
+    var q = db.from('listings').select(select).inFilter('status', const ['active', 'reserved']);
     if (f.verifiedOnly) q = q.eq('seller.verified', true);
 
     final text = f.query?.trim();
@@ -145,13 +145,12 @@ class Repo {
     return rows.map(Listing.fromMap).toList();
   }
 
-  /// Creates or updates a listing. [newImages] are uploaded and appended after
-  /// [keptImages] (existing URLs the user didn't remove).
+  /// Creates or updates a listing. [photos] are in display order (first = cover):
+  /// a String is an already uploaded photo, a Uint8List a new one to upload.
   static Future<int> saveListing({
     int? id,
     required Map<String, dynamic> data,
-    required List<String> keptImages,
-    required List<Uint8List> newImages,
+    required List<Object> photos,
   }) async {
     final uid = myId!;
     int listingId;
@@ -164,12 +163,17 @@ class Repo {
       await db.from('listing_images').delete().eq('listing_id', id);
     }
 
-    final urls = [...keptImages];
-    for (var i = 0; i < newImages.length; i++) {
+    final urls = <String>[];
+    for (var i = 0; i < photos.length; i++) {
+      final p = photos[i];
+      if (p is String) {
+        urls.add(p);
+        continue;
+      }
       final path = '$uid/$listingId/${DateTime.now().microsecondsSinceEpoch}_$i.jpg';
       await db.storage.from(AppConfig.imagesBucket).uploadBinary(
             path,
-            newImages[i],
+            p as Uint8List,
             fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
           );
       urls.add(db.storage.from(AppConfig.imagesBucket).getPublicUrl(path));
@@ -187,7 +191,7 @@ class Repo {
     var q = db
         .from('listings')
         .select(_listingSelect)
-        .eq('status', 'active')
+        .inFilter('status', const ['active', 'reserved'])
         .gt('featured_until', DateTime.now().toUtc().toIso8601String());
     if (categoryId != null) q = q.inFilter('category_id', subtreeIds(categoryId));
     final rows = await q.order('featured_until', ascending: false).limit(12);
@@ -391,6 +395,8 @@ class Repo {
   static String errorKey(Object e) {
     final t = e.toString();
     if (t.contains('listing_limit')) return 'listingLimit';
+    if (t.contains('banned')) return 'bannedMsg';
+    if (t.contains('listing_removed')) return 'removedCantEdit';
     if (t.contains('row-level security') && t.contains('messages')) return 'blockedCantSend';
     return 'error';
   }
@@ -410,7 +416,7 @@ class Repo {
         .from('listings')
         .select(_listingSelect)
         .eq('seller_id', sellerId)
-        .eq('status', 'active')
+        .inFilter('status', const ['active', 'reserved'])
         .order('created_at', ascending: false)
         .limit(60);
     return rows.map(Listing.fromMap).toList();
@@ -516,4 +522,135 @@ class Repo {
 
   static Future<void> adminSetFlag(String userId, String flag, bool value) =>
       db.rpc('admin_set_flag', params: {'p_user': userId, 'p_flag': flag, 'p_value': value});
+
+  // ---------- Listing page extras ----------
+  /// Other listings from the same category (then the parent category), newest first.
+  static Future<List<Listing>> similarListings(Listing l) async {
+    if (l.categoryId == null) return const [];
+    Future<List<Listing>> inCats(List<int> ids) async {
+      final rows = await db
+          .from('listings')
+          .select(_listingSelect)
+          .inFilter('status', const ['active', 'reserved'])
+          .inFilter('category_id', ids)
+          .neq('id', l.id)
+          .order('created_at', ascending: false)
+          .limit(10);
+      return rows.map(Listing.fromMap).toList();
+    }
+
+    var out = await inCats([l.categoryId!]);
+    final parent = category(l.categoryId)?.parentId;
+    if (out.length < 4 && parent != null) {
+      final more = await inCats(subtreeIds(parent));
+      out = [...out, ...more.where((m) => !out.any((o) => o.id == m.id))].take(10).toList();
+    }
+    return out;
+  }
+
+  /// Counts a view and remembers it for "suggested for you".
+  static Future<void> trackView(int listingId) async {
+    try {
+      await db.rpc('track_view', params: {'p_listing_id': listingId});
+    } catch (_) {}
+  }
+
+  static Future<void> trackSearch(String? query, int? categoryId) async {
+    if (myId == null) return;
+    try {
+      await db.rpc('track_search', params: {'p_query': query ?? '', 'p_category_id': categoryId});
+    } catch (_) {}
+  }
+
+  /// New listings in the categories this user looked at recently.
+  static Future<List<Listing>> suggestedForYou() async {
+    if (myId == null) return const [];
+    final views = await db
+        .from('listing_views')
+        .select('listing_id, category_id')
+        .eq('user_id', myId!)
+        .order('viewed_at', ascending: false)
+        .limit(40);
+    if (views.isEmpty) return const [];
+    final counts = <int, int>{};
+    final seen = <int>{};
+    for (final v in views) {
+      seen.add(v['listing_id'] as int);
+      final c = v['category_id'] as int?;
+      if (c != null) counts[c] = (counts[c] ?? 0) + 1;
+    }
+    final top = (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(3).map((e) => e.key).toList();
+    if (top.isEmpty) return const [];
+    final rows = await db
+        .from('listings')
+        .select(_listingSelect)
+        .eq('status', 'active')
+        .inFilter('category_id', top)
+        .neq('seller_id', myId!)
+        .order('created_at', ascending: false)
+        .limit(30);
+    return rows.map(Listing.fromMap).where((l) => !seen.contains(l.id)).take(12).toList();
+  }
+
+  static Future<SellerStats> sellerStats(String sellerId) async =>
+      SellerStats.fromMap(((await db.rpc('seller_stats', params: {'p_seller': sellerId})) as Map).cast<String, dynamic>());
+
+  static Future<void> setDailyTips(bool on) => db.from('profiles').update({'daily_tips': on}).eq('id', myId!);
+
+  static Future<bool> dailyTipsOn() async {
+    if (myId == null) return false;
+    final row = await db.from('profiles').select('daily_tips').eq('id', myId!).single();
+    return (row['daily_tips'] as bool?) ?? true;
+  }
+
+  /// Uploads a profile photo (shown on the seller page and in chats).
+  static Future<String> uploadAvatar(Uint8List bytes) async {
+    final path = '${myId!}/avatar_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await db.storage.from(AppConfig.imagesBucket).uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+    final url = db.storage.from(AppConfig.imagesBucket).getPublicUrl(path);
+    await db.from('profiles').update({'avatar_url': url}).eq('id', myId!);
+    return url;
+  }
+
+  // ---------- Jobs from job sites ----------
+  static Future<({List<ExternalJob> jobs, bool limited})> searchJobs(String query, {bool live = false}) async {
+    final res = await db.functions.invoke('global-search', body: {'q': query, 'kind': 'jobs', 'live': live});
+    final data = (res.data as Map).cast<String, dynamic>();
+    final jobs = ((data['jobs'] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalJob.fromMap).toList();
+    return (jobs: jobs, limited: data['limited'] == true);
+  }
+
+  // ---------- More admin tools ----------
+  static Future<void> adminRemoveListing(int listingId, String reason) =>
+      db.rpc('admin_remove_listing', params: {'p_listing_id': listingId, 'p_reason': reason});
+
+  static Future<void> adminRestoreListing(int listingId) =>
+      db.rpc('admin_restore_listing', params: {'p_listing_id': listingId});
+
+  static Future<void> adminFeatureListing(int listingId, int days) =>
+      db.rpc('admin_feature_listing', params: {'p_listing_id': listingId, 'p_days': days});
+
+  static Future<List<Map<String, dynamic>>> adminDaily([int days = 14]) async =>
+      ((await db.rpc('admin_daily', params: {'p_days': days})) as List).cast<Map<String, dynamic>>();
+
+  static Future<List<Map<String, dynamic>>> adminTopCategories() async =>
+      ((await db.rpc('admin_top_categories')) as List).cast<Map<String, dynamic>>();
+
+  static Future<List<Map<String, dynamic>>> adminListings(String query, String status) async =>
+      ((await db.rpc('admin_listings', params: {'p_query': query.trim(), 'p_status': status})) as List)
+          .cast<Map<String, dynamic>>();
+
+  static Future<bool> amAdmin() async {
+    if (myId == null) return false;
+    try {
+      final row = await db.from('profiles').select('is_admin').eq('id', myId!).single();
+      return (row['is_admin'] as bool?) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

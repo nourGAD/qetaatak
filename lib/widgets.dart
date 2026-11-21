@@ -82,6 +82,30 @@ class ListingCard extends StatelessWidget {
                           style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
                     ),
                   ),
+                if (l.discount != null && !l.isSold)
+                  PositionedDirectional(
+                    top: 8,
+                    end: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(8)),
+                      child: Text('-${l.discount}%',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                if (l.isReserved)
+                  PositionedDirectional(
+                    bottom: 0,
+                    start: 0,
+                    end: 0,
+                    child: Container(
+                      color: const Color(0xDDE67700),
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Text(context.tr('st_reserved'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                    ),
+                  ),
                 if (l.isSold)
                   Container(
                     color: Colors.black45,
@@ -96,8 +120,24 @@ class ListingCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(formatPrice(context, l.price),
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                  Row(children: [
+                    Flexible(
+                      child: Text(formatPrice(context, l.price),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                    ),
+                    if (l.discount != null) ...[
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(formatPrice(context, l.oldPrice!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 11, color: Colors.grey.shade500, decoration: TextDecoration.lineThrough)),
+                      ),
+                    ],
+                  ]),
                   Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                   if (car.isNotEmpty)
