@@ -374,6 +374,50 @@ async function dailyTips() {
   return { users: done.length, sent };
 }
 
+/** Price went down → push to everyone who saved the listing. */
+async function priceDrop(listingId: number, oldPrice: number) {
+  const { data: l } = await supabase.from("listings").select("id, title, price, seller_id").eq("id", listingId).single();
+  if (!l) return { sent: 0 };
+  const { data: favs } = await supabase.from("favorites").select("user_id").eq("listing_id", listingId);
+  let sent = 0;
+  for (const f of favs ?? []) {
+    if (f.user_id === l.seller_id) continue;
+    const { data: p } = await supabase.from("profiles").select("locale").eq("id", f.user_id).single();
+    const ar = p?.locale !== "en";
+    const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+    sent += await sendPush(
+      f.user_id,
+      ar ? "السعر نزل 🔻" : "Price dropped 🔻",
+      ar ? `${l.title}: ${fmt(Number(l.price))} بدل ${fmt(oldPrice)} جنيه` : `${l.title}: EGP ${fmt(Number(l.price))} (was ${fmt(oldPrice)})`,
+      { type: "listing", listing_id: String(l.id) },
+    ) > 0 ? 1 : 0;
+  }
+  return { sent };
+}
+
+/** Deletes photos that no listing, profile or chat uses any more (runs every night). */
+async function cleanupPhotos() {
+  const { data, error } = await supabase.rpc("orphan_photos");
+  if (error) throw error;
+  const names = ((data ?? []) as { name: string }[]).map((r) => r.name);
+  if (names.length) {
+    const { error: e } = await supabase.storage.from("listing-images").remove(names);
+    if (e) throw e;
+  }
+  return { removed: names.length };
+}
+
+/** Admin message to everybody with the app. */
+async function broadcast(title: string, body: string) {
+  const { data } = await supabase.from("device_tokens").select("user_id");
+  const users = [...new Set((data ?? []).map((d: { user_id: string }) => d.user_id))];
+  let sent = 0;
+  for (const u of users) {
+    if (await sendPush(u, title || "قطعتك", body, { type: "home" }) > 0) sent++;
+  }
+  return { users: users.length, sent };
+}
+
 // ---------------------------------------------------------------- entry
 
 Deno.serve(async (req) => {
@@ -401,6 +445,15 @@ Deno.serve(async (req) => {
         break;
       case "listing_removed":
         result = await listingRemoved(Number(body.listing_id));
+        break;
+      case "price_drop":
+        result = await priceDrop(Number(body.listing_id), Number(body.old_price));
+        break;
+      case "cleanup":
+        result = await cleanupPhotos();
+        break;
+      case "broadcast":
+        result = await broadcast(String(body.title ?? ""), String(body.body ?? ""));
         break;
       case "daily_tips":
         result = await dailyTips();

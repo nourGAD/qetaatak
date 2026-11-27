@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/strings.dart';
@@ -6,6 +8,7 @@ import '../models.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'contact_screen.dart';
 import 'listing_screen.dart';
 import 'seller_screen.dart';
 
@@ -109,18 +112,59 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
-  Future<void> _send() async {
-    final body = _text.text.trim();
+  int _lastSeenCount = -1;
+
+  Future<void> _send([String? quick]) async {
+    final body = (quick ?? _text.text).trim();
     if (body.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
       await Repo.sendMessage(widget.conversationId, body);
-      _text.clear();
+      if (quick == null) _text.clear();
     } catch (e) {
       if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  Future<void> _sendPhoto() async {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1280, maxHeight: 1280, imageQuality: 70);
+    if (f == null) return;
+    setState(() => _sending = true);
+    try {
+      final url = await Repo.uploadChatPhoto(widget.conversationId, await f.readAsBytes());
+      await Repo.sendMessage(widget.conversationId, '📷', imageUrl: url);
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// "Make an offer": sends a price as a message.
+  Future<void> _offer() async {
+    final ctrl = TextEditingController();
+    final price = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.tr('makeOffer')),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(suffixText: context.tr('currency'), hintText: context.tr('yourPrice')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(context.tr('send'))),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (price == null || price.isEmpty || !mounted) return;
+    await _send(context.tr('offerMsg', args: {'p': formatPrice(context, num.parse(price))}));
   }
 
   @override
@@ -185,6 +229,16 @@ class _ChatScreenState extends State<ChatScreen> {
             builder: (context, snap) {
               if (!snap.hasData) return const Center(child: CircularProgressIndicator());
               final msgs = snap.data!;
+              // Seen ticks: mark the other person's messages as read when new ones arrive.
+              if (msgs.length != _lastSeenCount) {
+                _lastSeenCount = msgs.length;
+                if (msgs.any((m) => m.senderId != myId && m.readAt == null)) Repo.markRead(widget.conversationId);
+              }
+              if (msgs.isEmpty) {
+                return ListView(padding: const EdgeInsets.all(16), children: [
+                  _SafetyNote(),
+                ]);
+              }
               // Pre-fill the draft only for a brand-new conversation.
               if (!_draftApplied) {
                 _draftApplied = true;
@@ -208,9 +262,31 @@ class _ChatScreenState extends State<ChatScreen> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text(m.body, style: TextStyle(color: mine ? Colors.white : AppColors.ink, height: 1.4)),
-                        Text(timeFmt.format(m.createdAt.toLocal()),
-                            style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : Colors.grey.shade500)),
+                        if (m.imageUrl != null)
+                          GestureDetector(
+                            onTap: () => showDialog(
+                              context: context,
+                              builder: (_) => Dialog(
+                                insetPadding: const EdgeInsets.all(8),
+                                child: InteractiveViewer(child: NetImage(m.imageUrl!, fit: BoxFit.contain)),
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: SizedBox(width: 200, height: 200, child: NetImage(m.imageUrl!)),
+                            ),
+                          )
+                        else
+                          Text(m.body, style: TextStyle(color: mine ? Colors.white : AppColors.ink, height: 1.4)),
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text(timeFmt.format(m.createdAt.toLocal()),
+                              style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : Colors.grey.shade500)),
+                          if (mine) ...[
+                            const SizedBox(width: 4),
+                            Icon(m.readAt != null ? Icons.done_all : Icons.done,
+                                size: 14, color: m.readAt != null ? const Color(0xFF74C0FC) : Colors.white70),
+                          ],
+                        ]),
                       ]),
                     ),
                   );
@@ -231,11 +307,36 @@ class _ChatScreenState extends State<ChatScreen> {
               TextButton(onPressed: _toggleBlock, child: Text(context.tr('unblock'))),
             ]),
           ),
+        // Quick replies + make an offer
+        SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.local_offer_outlined, size: 18),
+                label: Text(context.tr('makeOffer')),
+                onPressed: _sending ? null : _offer,
+              ),
+              for (final k in const ['qr_available', 'qr_last_price', 'qr_where', 'qr_photos', 'qr_deal'])
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6),
+                  child: ActionChip(label: Text(context.tr(k)), onPressed: _sending ? null : () => _send(context.tr(k))),
+                ),
+            ],
+          ),
+        ),
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+            padding: const EdgeInsets.fromLTRB(8, 2, 12, 10),
             child: Row(children: [
+              IconButton(
+                onPressed: _sending ? null : _sendPhoto,
+                icon: const Icon(Icons.photo_camera_outlined),
+                tooltip: context.tr('sendPhoto'),
+              ),
               Expanded(
                 child: TextField(
                   controller: _text,
@@ -262,4 +363,21 @@ class _ChatScreenState extends State<ChatScreen> {
       ]),
     );
   }
+}
+
+class _SafetyNote extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: () => showSafetyTips(context),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFFE7F5FF), borderRadius: BorderRadius.circular(14)),
+          child: Row(children: [
+            const Icon(Icons.shield_outlined, color: Color(0xFF1C7ED6)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(context.tr('chatSafety'), style: const TextStyle(fontSize: 13, height: 1.5))),
+          ]),
+        ),
+      );
 }

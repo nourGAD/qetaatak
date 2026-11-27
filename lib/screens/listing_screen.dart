@@ -71,6 +71,8 @@ class _ListingScreenState extends State<ListingScreen> {
         if (await ListingActions.changeStatus(context, l)) _load();
       case 'feature':
         await ListingActions.requestFeature(context, l);
+      case 'bump':
+        if (await ListingActions.bump(context, l)) _load();
       case 'delete':
         if (await ListingActions.delete(context, l) && mounted) Navigator.pop(context);
       case 'admin_remove':
@@ -206,6 +208,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 if (mine && !l.isRemoved) ...[
                   PopupMenuItem(value: 'edit', child: Text(context.tr('edit'))),
                   PopupMenuItem(value: 'status', child: Text(context.tr('changeStatus'))),
+                  PopupMenuItem(value: 'bump', child: Text('⬆️ ${context.tr('bumpListing')}')),
                   if (l.status == 'active' && !l.isFeatured)
                     PopupMenuItem(value: 'feature', child: Text('⭐ ${context.tr('featureListing')}')),
                 ],

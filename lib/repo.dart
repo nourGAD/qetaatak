@@ -85,9 +85,11 @@ class Repo {
 
     final text = f.query?.trim();
     if (text != null && text.isNotEmpty) {
-      // Strip characters that have meaning in PostgREST filter syntax.
-      final safe = text.replaceAll(RegExp(r'[,()%*\\]'), ' ');
-      q = q.or('title.ilike.%$safe%,description.ilike.%$safe%');
+      // Arabic-friendly: "ثلاجه" = "ثلاجة", "اي" = "أي" (same rules as ar_norm in the database).
+      // Every word must appear somewhere in the title or description.
+      for (final w in arNorm(text).replaceAll(RegExp(r'[,()%*\\.:"]'), ' ').split(RegExp(r'\s+'))) {
+        if (w.isNotEmpty) q = q.ilike('search_text', '%$w%');
+      }
     }
     if (f.categoryId != null) q = q.inFilter('category_id', subtreeIds(f.categoryId!));
     if (f.makeId != null) q = q.eq('make_id', f.makeId!);
@@ -115,9 +117,9 @@ class Repo {
       'price_desc' => await q.order('price', ascending: false).range(from, to),
       'rating' => await q
           .order('seller(rating_avg)', ascending: false, nullsFirst: false)
-          .order('created_at', ascending: false)
+          .order('bumped_at', ascending: false)
           .range(from, to),
-      _ => await q.order('created_at', ascending: false).range(from, to),
+      _ => await q.order('bumped_at', ascending: false).range(from, to),
     };
     return rows.map(Listing.fromMap).toList();
   }
@@ -387,9 +389,30 @@ class Repo {
       .order('created_at', ascending: true)
       .map((rows) => rows.map(Message.fromMap).toList());
 
-  static Future<void> sendMessage(int conversationId, String body) => db
-      .from('messages')
-      .insert({'conversation_id': conversationId, 'sender_id': myId, 'body': body});
+  static Future<void> sendMessage(int conversationId, String body, {String? imageUrl}) => db.from('messages').insert({
+        'conversation_id': conversationId,
+        'sender_id': myId,
+        'body': body,
+        if (imageUrl != null) 'image_url': imageUrl,
+      });
+
+  /// Uploads a chat photo (only the two people in the chat can upload there).
+  static Future<String> uploadChatPhoto(int conversationId, Uint8List bytes) async {
+    final path = 'chat/$conversationId/${myId!}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await db.storage.from(AppConfig.imagesBucket).uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'),
+        );
+    return db.storage.from(AppConfig.imagesBucket).getPublicUrl(path);
+  }
+
+  /// Marks the other person's messages as seen.
+  static Future<void> markRead(int conversationId) async {
+    try {
+      await db.rpc('mark_read', params: {'p_conversation_id': conversationId});
+    } catch (_) {}
+  }
 
   /// Friendly message key for a database error (blocked chat, listing limit...).
   static String errorKey(Object e) {
@@ -397,6 +420,9 @@ class Repo {
     if (t.contains('listing_limit')) return 'listingLimit';
     if (t.contains('banned')) return 'bannedMsg';
     if (t.contains('listing_removed')) return 'removedCantEdit';
+    if (t.contains('bad_words')) return 'badWords';
+    if (t.contains('duplicate_listing')) return 'duplicateListing';
+    if (t.contains('bump_wait')) return 'bumpWait';
     if (t.contains('row-level security') && t.contains('messages')) return 'blockedCantSend';
     return 'error';
   }
@@ -417,7 +443,7 @@ class Repo {
         .select(_listingSelect)
         .eq('seller_id', sellerId)
         .inFilter('status', const ['active', 'reserved'])
-        .order('created_at', ascending: false)
+        .order('bumped_at', ascending: false)
         .limit(60);
     return rows.map(Listing.fromMap).toList();
   }
@@ -653,4 +679,69 @@ class Repo {
       return false;
     }
   }
+
+  // ---------- Bump (move to the top) ----------
+  /// Returns when the next free bump is allowed. Throws 'bump_wait:<time>' if it's too early.
+  static Future<DateTime> bump(int listingId) async =>
+      DateTime.parse('${await db.rpc('bump_listing', params: {'p_listing_id': listingId})}');
+
+  /// When the listing can be bumped again, from a 'bump_wait:<time>' error.
+  static DateTime? bumpWaitUntil(Object e) {
+    final m = RegExp(r'bump_wait:([0-9T:\-]+Z)').firstMatch(e.toString());
+    return m == null ? null : DateTime.tryParse(m.group(1)!);
+  }
+
+  // ---------- Recently viewed ----------
+  static Future<List<Listing>> recentlyViewed() async {
+    if (myId == null) return const [];
+    final rows = await db
+        .from('listing_views')
+        .select('viewed_at, listings($_listingSelect)')
+        .eq('user_id', myId!)
+        .order('viewed_at', ascending: false)
+        .limit(15);
+    return rows
+        .map((r) => r['listings'])
+        .whereType<Map<String, dynamic>>()
+        .map(Listing.fromMap)
+        .where((l) => l.status == 'active' || l.status == 'reserved')
+        .toList();
+  }
+
+  // ---------- Game leaderboards ----------
+  static Future<void> submitScore(String game, int score, {bool lowerIsBetter = false}) async {
+    if (myId == null) return;
+    try {
+      await db.rpc('submit_score', params: {'p_game': game, 'p_score': score, 'p_lower_is_better': lowerIsBetter});
+    } catch (_) {}
+  }
+
+  static Future<List<Map<String, dynamic>>> leaderboard(String game, {bool lowerIsBetter = false}) async =>
+      ((await db.rpc('leaderboard', params: {'p_game': game, 'p_lower_is_better': lowerIsBetter})) as List)
+          .cast<Map<String, dynamic>>();
+
+  // ---------- Admin: errors, blocked words, broadcast ----------
+  static Future<List<Map<String, dynamic>>> adminErrors() async =>
+      ((await db.rpc('admin_errors')) as List).cast<Map<String, dynamic>>();
+
+  static Future<List<String>> adminBlockedWords({String add = '', String remove = ''}) async =>
+      ((await db.rpc('admin_blocked_words', params: {'p_add': add, 'p_remove': remove})) as List)
+          .map((e) => e is Map ? '${e.values.first}' : '$e')
+          .toList();
+
+  static Future<void> adminBroadcast(String title, String body) =>
+      db.rpc('admin_broadcast', params: {'p_title': title, 'p_body': body});
+}
+
+/// Same as ar_norm() in the database: lower case, no harakat/tatweel, أإآٱ→ا, ى→ي, ة→ه, ؤ→و, ئ→ي.
+String arNorm(String t) {
+  const from = 'أإآٱىةؤئ', to = 'اااايهوي';
+  final b = StringBuffer();
+  for (final r in t.toLowerCase().runes) {
+    if ((r >= 0x064B && r <= 0x065F) || r == 0x0670 || r == 0x0640) continue;
+    final ch = String.fromCharCode(r);
+    final i = from.indexOf(ch);
+    b.write(i >= 0 ? to[i] : ch);
+  }
+  return b.toString();
 }

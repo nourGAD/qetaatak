@@ -29,6 +29,33 @@ jobs:
       - name: Build web
         run: flutter build web --release
 
+      # Lets qatatak.web.app links open inside the Android app (App Links).
+      # Lists the app's signing key fingerprints: the upload key, plus the Google Play key
+      # if the repository variable PLAY_SHA256 is set (Play Console → App integrity → App signing).
+      - name: App links file
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          PLAY_SHA256: ${{ vars.PLAY_SHA256 }}
+        run: |
+          prints=()
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/upload.jks
+            up=$(keytool -list -v -keystore /tmp/upload.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" \
+                 | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')
+            rm /tmp/upload.jks
+            [ -n "$up" ] && prints+=("$up")
+          fi
+          for p in $(echo "$PLAY_SHA256" | tr ', ' '\n\n'); do [ -n "$p" ] && prints+=("$p"); done
+          mkdir -p build/web/.well-known
+          json=$(printf '%s\n' "${prints[@]}" | jq -R . | jq -s -c .)
+          cat > build/web/.well-known/assetlinks.json <<JSON
+          [{"relation":["delegate_permission/common.handle_all_urls"],
+            "target":{"namespace":"android_app","package_name":"com.Qetaatak","sha256_cert_fingerprints":$json}}]
+          JSON
+          cat build/web/.well-known/assetlinks.json
+
       - uses: FirebaseExtended/action-hosting-deploy@v0
         if: env.FIREBASE_SERVICE_ACCOUNT != ''
         with:

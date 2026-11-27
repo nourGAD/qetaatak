@@ -15,7 +15,7 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 5,
+        length: 6,
         child: Scaffold(
           appBar: AppBar(
             title: Text(context.tr('adminPanel')),
@@ -25,9 +25,10 @@ class AdminScreen extends StatelessWidget {
               Tab(text: context.tr('adminReports')),
               Tab(text: context.tr('adminListings')),
               Tab(text: context.tr('adminUsers')),
+              Tab(text: context.tr('adminTools')),
             ]),
           ),
-          body: const TabBarView(children: [_Stats(), _Requests(), _Reports(), _Listings(), _Users()]),
+          body: const TabBarView(children: [_Stats(), _Requests(), _Reports(), _Listings(), _Users(), _Tools()]),
         ),
       );
 }
@@ -690,4 +691,142 @@ class _UserCard extends StatelessWidget {
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+
+/// Message everybody, blocked words, app errors.
+class _Tools extends StatefulWidget {
+  const _Tools();
+  @override
+  State<_Tools> createState() => _ToolsState();
+}
+
+class _ToolsState extends State<_Tools> {
+  final _title = TextEditingController();
+  final _body = TextEditingController();
+  final _word = TextEditingController();
+  List<String>? _words;
+  List<Map<String, dynamic>>? _errors;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWords();
+    Repo.adminErrors().then((e) {
+      if (mounted) setState(() => _errors = e);
+    }).catchError((_) {
+      if (mounted) setState(() => _errors = const []);
+    });
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    _word.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadWords({String add = '', String remove = ''}) async {
+    try {
+      final w = await Repo.adminBlockedWords(add: add, remove: remove);
+      if (mounted) setState(() => _words = w);
+    } catch (_) {}
+  }
+
+  Future<void> _broadcast() async {
+    if (_body.text.trim().isEmpty) return;
+    if (!await _confirm(context, context.tr('broadcastConfirm'))) return;
+    setState(() => _sending = true);
+    try {
+      await Repo.adminBroadcast(_title.text.trim(), _body.text.trim());
+      _body.clear();
+      if (mounted) showSnack(context, context.tr('broadcastSent'));
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Widget _card(String title, IconData icon, List<Widget> children) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(icon, color: AppColors.primary),
+            const SizedBox(width: 8),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          ]),
+          const SizedBox(height: 10),
+          ...children,
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
+        _card(context.tr('broadcast'), Icons.campaign_outlined, [
+          Text(context.tr('broadcastHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+          const SizedBox(height: 8),
+          TextField(controller: _title, maxLength: 80, decoration: InputDecoration(labelText: context.tr('notifTitle'))),
+          TextField(
+            controller: _body,
+            maxLength: 300,
+            maxLines: 3,
+            decoration: InputDecoration(labelText: context.tr('notifBody')),
+          ),
+          FilledButton.icon(
+            onPressed: _sending ? null : _broadcast,
+            icon: const Icon(Icons.send),
+            label: Text(context.tr('sendToAll')),
+          ),
+        ]),
+        _card(context.tr('blockedWords'), Icons.block, [
+          Text(context.tr('blockedWordsHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _word, decoration: InputDecoration(hintText: context.tr('addWord')))),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              onPressed: () {
+                final w = _word.text.trim();
+                if (w.isEmpty) return;
+                _word.clear();
+                _loadWords(add: w);
+              },
+              icon: const Icon(Icons.add),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          if (_words == null)
+            const Center(child: CircularProgressIndicator())
+          else
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final w in _words!) InputChip(label: Text(w), onDeleted: () => _loadWords(remove: w)),
+            ]),
+        ]),
+        _card(context.tr('appErrors'), Icons.bug_report_outlined, [
+          if (_errors == null)
+            const Center(child: CircularProgressIndicator())
+          else if (_errors!.isEmpty)
+            Text(context.tr('noErrors'))
+          else
+            for (final e in _errors!)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text('${e['message']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                subtitle: Text(
+                  '×${e['times']} · ${e['app_version'] ?? ''} · ${e['platform'] ?? ''} · '
+                  '${context.timeAgo(DateTime.parse(e['created_at'] as String))}${e['email'] == null ? '' : ' · ${e['email']}'}',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                children: [
+                  SelectableText('${e['stack'] ?? ''}', style: const TextStyle(fontSize: 10, fontFamily: 'monospace')),
+                ],
+              ),
+        ]),
+      ]);
 }

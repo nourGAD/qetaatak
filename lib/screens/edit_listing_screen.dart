@@ -8,9 +8,11 @@ import '../category_widgets.dart';
 import '../config.dart';
 import '../details.dart';
 import '../l10n/strings.dart';
+import '../rate.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'shell.dart';
 
 /// Create a new listing, or edit an existing one when [listingId] is given.
 class EditListingScreen extends StatefulWidget {
@@ -227,6 +229,12 @@ class _EditListingScreenState extends State<EditListingScreen> {
       if (!mounted) return;
       showSnack(context, context.tr(_isEdit ? 'saved' : 'published'));
       Navigator.pop(context, id);
+      if (!_isEdit) {
+        Future.delayed(const Duration(seconds: 2), () {
+          final shell = Shell.current;
+          if (shell != null && shell.mounted) RateApp.afterSuccess(shell.context);
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       final key = Repo.errorKey(e);

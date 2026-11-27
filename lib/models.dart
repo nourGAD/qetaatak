@@ -410,14 +410,18 @@ class Conversation {
 class Message {
   final int id, conversationId;
   final String senderId, body;
+  final String? imageUrl;
   final DateTime createdAt;
-  Message(this.id, this.conversationId, this.senderId, this.body, this.createdAt);
+  final DateTime? readAt;
+  Message(this.id, this.conversationId, this.senderId, this.body, this.createdAt, {this.imageUrl, this.readAt});
   factory Message.fromMap(Map<String, dynamic> m) => Message(
         m['id'] as int,
         m['conversation_id'] as int,
         m['sender_id'] as String,
         m['body'] as String,
         DateTime.parse(m['created_at'] as String),
+        imageUrl: m['image_url'] as String?,
+        readAt: m['read_at'] == null ? null : DateTime.parse(m['read_at'] as String),
       );
 }
 

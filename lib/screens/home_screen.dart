@@ -8,6 +8,7 @@ import '../widgets.dart';
 import '../category_widgets.dart';
 import '../games/games_screen.dart';
 import 'category_screen.dart';
+import 'contact_screen.dart';
 import 'edit_listing_screen.dart';
 import 'jobs_screen.dart';
 import 'listing_screen.dart';
@@ -24,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _items = <Listing>[];
   List<Listing> _featured = const [];
   List<Listing> _forYou = const [];
+  List<Listing> _recent = const [];
   final _scroll = ScrollController();
   int _page = 0;
   bool _loading = false, _done = false;
@@ -59,6 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadFeatured();
     Repo.suggestedForYou().then((l) {
       if (mounted) setState(() => _forYou = l);
+    }).catchError((_) {});
+    Repo.recentlyViewed().then((l) {
+      if (mounted) setState(() => _recent = l);
     }).catchError((_) {});
     await _loadMore();
   }
@@ -117,6 +122,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, height: 1.1)),
                         Text(context.tr('tagline'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                       ]),
+                    ),
+                    IconButton(
+                      tooltip: context.tr('contactUs'),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen())),
+                      icon: const Icon(Icons.support_agent, color: Color(0xFF25D366)),
                     ),
                     TextButton(onPressed: app.toggle, child: Text(context.isAr ? 'EN' : 'ع')),
                   ]),
@@ -238,6 +248,30 @@ class _HomeScreenState extends State<HomeScreen> {
                       itemBuilder: (_, i) => SizedBox(
                         width: 170,
                         child: ListingCard(listing: _forYou[i], onTap: () => _open(_forYou[i])),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (_recent.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Text('🕘 ${context.tr('recentlyViewed')}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 280,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _recent.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, i) => SizedBox(
+                        width: 170,
+                        child: ListingCard(listing: _recent[i], onTap: () => _open(_recent[i])),
                       ),
                     ),
                   ),

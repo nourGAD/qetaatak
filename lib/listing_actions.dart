@@ -107,6 +107,27 @@ class ListingActions {
     }
   }
 
+  /// Free "bump": moves the listing back to the top (every 7 days; stores every day).
+  static Future<bool> bump(BuildContext context, Listing l) async {
+    try {
+      final next = await Repo.bump(l.id);
+      if (context.mounted) {
+        showSnack(context, context.tr('bumped', args: {'d': MaterialLocalizations.of(context).formatMediumDate(next.toLocal())}));
+      }
+      return true;
+    } catch (e) {
+      if (!context.mounted) return false;
+      final until = Repo.bumpWaitUntil(e);
+      showSnack(
+        context,
+        until == null
+            ? context.tr(Repo.errorKey(e))
+            : context.tr('bumpWait', args: {'d': MaterialLocalizations.of(context).formatMediumDate(until.toLocal())}),
+      );
+      return false;
+    }
+  }
+
   static const _reasons = ['rm_scam', 'rm_prohibited', 'rm_wrong_category', 'rm_duplicate', 'rm_bad_photos', 'rm_sold'];
 
   /// Admin removes a listing and writes why; the seller gets a notification + email.

@@ -12,6 +12,7 @@ import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'admin_screen.dart';
+import 'contact_screen.dart';
 import 'alerts_screen.dart';
 import 'edit_listing_screen.dart';
 import 'listing_screen.dart';
@@ -227,6 +228,13 @@ class _AccountScreenState extends State<AccountScreen> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _push(const AlertsScreen()),
         ),
+        ListTile(
+          leading: const Icon(Icons.support_agent, color: Color(0xFF25D366)),
+          title: Text(context.tr('contactUs')),
+          subtitle: Text(context.tr('contactUsSub')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _push(const ContactScreen()),
+        ),
         SwitchListTile(
           secondary: const Icon(Icons.tips_and_updates_outlined),
           title: Text(context.tr('dailyTips')),
@@ -367,6 +375,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                               if (await ListingActions.changeStatus(context, l)) _refresh();
                             case 'feature':
                               await ListingActions.requestFeature(context, l);
+                            case 'bump':
+                              if (await ListingActions.bump(context, l)) _refresh();
                             case 'delete':
                               if (await ListingActions.delete(context, l)) _refresh();
                           }
@@ -375,6 +385,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                           if (!l.isRemoved) ...[
                             PopupMenuItem(value: 'edit', child: Text(context.tr('edit'))),
                             PopupMenuItem(value: 'status', child: Text(context.tr('changeStatus'))),
+                            PopupMenuItem(value: 'bump', child: Text('⬆️ ${context.tr('bumpListing')}')),
                           ],
                           if (l.status == 'active' && !l.isFeatured)
                             PopupMenuItem(value: 'feature', child: Text('⭐ ${context.tr('featureListing')}')),

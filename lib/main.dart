@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:app_links/app_links.dart';
+
 import 'app_state.dart';
 import 'config.dart';
+import 'errors.dart';
 import 'push.dart';
 import 'screens/listing_screen.dart';
 import 'screens/seller_screen.dart';
@@ -19,14 +22,24 @@ Future<void> main() async {
   await Supabase.initialize(url: AppConfig.supabaseUrl, anonKey: AppConfig.supabaseAnonKey);
   final controller = AppController();
   await controller.load();
+  await ErrorReports.init();
   runApp(AppState(controller: controller, child: const QetaatakApp()));
   Push.init(); // Android only; does nothing on the website
-  if (kIsWeb) _openSharedLink();
+  if (kIsWeb) {
+    _openSharedLink(Uri.base);
+  } else {
+    // qatatak.web.app links open inside the app (Android App Links).
+    final links = AppLinks();
+    links.getInitialLink().then((u) {
+      if (u != null) _openSharedLink(u);
+    }).catchError((_) {});
+    links.uriLinkStream.listen(_openSharedLink, onError: (_) {});
+  }
 }
 
-/// The website opened from a shared link (/l/<listing> or /s/<seller>): show that page.
-void _openSharedLink() {
-  final link = parseDeepLink(Uri.base);
+/// A shared link (/l/<listing> or /s/<seller>) opened the app or website: show that page.
+void _openSharedLink(Uri uri) {
+  final link = parseDeepLink(uri);
   if (link.listingId == null && link.sellerId == null) return;
   WidgetsBinding.instance.addPostFrameCallback((_) {
     navigatorKey.currentState?.push(MaterialPageRoute(
