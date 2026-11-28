@@ -23,7 +23,7 @@ void main() {
     }
 
     bool has(int s, String glyph) =>
-        find.descendant(of: find.byKey(ValueKey('sq$s')), matching: find.text(glyph)).evaluate().isNotEmpty;
+        find.descendant(of: find.byKey(ValueKey('sq$s')), matching: find.text('$glyph\uFE0E')).evaluate().isNotEmpty;
 
     void status(String step) {
       final texts = find.byType(Text).evaluate().map((e) => (e.widget as Text).data).whereType<String>().toList();
@@ -52,5 +52,7 @@ void main() {
     await tapSq(52);
     expect(has(52, '♝'), true, reason: 'bishop on e2');
     status('end');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
   });
 }

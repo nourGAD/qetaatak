@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -229,6 +230,13 @@ class Chess {
   }
 }
 
+/// Runs the computer's search on a background thread so the board never freezes.
+(int, int, String)? _bestMoveJob((List<String>, bool, String, int, int, int) a) {
+  final (b, white, castling, ep, depth, seed) = a;
+  final m = Chess.best(ChessPos(b, white, castling, ep), depth, Random(seed));
+  return m == null ? null : (m.from, m.to, m.promo);
+}
+
 // ---------------------------------------------------------------- screen
 
 class ChessGame extends StatefulWidget {
@@ -260,6 +268,7 @@ class _ChessGameState extends State<ChessGame> {
   }
 
   void _new() => setState(() {
+        _thinking = false;
         _p = ChessPos.start();
         _history.clear();
         _sel = null;
@@ -307,9 +316,20 @@ class _ChessGameState extends State<ChessGame> {
 
   Future<void> _computer() async {
     setState(() => _thinking = true);
-    await Future.delayed(const Duration(milliseconds: 250));
-    final m = Chess.best(_p, _mode == 'easy' ? 1 : 3, _rnd);
-    if (!mounted) return;
+    final start = _p;
+    ChessMove? m;
+    try {
+      await Future.delayed(const Duration(milliseconds: 200));
+      final r = await compute(
+        _bestMoveJob,
+        (start.b, start.whiteToMove, start.castling, start.ep, _mode == 'easy' ? 1 : 2, _rnd.nextInt(1 << 30)),
+      );
+      if (r != null) m = ChessMove(r.$1, r.$2, r.$3);
+    } catch (_) {
+      // Fallback: a quick move on this thread.
+      m = Chess.best(start, 1, _rnd);
+    }
+    if (!mounted || !identical(start, _p)) return; // new game / undo meanwhile
     setState(() => _thinking = false);
     if (m != null) {
       setState(() {
@@ -437,7 +457,7 @@ class _ChessGameState extends State<ChessGame> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(2),
                                     child: Text(
-                                      _glyph[pc.toUpperCase()]!,
+                                      '${_glyph[pc.toUpperCase()]!}\uFE0E', // text style, not emoji
                                       style: TextStyle(
                                         fontSize: 40,
                                         height: 1.1,
