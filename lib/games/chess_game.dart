@@ -427,6 +427,7 @@ class _ChessGameState extends State<ChessGame> {
                         if (_sel == s) bg = const Color(0xFF7FA650);
                         if (s == kingInCheck) bg = const Color(0xFFE03131);
                         return GestureDetector(
+                          key: ValueKey('sq$s'),
                           onTap: () => _tap(s),
                           child: Container(
                             color: bg,

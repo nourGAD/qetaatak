@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'l10n/strings.dart';
+import 'compare_sheet.dart';
 import 'models.dart';
 import 'repo.dart';
 import 'theme.dart';
@@ -54,6 +55,33 @@ IconData categoryIcon(Category c) {
     'key' => Icons.vpn_key_outlined,
     'villa' => Icons.villa_outlined,
     'land' => Icons.landscape_outlined,
+    'router' => Icons.router_outlined,
+    'memory' => Icons.memory,
+    'print' => Icons.print_outlined,
+    'grid' => Icons.grid_view,
+    'plumbing' => Icons.plumbing,
+    'paint' => Icons.format_paint_outlined,
+    'door' => Icons.door_front_door_outlined,
+    'solar' => Icons.solar_power_outlined,
+    'farm' => Icons.agriculture_outlined,
+    'grass' => Icons.grass,
+    'plant' => Icons.local_florist_outlined,
+    'tractor' => Icons.agriculture,
+    'food' => Icons.restaurant_menu,
+    'cake' => Icons.cake_outlined,
+    'bakery' => Icons.bakery_dining_outlined,
+    'diamond' => Icons.diamond_outlined,
+    'pencil' => Icons.edit_outlined,
+    'language' => Icons.translate,
+    'business' => Icons.business_center_outlined,
+    'factory' => Icons.factory_outlined,
+    'inventory' => Icons.inventory_2_outlined,
+    'handshake' => Icons.handshake_outlined,
+    'gift' => Icons.card_giftcard,
+    'flower' => Icons.local_florist,
+    'volunteer' => Icons.volunteer_activism_outlined,
+    'accessible' => Icons.accessible,
+    'health' => Icons.health_and_safety_outlined,
     'shop' => Icons.storefront_outlined,
     'beach' => Icons.beach_access_outlined,
     'plot' => Icons.park_outlined,
@@ -429,125 +457,11 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
 }
 
 
-/// Every store result in one list, cheapest first, with a filter per store.
-Future<void> showComparePrices(BuildContext context, List<ExternalProduct> products) {
-  return showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (ctx) {
-      String? source;
-      return StatefulBuilder(builder: (ctx, setS) {
-        final sources = <String, int>{};
-        for (final p in products) {
-          sources[p.source] = (sources[p.source] ?? 0) + 1;
-        }
-        final shown = StoreProductsStrip.sorted(
-          products.where((p) => source == null || p.source == source).toList(),
-          'price_asc',
-        );
-        final cheapest = shown.where((p) => p.price != null).firstOrNull;
-        return SizedBox(
-          height: MediaQuery.of(ctx).size.height * 0.85,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(context.tr('comparePrices'),
-                  style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-            ),
-            SizedBox(
-              height: 40,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: Pill(
-                      label: '${context.tr('all')} (${products.length})',
-                      selected: source == null,
-                      onTap: () => setS(() => source = null),
-                    ),
-                  ),
-                  for (final e in sources.entries)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: Pill(
-                        label: '${e.key} (${e.value})',
-                        selected: source == e.key,
-                        onTap: () => setS(() => source = e.key),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-                itemCount: shown.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (_, i) {
-                  final p = shown[i];
-                  final best = identical(p, cheapest);
-                  return Card(
-                    shape: best
-                        ? RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: const BorderSide(color: AppColors.fresh, width: 1.5))
-                        : null,
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => launchUrl(Uri.parse(p.productUrl), mode: LaunchMode.externalApplication),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Row(children: [
-                          SizedBox(width: 64, height: 64, child: NetImage(p.imageUrl, fit: BoxFit.contain)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13, height: 1.3)),
-                              const SizedBox(height: 4),
-                              Row(children: [
-                                Text(p.source,
-                                    style: const TextStyle(
-                                        fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w700)),
-                                if (p.rating != null) ...[
-                                  const SizedBox(width: 8),
-                                  StarRating(rating: p.rating!, count: p.reviewsCount, size: 12),
-                                ],
-                              ]),
-                            ]),
-                          ),
-                          const SizedBox(width: 8),
-                          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                            Text(p.price == null ? context.tr('seePrice') : formatPrice(context, p.price!),
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    color: p.price == null ? Colors.grey : AppColors.primary)),
-                            if (best)
-                              Container(
-                                margin: const EdgeInsets.only(top: 4),
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                decoration: BoxDecoration(
-                                    color: AppColors.fresh.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(6)),
-                                child: Text(context.tr('cheapest'),
-                                    style: const TextStyle(
-                                        fontSize: 11, color: AppColors.fresh, fontWeight: FontWeight.w800)),
-                              ),
-                          ]),
-                        ]),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ]),
-        );
-      });
-    },
-  );
-}
+/// Every store result side by side: cheapest first, price range, savings, filter per store.
+Future<void> showComparePrices(BuildContext context, List<ExternalProduct> products) => showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFFF7F7FA),
+      builder: (_) => ComparePricesSheet(products: products),
+    );
