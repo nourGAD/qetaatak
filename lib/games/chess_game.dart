@@ -331,10 +331,11 @@ class _ChessGameState extends State<ChessGame> {
     }
     if (!mounted || !identical(start, _p)) return; // new game / undo meanwhile
     setState(() => _thinking = false);
-    if (m != null) {
+    final move = m;
+    if (move != null) {
       setState(() {
-        _p = Chess.play(_p, m);
-        _last = m;
+        _p = Chess.play(_p, move);
+        _last = move;
       });
       _checkEnd();
     }
