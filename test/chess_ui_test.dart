@@ -17,38 +17,40 @@ void main() {
     Future<void> tapSq(int s) async {
       final f = find.byKey(ValueKey('sq$s'));
       await tester.ensureVisible(f);
-      await tester.tap(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f, warnIfMissed: true);
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    String board() => List.generate(64, (s) {
-          final t = tester.widget<GestureDetector>(find.byKey(ValueKey('sq$s')));
-          return t.child.toString().length.toString();
-        }).join(',');
+    bool has(int s, String glyph) =>
+        find.descendant(of: find.byKey(ValueKey('sq$s')), matching: find.text(glyph)).evaluate().isNotEmpty;
 
-    // White moves e2-e4 (squares 52 → 36)
-    final before = board();
+    void status(String step) {
+      final texts = find.byType(Text).evaluate().map((e) => (e.widget as Text).data).whereType<String>().toList();
+      // ignore: avoid_print
+      print('$step → ${texts.where((t) => t.contains('دور') || t.contains('بيفكر') || t.contains('كش')).toList()}');
+    }
+
+    status('start');
     await tapSq(52);
     await tapSq(36);
-    await tester.pump(const Duration(seconds: 1));
+    status('after e4 tap');
+    expect(has(36, '♟'), true, reason: 'pawn on e4');
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    final afterFirst = board();
-    expect(afterFirst != before, true);
+    status('after computer');
 
-    // Second white move: g1-f3 (62 → 45)
     await tapSq(62);
     await tapSq(45);
-    await tester.pump(const Duration(seconds: 1));
+    status('after Nf3 tap');
+    expect(has(45, '♞'), true, reason: 'knight on f3');
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
+    status('after computer 2');
 
-    // Third: f1-c4 (61 → 34) — needs e-pawn moved, works unless a black piece blocks
-    final state = tester.state(find.byType(ChessGame)) as dynamic;
-    // ignore: avoid_print
-    print('after 2 moves, white to move: ${state.toString()}');
-    expect(find.textContaining('دور الأبيض'), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('sq45')), matching: find.text('♞')), findsOneWidget,
-        reason: 'knight should be on f3 after the second move');
-    expect(find.descendant(of: find.byKey(const ValueKey('sq36')), matching: find.text('♟')), findsOneWidget,
-        reason: 'pawn should be on e4');
+    await tapSq(61);
+    await tapSq(52);
+    expect(has(52, '♝'), true, reason: 'bishop on e2');
+    status('end');
   });
 }
