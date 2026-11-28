@@ -710,10 +710,21 @@ class Repo {
 
   // ---------- Game leaderboards ----------
   static Future<void> submitScore(String game, int score, {bool lowerIsBetter = false}) async {
-    if (myId == null) return;
     try {
+      if (myId == null) return;
       await db.rpc('submit_score', params: {'p_game': game, 'p_score': score, 'p_lower_is_better': lowerIsBetter});
     } catch (_) {}
+  }
+
+  /// This account's saved best score for a game (null when not logged in / never played).
+  static Future<int?> myScore(String game) async {
+    try {
+      if (myId == null) return null;
+      final row = await db.from('game_scores').select('score').eq('user_id', myId!).eq('game', game).maybeSingle();
+      return row?['score'] as int?;
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<List<Map<String, dynamic>>> leaderboard(String game, {bool lowerIsBetter = false}) async =>

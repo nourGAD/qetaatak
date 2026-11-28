@@ -44,7 +44,7 @@ class ContactScreen extends StatelessWidget {
             color: const Color(0xFF25D366),
             icon: Icons.support_agent,
             title: context.tr('contactSupport'),
-            subtitle: context.tr('contactSupportSub'),
+            subtitle: '${context.tr('supportName')} · ${context.tr('contactSupportSub')}',
             number: Contacts.pretty(Contacts.support),
             buttons: [
               _Btn(context.tr('ctAds'), () => Contacts.whatsapp(Contacts.support, context.tr('waAds'))),

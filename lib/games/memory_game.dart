@@ -46,7 +46,7 @@ class _MemoryGameState extends State<MemoryGame> {
     _first = null;
     _busy = false;
     _moves = _seconds = 0;
-    _best = await GameScores.best('memory_$_pairs');
+    _best = await GameScores.best('memory_$_pairs', lowerIsBetter: true);
     if (mounted) setState(() {});
   }
 

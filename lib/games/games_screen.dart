@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/strings.dart';
 import '../repo.dart';
+import '../screens/shell.dart';
 import 'chess_game.dart';
 import 'game_2048.dart';
 import 'memory_game.dart';
@@ -11,12 +12,16 @@ import 'tic_tac_toe.dart';
 
 /// Best scores, kept on the phone.
 class GameScores {
-  static Future<int> best(String game) async {
+  /// Best score on this phone or on the account (whichever is better), so it follows the user's email.
+  static Future<int> best(String game, {bool lowerIsBetter = false}) async {
+    int? local;
     try {
-      return (await SharedPreferences.getInstance()).getInt('best_$game') ?? 0;
-    } catch (_) {
-      return 0;
-    }
+      local = (await SharedPreferences.getInstance()).getInt('best_$game');
+    } catch (_) {}
+    final online = await Repo.myScore(game);
+    if (local == null) return online ?? 0;
+    if (online == null) return local;
+    return lowerIsBetter ? (local < online ? local : online) : (local > online ? local : online);
   }
 
   /// Saves [score] if it beats the old best (or is lower, when [lowerIsBetter]). Returns the best.
@@ -53,7 +58,10 @@ class GamesScreen extends StatelessWidget {
         title: Text('🎮 ${context.tr('games')}'),
         actions: [
           TextButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaderboardScreen())),
+            onPressed: () async {
+              if (!await requireAuth(context) || !context.mounted) return;
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaderboardScreen()));
+            },
             icon: const Icon(Icons.emoji_events_outlined),
             label: Text(context.tr('leaderboard')),
           ),
@@ -68,7 +76,11 @@ class GamesScreen extends StatelessWidget {
           final (title, sub, icon, colors, page) = games[i];
           return InkWell(
             borderRadius: BorderRadius.circular(20),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
+            onTap: () async {
+              // Games are linked to the account (email) so scores and the leaderboard follow the player.
+              if (!await requireAuth(context) || !context.mounted) return;
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+            },
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(

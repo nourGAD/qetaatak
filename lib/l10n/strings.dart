@@ -532,6 +532,18 @@ const Map<String, Map<String, String>> _strings = {
   'appErrors': {'ar': 'أعطال التطبيق', 'en': 'App errors'},
   'noErrors': {'ar': 'مفيش أعطال 👌', 'en': 'No errors 👌'},
 
+  'supportName': {'ar': 'م. عبدالرحمن إسماعيل', 'en': 'Eng. Abdelrahman Ismail'},
+  'resultsN': {'ar': '{n} نتيجة', 'en': '{n} results'},
+  'lowestPrice': {'ar': 'أقل سعر', 'en': 'Lowest'},
+  'averagePrice': {'ar': 'المتوسط', 'en': 'Average'},
+  'highestPrice': {'ar': 'أعلى سعر', 'en': 'Highest'},
+  'saveUpTo': {'ar': 'ممكن توفّر لحد {n}% ({p}) لو اشتريت الأرخص', 'en': 'Save up to {n}% ({p}) by buying the cheapest'},
+  'from': {'ar': 'من', 'en': 'from'},
+  'cheapestFirst': {'ar': 'الأرخص الأول', 'en': 'Cheapest first'},
+  'highestFirst': {'ar': 'الأغلى الأول', 'en': 'Highest first'},
+  'topRated': {'ar': 'الأعلى تقييمًا', 'en': 'Top rated'},
+  'storeDisclaimer': {'ar': 'الأسعار من المتاجر نفسها وممكن تتغير. الشراء بيتم على موقع المتجر.', 'en': 'Prices come from the stores and may change. You buy on the store website.'},
+
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},
