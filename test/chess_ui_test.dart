@@ -36,7 +36,10 @@ void main() {
     await tapSq(36);
     status('after e4 tap');
     expect(has(36, '♟'), true, reason: 'pawn on e4');
-    await tester.pump(const Duration(seconds: 2));
+    // The computer thinks on a real background thread: let real time pass.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
     await tester.pumpAndSettle();
     status('after computer');
 
@@ -44,7 +47,10 @@ void main() {
     await tapSq(45);
     status('after Nf3 tap');
     expect(has(45, '♞'), true, reason: 'knight on f3');
-    await tester.pump(const Duration(seconds: 2));
+    // The computer thinks on a real background thread: let real time pass.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
     await tester.pumpAndSettle();
     status('after computer 2');
 
@@ -52,7 +58,10 @@ void main() {
     await tapSq(52);
     expect(has(52, '♝'), true, reason: 'bishop on e2');
     status('end');
-    await tester.pump(const Duration(seconds: 3));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
     await tester.pumpAndSettle();
+    status('after computer 3');
   });
 }
