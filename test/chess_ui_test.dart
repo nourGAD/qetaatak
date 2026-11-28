@@ -46,5 +46,9 @@ void main() {
     // ignore: avoid_print
     print('after 2 moves, white to move: ${state.toString()}');
     expect(find.textContaining('دور الأبيض'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('sq45')), matching: find.text('♞')), findsOneWidget,
+        reason: 'knight should be on f3 after the second move');
+    expect(find.descendant(of: find.byKey(const ValueKey('sq36')), matching: find.text('♟')), findsOneWidget,
+        reason: 'pawn should be on e4');
   });
 }
