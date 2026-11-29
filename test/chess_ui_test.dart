@@ -22,8 +22,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    bool has(int s, String glyph) =>
-        find.descendant(of: find.byKey(ValueKey('sq$s')), matching: find.text('$glyph\uFE0E')).evaluate().isNotEmpty;
+    bool has(int s, String piece) =>
+        find.descendant(of: find.byKey(ValueKey('sq$s')), matching: find.byKey(ValueKey('piece-$piece'))).evaluate().isNotEmpty;
 
     void status(String step) {
       final texts = find.byType(Text).evaluate().map((e) => (e.widget as Text).data).whereType<String>().toList();
@@ -35,7 +35,7 @@ void main() {
     await tapSq(52);
     await tapSq(36);
     status('after e4 tap');
-    expect(has(36, '♟'), true, reason: 'pawn on e4');
+    expect(has(36, 'P'), true, reason: 'pawn on e4');
     // The computer thinks on a real background thread: let real time pass.
     await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
     await tester.pump(const Duration(milliseconds: 300));
@@ -46,7 +46,7 @@ void main() {
     await tapSq(62);
     await tapSq(45);
     status('after Nf3 tap');
-    expect(has(45, '♞'), true, reason: 'knight on f3');
+    expect(has(45, 'N'), true, reason: 'knight on f3');
     // The computer thinks on a real background thread: let real time pass.
     await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
     await tester.pump(const Duration(milliseconds: 300));
@@ -56,7 +56,7 @@ void main() {
 
     await tapSq(61);
     await tapSq(52);
-    expect(has(52, '♝'), true, reason: 'bishop on e2');
+    expect(has(52, 'B'), true, reason: 'bishop on e2');
     status('end');
     await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
     await tester.pump(const Duration(milliseconds: 300));

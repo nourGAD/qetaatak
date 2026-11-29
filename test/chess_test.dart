@@ -22,6 +22,13 @@ void main() {
     expect(perft(ChessPos.start(), 3), 8902);
   });
 
+  test('computer always finds a move', () {
+    final p = Chess.play(ChessPos.start(), Chess.legal(ChessPos.start()).first);
+    for (final d in [1, 2]) {
+      expect(Chess.best(p, d, Random(3)), isNotNull);
+    }
+  });
+
   test('computer games run to the end and stay fast', () {
     final rnd = Random(1);
     for (final depth in [1, 2, 3]) {

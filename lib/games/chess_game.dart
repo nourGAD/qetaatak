@@ -218,9 +218,9 @@ class Chess {
     final moves = legal(p)..shuffle(rnd);
     if (moves.isEmpty) return null;
     ChessMove? bestMove;
-    var bestVal = -1 << 30;
+    var bestVal = -1000000000; // (not -1 << 30: on the web that's a huge positive number)
     for (final m in moves) {
-      final v = -_search(play(p, m), depth - 1, -1 << 30, 1 << 30);
+      final v = -_search(play(p, m), depth - 1, -1000000000, 1000000000);
       if (v > bestVal) {
         bestVal = v;
         bestMove = m;
@@ -322,7 +322,7 @@ class _ChessGameState extends State<ChessGame> {
       await Future.delayed(const Duration(milliseconds: 200));
       final r = await compute(
         _bestMoveJob,
-        (start.b, start.whiteToMove, start.castling, start.ep, _mode == 'easy' ? 1 : 2, _rnd.nextInt(1 << 30)),
+        (start.b, start.whiteToMove, start.castling, start.ep, _mode == 'easy' ? 1 : 2, _rnd.nextInt(1000000000)),
       );
       if (r != null) m = ChessMove(r.$1, r.$2, r.$3);
     } catch (_) {
@@ -453,8 +453,16 @@ class _ChessGameState extends State<ChessGame> {
                           child: Container(
                             color: bg,
                             child: Stack(alignment: Alignment.center, children: [
-                              if (pc.isNotEmpty)
+                              if (pc == 'P' || pc == 'p')
+                                // Pawns are drawn by hand: the ♟ character shows as a grey emoji on many phones.
+                                Padding(
+                                  key: ValueKey('piece-$pc'),
+                                  padding: const EdgeInsets.all(6),
+                                  child: CustomPaint(size: Size.infinite, painter: _PawnPainter(ChessPos.isWhite(pc))),
+                                )
+                              else if (pc.isNotEmpty)
                                 FittedBox(
+                                  key: ValueKey('piece-$pc'),
                                   child: Padding(
                                     padding: const EdgeInsets.all(2),
                                     child: Text(
@@ -504,4 +512,33 @@ class _ChessGameState extends State<ChessGame> {
       ),
     );
   }
+}
+
+class _PawnPainter extends CustomPainter {
+  final bool white;
+  _PawnPainter(this.white);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final fill = Paint()..color = white ? Colors.white : Colors.black;
+    final line = Paint()
+      ..color = white ? Colors.black : Colors.white54
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.035;
+    final path = Path()
+      ..addOval(Rect.fromCircle(center: Offset(w * 0.5, h * 0.27), radius: w * 0.14))
+      ..moveTo(w * 0.38, h * 0.42)
+      ..lineTo(w * 0.62, h * 0.42)
+      ..quadraticBezierTo(w * 0.60, h * 0.60, w * 0.70, h * 0.72)
+      ..lineTo(w * 0.30, h * 0.72)
+      ..quadraticBezierTo(w * 0.40, h * 0.60, w * 0.38, h * 0.42)
+      ..close()
+      ..addRRect(RRect.fromRectAndRadius(Rect.fromLTRB(w * 0.22, h * 0.72, w * 0.78, h * 0.86), Radius.circular(w * 0.05)));
+    canvas.drawPath(path, fill);
+    canvas.drawPath(path, line);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PawnPainter old) => old.white != white;
 }
