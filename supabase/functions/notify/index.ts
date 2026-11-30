@@ -106,11 +106,11 @@ async function newListing(listingId: number) {
     const price = new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-US").format(l.price);
     const cond = l.condition === "new" ? (lang === "ar" ? "جديد" : "New") : (lang === "ar" ? "مستعمل" : "Used");
     const html = lang === "ar"
-      ? `<p>القطعة اللي كنت بتدوّر عليها نزلت دلوقتي 🎉</p>
+      ? `<p>الحاجة اللي كنت بتدوّر عليها نزلت دلوقتي 🎉</p>
          <p style="background:#fff4ec;border-radius:10px;padding:12px 16px"><b>${esc(l.title)}</b><br>
          ${price} ج.م · ${cond}</p>
          <p>افتح تطبيق قطعتك وكلّم البايع قبل ما حد يسبقك.</p>`
-      : `<p>A part matching your alert was just posted 🎉</p>
+      : `<p>Something matching your alert was just posted 🎉</p>
          <p style="background:#fff4ec;border-radius:10px;padding:12px 16px"><b>${esc(l.title)}</b><br>
          EGP ${price} · ${cond}</p>
          <p>Open the Qetaatak app and contact the seller before someone else does.</p>`;
@@ -118,6 +118,27 @@ async function newListing(listingId: number) {
     if (await sendEmail(m, subject, layout(lang, hello(lang, m.name), html))) sent++;
     await sendPush(m.user_id, subject, lang === "ar" ? "افتح التطبيق وكلّم البايع" : "Open the app to contact the seller",
       { type: "listing", listing_id: String(listingId) });
+  }
+
+  // Fits a car in someone's garage, or posted by a seller they follow → push.
+  const { data: full } = await supabase.from("listings").select("seller_id").eq("id", listingId).single();
+  const notified = new Set<string>(((matches ?? []) as { user_id: string }[]).map((m) => m.user_id));
+  const data = { type: "listing", listing_id: String(listingId) };
+  const { data: garage } = await supabase.rpc("garage_matches", { p_listing_id: listingId });
+  for (const g of (garage ?? []) as { user_id: string }[]) {
+    if (notified.has(g.user_id)) continue;
+    notified.add(g.user_id);
+    if (await sendPush(g.user_id, "🚗 قطعة تركب على عربيتك", l.title, data) > 0) sent++;
+  }
+  if (full?.seller_id) {
+    const { data: seller } = await supabase.from("profiles").select("name, store_name, is_store").eq("id", full.seller_id).single();
+    const who = (seller?.is_store && seller?.store_name) ? seller.store_name : (seller?.name ?? "");
+    const { data: fans } = await supabase.rpc("follower_ids", { p_seller: full.seller_id });
+    for (const f of (fans ?? []) as { user_id: string }[]) {
+      if (notified.has(f.user_id)) continue;
+      notified.add(f.user_id);
+      if (await sendPush(f.user_id, `🆕 ${who} نزّل إعلان جديد`, l.title, data) > 0) sent++;
+    }
   }
   return { sent };
 }
@@ -137,11 +158,11 @@ async function inactive() {
     const lang = langOf(u);
     const n = count ?? 0;
     const html = lang === "ar"
-      ? `<p>وحشتنا! ${n > 0 ? `نزل <b>${n}</b> إعلان جديد من آخر مرة دخلت.` : "فيه قطع جديدة بتنزل كل يوم."}</p>
-         <p>ادخل شوف يمكن القطعة اللي محتاجها موجودة، أو نزّل قطعة مش محتاجها وبيعها.</p>`
-      : `<p>We miss you! ${n > 0 ? `<b>${n}</b> new listings were posted since your last visit.` : "New parts are posted every day."}</p>
-         <p>Take a look, the part you need might be there. Or list a part you no longer need.</p>`;
-    const ok = await sendEmail(u, lang === "ar" ? "فيه قطع جديدة مستنياك 👀" : "New parts are waiting for you 👀",
+      ? `<p>وحشتنا! ${n > 0 ? `نزل <b>${n}</b> إعلان جديد من آخر مرة دخلت.` : "فيه إعلانات جديدة بتنزل كل يوم."}</p>
+         <p>ادخل شوف يمكن اللي محتاجه موجود، أو نزّل حاجة مش محتاجها وبيعها.</p>`
+      : `<p>We miss you! ${n > 0 ? `<b>${n}</b> new listings were posted since your last visit.` : "New listings are posted every day."}</p>
+         <p>Take a look, what you need might be there. Or sell something you no longer need.</p>`;
+    const ok = await sendEmail(u, lang === "ar" ? "فيه إعلانات جديدة مستنياك 👀" : "New listings are waiting for you 👀",
       layout(lang, hello(lang, u.name), html));
     if (ok) {
       sent++;

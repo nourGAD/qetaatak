@@ -172,7 +172,7 @@ returns jsonb language sql stable security definer set search_path = public as $
   with words as (
     select w from unnest(string_to_array(public.ar_norm(coalesce(p_title, '')), ' ')) w where char_length(w) >= 3
   ),
-  similar as (
+  similar_items as (
     select l.price from public.listings l
      where l.category_id = p_category_id and l.status in ('active', 'reserved', 'sold') and l.price > 0
        and (not exists (select 1 from words)
@@ -184,7 +184,7 @@ returns jsonb language sql stable security definer set search_path = public as $
     'low',   percentile_cont(0.25) within group (order by price),
     'mid',   percentile_cont(0.5)  within group (order by price),
     'high',  percentile_cont(0.75) within group (order by price)) end
-  from similar;
+  from similar_items;
 $$;
 grant execute on function public.price_hint(int, text) to authenticated;
 

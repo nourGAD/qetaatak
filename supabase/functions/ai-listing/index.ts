@@ -1,0 +1,88 @@
+// قطعتك — AI listing helper.
+// The app sends one photo; Gemini suggests a title, category, condition, description and a price range.
+// Needs the function secret GEMINI_API_KEY (free key from https://aistudio.google.com/apikey).
+// Optional: GEMINI_MODEL (default gemini-2.5-flash), AI_DAILY_LIMIT (default 15 per user per day).
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const key = Deno.env.get("GEMINI_API_KEY");
+    if (!key) return Response.json({ error: "not_configured" }, { status: 503, headers: cors });
+
+    // Logged-in users only.
+    const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: auth } = await supabase.auth.getUser(jwt);
+    const user = auth?.user;
+    if (!user) return Response.json({ error: "login" }, { status: 401, headers: cors });
+
+    const limit = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "15");
+    const { data: ok } = await supabase.rpc("ai_take", { p_user: user.id, p_limit: limit });
+    if (ok === false) return Response.json({ error: "limit" }, { status: 429, headers: cors });
+
+    const body = await req.json();
+    const image = String(body.image ?? ""); // base64 JPEG (already resized on the phone)
+    if (!image || image.length > 2_500_000) return Response.json({ error: "bad_image" }, { status: 400, headers: cors });
+    const lang = body.lang === "en" ? "en" : "ar";
+
+    // Leaf categories the model can choose from.
+    const { data: cats } = await supabase.from("categories").select("id, parent_id, name_en, name_ar");
+    const parents = new Set((cats ?? []).map((c) => c.parent_id).filter((x) => x != null));
+    const byId = new Map((cats ?? []).map((c) => [c.id, c]));
+    const leaves = (cats ?? []).filter((c) => !parents.has(c.id)).map((c) => {
+      const p = c.parent_id ? byId.get(c.parent_id) : null;
+      return `${c.id}: ${p ? p.name_en + " > " : ""}${c.name_en}`;
+    });
+
+    const prompt = `You help people in Egypt post items for sale on a marketplace app.
+Look at the photo and return ONLY JSON with these keys:
+- "title": short listing title in ${lang === "ar" ? "Egyptian Arabic (brand/model names may stay in English)" : "English"}, max 60 chars, include brand/model/size if visible.
+- "description": 2-4 short lines in ${lang === "ar" ? "Egyptian Arabic" : "English"} describing what is visible (color, condition, notable details). Do not invent facts you can't see.
+- "category_id": the best number from this list:
+${leaves.join("\n")}
+- "condition": "new" or "used".
+- "price_low" and "price_high": a realistic price range in Egyptian pounds (EGP) for this item in its condition in Egypt today, as integers. Use null if you can't tell.
+If the photo shows no sellable item, return {"error":"no_item"}.`;
+
+    const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: image } }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
+      }),
+    });
+    if (!res.ok) {
+      console.error("gemini", res.status, (await res.text()).slice(0, 500));
+      return Response.json({ error: "ai_failed" }, { status: 502, headers: cors });
+    }
+    const out = await res.json();
+    const text = out?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(text.replace(/^```(json)?|```$/g, "").trim());
+    } catch {
+      return Response.json({ error: "ai_failed" }, { status: 502, headers: cors });
+    }
+    if (data.error) return Response.json({ error: String(data.error) }, { headers: cors });
+    const catId = Number(data.category_id);
+    return Response.json({
+      title: String(data.title ?? "").slice(0, 120),
+      description: String(data.description ?? "").slice(0, 1500),
+      category_id: byId.has(catId) && !parents.has(catId) ? catId : null,
+      condition: data.condition === "new" ? "new" : "used",
+      price_low: Number.isFinite(Number(data.price_low)) ? Math.round(Number(data.price_low)) : null,
+      price_high: Number.isFinite(Number(data.price_high)) ? Math.round(Number(data.price_high)) : null,
+    }, { headers: cors });
+  } catch (e) {
+    console.error(e);
+    return Response.json({ error: "server" }, { status: 500, headers: cors });
+  }
+});

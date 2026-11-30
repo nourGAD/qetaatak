@@ -36,6 +36,7 @@ jobs:
           # Both functions check their own callers, so JWT verification stays off.
           npx -y supabase@2 functions deploy notify --project-ref "$PROJECT_REF" --no-verify-jwt --yes
           npx -y supabase@2 functions deploy global-search --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+          npx -y supabase@2 functions deploy ai-listing --project-ref "$PROJECT_REF" --no-verify-jwt --yes
 
       - name: Skipped
         if: env.SUPABASE_ACCESS_TOKEN == ''
