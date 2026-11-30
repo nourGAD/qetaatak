@@ -15,6 +15,14 @@ class Details {
   /// Land and burial plots have no rooms / floors.
   static bool isLand(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.icon == 'land' || c.icon == 'plot');
 
+  static bool isFashion(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Fashion');
+
+  static const brands = [
+    'Zara', 'H&M', 'LC Waikiki', 'DeFacto', 'Mango', 'Bershka', 'Pull&Bear', 'Massimo Dutti',
+    'Nike', 'Adidas', 'Puma', 'Skechers', 'Tommy Hilfiger', 'Calvin Klein', 'Lacoste', 'Ralph Lauren',
+    'Gucci', 'Louis Vuitton', 'Town Team', 'Ravin', 'Concrete', 'Dice', 'Activ', 'American Eagle',
+  ];
+
   static bool isJob(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Jobs');
 
   static const jobTypes = ['full_time', 'part_time', 'remote', 'freelance', 'internship'];
@@ -43,6 +51,8 @@ class Details {
       out.add((i, context.tr(key), unit == null ? '$v' : '$v ${context.tr(unit)}'));
     }
 
+    if (a['brand'] != null) add(Icons.verified_outlined, 'brand', a['brand']);
+    if (a['size'] != null) add(Icons.straighten, 'size', a['size']);
     if (a['company'] != null) add(Icons.business_outlined, 'company', a['company']);
     if (a['job_type'] != null) add(Icons.schedule, 'jobType', context.tr('jt_${a['job_type']}'));
     if (a['experience'] != null) add(Icons.workspace_premium_outlined, 'experience', context.tr('${a['experience']}'));
@@ -124,13 +134,50 @@ class _DetailFieldsState extends State<DetailFields> {
     final realEstate = Details.isRealEstate(cat);
     final car = Details.isCar(cat);
     final job = Details.isJob(cat);
-    if (!realEstate && !car && !job) return const SizedBox.shrink();
+    final fashion = Details.isFashion(cat);
+    if (!realEstate && !car && !job && !fashion) return const SizedBox.shrink();
     final land = Details.isLand(cat);
     const gap = SizedBox(height: 12, width: 12);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(context.tr('details'), style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
+      if (fashion) ...[
+        Autocomplete<String>(
+          initialValue: TextEditingValue(text: a['brand']?.toString() ?? ''),
+          optionsBuilder: (v) => v.text.trim().isEmpty
+              ? Details.brands
+              : Details.brands.where((b) => b.toLowerCase().contains(v.text.trim().toLowerCase())),
+          onSelected: (b) => a['brand'] = b,
+          fieldViewBuilder: (context, ctrl, focus, onSubmit) => TextFormField(
+            controller: ctrl,
+            focusNode: focus,
+            maxLength: 40,
+            decoration: InputDecoration(labelText: context.tr('brand'), hintText: 'Zara, Nike, LC Waikiki...', counterText: ''),
+            onChanged: (v) {
+              if (v.trim().isEmpty) {
+                a.remove('brand');
+              } else {
+                a['brand'] = v.trim();
+              }
+            },
+          ),
+        ),
+        gap,
+        TextFormField(
+          initialValue: a['size']?.toString() ?? '',
+          maxLength: 20,
+          decoration: InputDecoration(labelText: context.tr('size'), hintText: 'S, M, L, XL, 42...', counterText: ''),
+          onChanged: (v) {
+            if (v.trim().isEmpty) {
+              a.remove('size');
+            } else {
+              a['size'] = v.trim();
+            }
+          },
+        ),
+        gap,
+      ],
       if (job) ...[
         TextFormField(
           initialValue: a['company']?.toString() ?? '',
@@ -219,10 +266,19 @@ class _DetailFiltersState extends State<DetailFilters> {
     final cat = f.categoryId;
     final realEstate = Details.isRealEstate(cat);
     final car = Details.isCar(cat);
-    if (!realEstate && !car) return const SizedBox.shrink();
+    final fashion = Details.isFashion(cat);
+    if (!realEstate && !car && !fashion) return const SizedBox.shrink();
     const gap = SizedBox(height: 12, width: 12);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 12),
+      if (fashion) ...[
+        Text(context.tr('brand'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final b in Details.brands.take(16))
+            Pill(label: b, selected: f.brand == b, onTap: () => setState(() => f.brand = f.brand == b ? null : b)),
+        ]),
+      ],
       if (realEstate) ...[
         if (Details.purposeOf(cat) == null) ...[
           _pills(const ['sale', 'rent'], 'purpose_', f.purpose, (v) => f.purpose = v),

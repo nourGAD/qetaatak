@@ -11,6 +11,7 @@ import '../banners.dart';
 import 'category_screen.dart';
 import 'garage_screen.dart';
 import 'contact_screen.dart';
+import 'deals_screen.dart';
 import 'edit_listing_screen.dart';
 import 'jobs_screen.dart';
 import 'listing_screen.dart';
@@ -225,6 +226,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: context.tr('games'),
                       colors: const [Color(0xFF862E9C), Color(0xFFDA77F2)],
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen())),
+                    ),
+                    const SizedBox(width: 8),
+                    _Shortcut(
+                      icon: Icons.local_offer_outlined,
+                      label: context.tr('deals'),
+                      colors: const [Color(0xFFC92A2A), Color(0xFFFF8787)],
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen())),
                     ),
                   ]),
                 ),

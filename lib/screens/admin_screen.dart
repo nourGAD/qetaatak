@@ -17,7 +17,7 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 7,
+        length: 8,
         child: Scaffold(
           appBar: AppBar(
             title: Text(context.tr('adminPanel')),
@@ -28,11 +28,12 @@ class AdminScreen extends StatelessWidget {
               Tab(text: context.tr('adminListings')),
               Tab(text: context.tr('adminUsers')),
               Tab(text: context.tr('adminBanners')),
+              Tab(text: context.tr('coupons')),
               Tab(text: context.tr('adminTools')),
             ]),
           ),
           body: const TabBarView(
-              children: [_Stats(), _Requests(), _Reports(), _Listings(), _Users(), _Banners(), _Tools()]),
+              children: [_Stats(), _Requests(), _Reports(), _Listings(), _Users(), _Banners(), _CouponsAdmin(), _Tools()]),
         ),
       );
 }
@@ -1037,6 +1038,156 @@ class _BannerEditorState extends State<_BannerEditor> {
               controller: _days,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(labelText: context.tr('bannerDays'), helperText: context.tr('bannerDaysHint')),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _busy ? null : _save, child: Text(context.tr('save'))),
+          ]),
+        ),
+      );
+}
+
+// ---------------------------------------------------------------------------
+
+/// Promo codes for the Offers page (Amazon codes and others).
+class _CouponsAdmin extends StatefulWidget {
+  const _CouponsAdmin();
+  @override
+  State<_CouponsAdmin> createState() => _CouponsAdminState();
+}
+
+class _CouponsAdminState extends State<_CouponsAdmin> {
+  int _key = 0;
+
+  Future<void> _edit([Coupon? c]) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _CouponEditor(coupon: c),
+    );
+    if (saved == true) setState(() => _key++);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.transparent,
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => _edit(),
+          icon: const Icon(Icons.add),
+          label: Text(context.tr('addCoupon')),
+        ),
+        body: _Loader<List<Coupon>>(
+          key: ValueKey(_key),
+          load: () => Repo.coupons(all: true),
+          builder: (context, list, reload) {
+            if (list.isEmpty) {
+              return ListView(children: [EmptyState(icon: Icons.confirmation_number_outlined, text: context.tr('couponsAdminEmpty'))]);
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
+              itemCount: list.length,
+              itemBuilder: (_, i) {
+                final c = list[i];
+                final expired = c.expiresAt != null && c.expiresAt!.isBefore(DateTime.now());
+                return Card(
+                  child: ListTile(
+                    onTap: () => _edit(c),
+                    title: Text('${c.store} · ${c.title}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text('${c.code ?? '—'} · 📋 ${c.copies}'
+                        '${c.expiresAt == null ? '' : ' · ${context.tr('until')} ${MaterialLocalizations.of(context).formatShortDate(c.expiresAt!.toLocal())}'}',
+                        style: TextStyle(color: expired ? Colors.red : null)),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Switch(value: c.active, onChanged: (v) => _run(context, () => Repo.saveCoupon(c.id, {'active': v}), reload)),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.red),
+                        onPressed: () async {
+                          if (await _confirm(context, context.tr('deleteCouponConfirm')) && context.mounted) {
+                            await _run(context, () => Repo.deleteCoupon(c.id), reload);
+                          }
+                        },
+                      ),
+                    ]),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      );
+}
+
+class _CouponEditor extends StatefulWidget {
+  final Coupon? coupon;
+  const _CouponEditor({this.coupon});
+  @override
+  State<_CouponEditor> createState() => _CouponEditorState();
+}
+
+class _CouponEditorState extends State<_CouponEditor> {
+  late final _store = TextEditingController(text: widget.coupon?.store ?? 'Amazon.eg');
+  late final _title = TextEditingController(text: widget.coupon?.title ?? '');
+  late final _code = TextEditingController(text: widget.coupon?.code ?? '');
+  late final _url = TextEditingController(text: widget.coupon?.url ?? '');
+  late final _days = TextEditingController(
+      text: widget.coupon?.expiresAt == null ? '' : '${widget.coupon!.expiresAt!.difference(DateTime.now()).inDays.clamp(0, 3650)}');
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final c in [_store, _title, _code, _url, _days]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_store.text.trim().isEmpty || _title.text.trim().isEmpty) {
+      showSnack(context, context.tr('fixFields'));
+      return;
+    }
+    final days = int.tryParse(_days.text.trim());
+    setState(() => _busy = true);
+    try {
+      await Repo.saveCoupon(widget.coupon?.id, {
+        'store': _store.text.trim(),
+        'title': _title.text.trim(),
+        'code': _code.text.trim().isEmpty ? null : _code.text.trim(),
+        'url': _url.text.trim().isEmpty ? null : _url.text.trim(),
+        'expires_at': (days == null || days <= 0) ? null : DateTime.now().add(Duration(days: days)).toUtc().toIso8601String(),
+      });
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showSnack(context, '${context.tr('error')}: ${e.toString().split('\n').first}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(context.tr(widget.coupon == null ? 'addCoupon' : 'editCoupon'),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final s in const ['Amazon.eg', 'noon', 'Jumia', 'Talabat', 'Carrefour'])
+                Pill(label: s, selected: _store.text == s, onTap: () => setState(() => _store.text = s)),
+            ]),
+            const SizedBox(height: 8),
+            TextField(controller: _store, decoration: InputDecoration(labelText: context.tr('couponStore'))),
+            const SizedBox(height: 8),
+            TextField(controller: _title, decoration: InputDecoration(labelText: context.tr('couponTitle'), hintText: context.tr('couponTitleHint'))),
+            const SizedBox(height: 8),
+            TextField(controller: _code, decoration: InputDecoration(labelText: context.tr('couponCode'), hintText: 'SAVE15')),
+            const SizedBox(height: 8),
+            TextField(controller: _url, decoration: InputDecoration(labelText: context.tr('couponUrl'), hintText: 'https://amzn.to/...')),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _days,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: context.tr('couponDays'), helperText: context.tr('bannerDaysHint')),
             ),
             const SizedBox(height: 16),
             FilledButton(onPressed: _busy ? null : _save, child: Text(context.tr('save'))),

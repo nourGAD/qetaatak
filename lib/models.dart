@@ -312,6 +312,7 @@ class ListingFilter {
   bool verifiedOnly;
   // Real estate / car details (stored in listings.attrs)
   String? purpose, transmission, fuel; // sale|rent, automatic|manual
+  String? brand; // clothes brand
   int? minRooms, minAreaM2, maxAreaM2, maxKm;
   String sort; // newest | price_asc | price_desc | rating
 
@@ -329,6 +330,7 @@ class ListingFilter {
     this.verifiedOnly = false,
     this.sort = 'newest',
     this.purpose,
+    this.brand,
     this.transmission,
     this.fuel,
     this.minRooms,
@@ -339,7 +341,7 @@ class ListingFilter {
 
   /// Clears the real-estate / car details (when the category changes).
   void clearDetails() {
-    purpose = transmission = fuel = null;
+    purpose = transmission = fuel = brand = null;
     minRooms = minAreaM2 = maxAreaM2 = maxKm = null;
   }
 
@@ -357,6 +359,7 @@ class ListingFilter {
         verifiedOnly: verifiedOnly,
         sort: sort,
         purpose: purpose,
+        brand: brand,
         transmission: transmission,
         fuel: fuel,
         minRooms: minRooms,
@@ -367,7 +370,7 @@ class ListingFilter {
 
   int get activeCount =>
       [categoryId, makeId, modelId, year, condition, governorate, area, minPrice, maxPrice,
-       purpose, transmission, fuel, minRooms, minAreaM2, maxAreaM2, maxKm].where((e) => e != null).length +
+       purpose, brand, transmission, fuel, minRooms, minAreaM2, maxAreaM2, maxKm].where((e) => e != null).length +
       (verifiedOnly ? 1 : 0);
 }
 
@@ -497,4 +500,25 @@ class AiSuggestion {
   final String title, description, condition;
   final int? categoryId, priceLow, priceHigh;
   AiSuggestion(this.title, this.description, this.condition, this.categoryId, this.priceLow, this.priceHigh);
+}
+
+/// A promo code (Amazon or another store) added by the admin.
+class Coupon {
+  final int id, copies, sort;
+  final String store, title;
+  final String? code, url;
+  final bool active;
+  final DateTime? expiresAt;
+  Coupon(this.id, this.store, this.title, this.code, this.url, this.active, this.expiresAt, this.copies, this.sort);
+  factory Coupon.fromMap(Map<String, dynamic> m) => Coupon(
+        m['id'] as int,
+        m['store'] as String,
+        m['title'] as String,
+        m['code'] as String?,
+        m['url'] as String?,
+        (m['active'] as bool?) ?? true,
+        m['expires_at'] == null ? null : DateTime.parse(m['expires_at'] as String),
+        (m['copies'] as int?) ?? 0,
+        (m['sort'] as int?) ?? 0,
+      );
 }

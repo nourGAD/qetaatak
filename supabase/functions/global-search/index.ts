@@ -157,6 +157,9 @@ const SITES: Record<string, string> = {
   "2b.com.eg": "2B",
   "raneen.com": "Raneen",
   "carrefouregypt.com": "Carrefour",
+  "waffarha.com": "وفرها Waffarha",
+  "spinneys-egypt.com": "Spinneys",
+  "hyperone.com.eg": "HyperOne",
 };
 
 function siteName(link: string): string | null {
@@ -233,6 +236,7 @@ function isProductPage(source: string, link: string): boolean {
   if (/google\./.test(link)) return true; // hidden target: can't tell
   if (source === "noon") return /\/p\/?(\?|$)|\/p\//.test(link);
   if (source === "Dubizzle (OLX)" || source === "OLX") return /\/ad\//.test(link);
+  if (source === "Jumia") return /\.html(\?|$)/.test(link) && !/\/catalog\//.test(link);
   return true;
 }
 
@@ -300,7 +304,7 @@ async function refine(products: Product[]): Promise<Product[]> {
 }
 
 /** Google Images limited to one store: every result is a product photo with its page. */
-async function fromGoogleImages(q: string, site: string, categoryId: number | null): Promise<Product[]> {
+async function fromGoogleImages(q: string, site: string, categoryId: number | null, anyPage = false): Promise<Product[]> {
   const json = await serp({ engine: "google_images", q: `${q} site:${site}`, gl: "eg", hl: "en", google_domain: "google.com.eg" });
   if (!json) return [];
   // deno-lint-ignore no-explicit-any
@@ -313,7 +317,7 @@ async function fromGoogleImages(q: string, site: string, categoryId: number | nu
     if (!link || !r.title || seen.has(link)) return null;
     seen.add(link);
     const source = siteName(link);
-    if (!source || !isProductPage(source, link)) return null;
+    if (!source || (!anyPage && !isProductPage(source, link))) return null;
     const title = String(r.title).replace(/\s*[|\-–]\s*(noon|Jumia|dubizzle|OLX|B\.?TECH|2B).*$/i, "").trim();
     return {
       provider: "serpapi", source, title, price: findPrice(String(r.title)), currency: "EGP",
@@ -325,7 +329,7 @@ async function fromGoogleImages(q: string, site: string, categoryId: number | nu
 
 /** Google results from Egyptian stores (GOOGLE_SITES, default noon + Dubizzle (OLX); each site = 1 search). */
 async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
-  const sites = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,dubizzle.com.eg").split(",").map((d) => d.trim()).filter(Boolean);
+  const sites = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,jumia.com.eg,dubizzle.com.eg").split(",").map((d) => d.trim()).filter(Boolean);
   // GOOGLE_MODE=images (default): Google Images → every product has a photo.
   // GOOGLE_MODE=web: normal results (sometimes with a price, often without a photo).
   if ((Deno.env.get("GOOGLE_MODE") ?? "images") === "images") {
@@ -347,6 +351,27 @@ async function fromSerpApi(q: string, categoryId: number | null): Promise<Produc
   const all = lists.flat();
   lastSerpInfo.count = all.length;
   return all;
+}
+
+// ---------------------------------------------------------------- deals
+
+/** Offers from deal/coupon and supermarket sites (DEALS_SITES, default Waffarha + Carrefour). Cached 3 days. */
+async function searchDeals(q: string, wantLive: boolean) {
+  const key = `deals:${q}`;
+  const allowed = wantLive ? await canUseOutsideApi(key, 72) : "cached";
+  if (allowed === "ok") {
+    const sites = (Deno.env.get("DEALS_SITES") ?? "waffarha.com,carrefouregypt.com").split(",").map((d) => d.trim()).filter(Boolean);
+    const lists = await Promise.all(sites.map((site) => fromGoogleImages(q, site, null, true)));
+    const found = lists.flat().map((p) => ({ ...p, query: key }));
+    if (found.length) {
+      await supabase.from("external_products").upsert(found, { onConflict: "provider,product_url" });
+    }
+    await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: found.length });
+  }
+  const { data, error } = await supabase.from("external_products").select("*").eq("query", key)
+    .order("updated_at", { ascending: false }).limit(60);
+  if (error) throw error;
+  return { products: (data ?? []).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) })), limited: allowed === "limit" };
 }
 
 // ---------------------------------------------------------------- jobs
@@ -433,6 +458,10 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const q = normalise(String(body.q ?? ""));
     const categoryId = body.category_id ? Number(body.category_id) : null;
+    if (body.kind === "deals") {
+      const out = await searchDeals(normalise(String(body.q ?? "")) || "عروض", body.live !== false);
+      return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });
+    }
     if (body.kind === "jobs") {
       const out = await searchJobs(normalise(String(body.q ?? "")) || "jobs", body.live !== false);
       return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });

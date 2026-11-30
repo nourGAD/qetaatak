@@ -241,6 +241,10 @@ class _EditListingScreenState extends State<EditListingScreen> {
       for (final k in const ['km', 'transmission', 'fuel']) {
         if (_attrs[k] != null) attrs[k] = _attrs[k];
       }
+    } else if (Details.isFashion(_categoryId)) {
+      for (final k in const ['brand', 'size']) {
+        if (_attrs[k] != null) attrs[k] = _attrs[k];
+      }
     } else if (Details.isJob(_categoryId)) {
       for (final k in const ['company', 'job_type', 'experience']) {
         if (_attrs[k] != null) attrs[k] = _attrs[k];
@@ -513,7 +517,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   ),
 
                   // ---- 4. Details (car, real estate) ----
-                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId) || Details.isJob(_categoryId))
+                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId) || Details.isJob(_categoryId) || Details.isFashion(_categoryId))
                     _Section(
                       step: 4,
                       title: context.tr('details'),

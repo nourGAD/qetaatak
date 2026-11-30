@@ -1,2 +1,3 @@
 # One file per line, run in order (all are safe to re-run)
 015_industrial_categories.sql
+016_coupons_deals.sql

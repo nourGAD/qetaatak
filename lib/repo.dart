@@ -101,6 +101,7 @@ class Repo {
     if (area != null && area.isNotEmpty) q = q.ilike('area', '%$area%');
     // Real estate / car details live in the attrs JSON column.
     if (f.purpose != null) q = q.eq('attrs->>purpose', f.purpose!);
+    if (f.brand != null) q = q.ilike('attrs->>brand', f.brand!);
     if (f.transmission != null) q = q.eq('attrs->>transmission', f.transmission!);
     if (f.fuel != null) q = q.eq('attrs->>fuel', f.fuel!);
     if (f.minRooms != null) q = q.gte('attrs->rooms', f.minRooms!);
@@ -876,6 +877,39 @@ class Repo {
     } catch (_) {
       return null;
     }
+  }
+
+  // ---------- Coupons + store offers ----------
+  static Future<List<Coupon>> coupons({bool all = false}) async {
+    final rows = await db.from('coupons').select().order('sort', ascending: true).order('created_at', ascending: false);
+    final now = DateTime.now();
+    return rows
+        .map(Coupon.fromMap)
+        .where((c) => all || (c.active && (c.expiresAt == null || c.expiresAt!.isAfter(now))))
+        .toList();
+  }
+
+  static Future<void> couponUsed(int id) async {
+    try {
+      await db.rpc('coupon_used', params: {'p_id': id});
+    } catch (_) {}
+  }
+
+  static Future<void> saveCoupon(int? id, Map<String, dynamic> data) async {
+    if (id == null) {
+      await db.from('coupons').insert(data);
+    } else {
+      await db.from('coupons').update(data).eq('id', id);
+    }
+  }
+
+  static Future<void> deleteCoupon(int id) => db.from('coupons').delete().eq('id', id);
+
+  /// Offers from Waffarha / supermarkets (saved results; live=true searches again, max once every 3 days).
+  static Future<List<ExternalProduct>> storeDeals(String query, {bool live = false}) async {
+    final res = await db.functions.invoke('global-search', body: {'q': query, 'kind': 'deals', 'live': live});
+    final data = (res.data as Map).cast<String, dynamic>();
+    return ((data['products'] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
   }
 }
 
