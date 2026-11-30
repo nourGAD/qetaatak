@@ -89,6 +89,7 @@ class Profile {
   final DateTime? storeUntil, createdAt;
   final num? ratingAvg;
   final int ratingCount;
+  final int followers;
   Profile({
     required this.id,
     this.name,
@@ -105,6 +106,7 @@ class Profile {
     this.createdAt,
     this.ratingAvg,
     this.ratingCount = 0,
+    this.followers = 0,
   });
 
   /// An active store subscription.
@@ -129,6 +131,7 @@ class Profile {
         createdAt: m['created_at'] == null ? null : DateTime.parse(m['created_at'] as String),
         ratingAvg: m['rating_avg'] as num?,
         ratingCount: (m['rating_count'] as int?) ?? 0,
+        followers: (m['followers'] as int?) ?? 0,
       );
 }
 
@@ -453,4 +456,45 @@ class SellerStats {
         (m['reply_rate'] as num?)?.toInt(),
         (m['reply_minutes'] as num?)?.toInt(),
       );
+}
+
+/// A car in the user's garage.
+class UserCar {
+  final int id, makeId;
+  final int? modelId, year;
+  UserCar(this.id, this.makeId, this.modelId, this.year);
+  factory UserCar.fromMap(Map<String, dynamic> m) =>
+      UserCar(m['id'] as int, m['make_id'] as int, m['model_id'] as int?, m['year'] as int?);
+}
+
+/// A home-page ad banner.
+class HomeBanner {
+  final int id;
+  final String? title, linkValue;
+  final String imageUrl, linkType;
+  final bool active;
+  final int sort, views, clicks;
+  final DateTime? startsAt, endsAt;
+  HomeBanner(this.id, this.title, this.imageUrl, this.linkType, this.linkValue, this.active, this.sort, this.views,
+      this.clicks, this.startsAt, this.endsAt);
+  factory HomeBanner.fromMap(Map<String, dynamic> m) => HomeBanner(
+        m['id'] as int,
+        m['title'] as String?,
+        m['image_url'] as String,
+        m['link_type'] as String,
+        m['link_value'] as String?,
+        (m['active'] as bool?) ?? true,
+        (m['sort'] as int?) ?? 0,
+        (m['views'] as int?) ?? 0,
+        (m['clicks'] as int?) ?? 0,
+        m['starts_at'] == null ? null : DateTime.parse(m['starts_at'] as String),
+        m['ends_at'] == null ? null : DateTime.parse(m['ends_at'] as String),
+      );
+}
+
+/// What the AI suggests from a photo.
+class AiSuggestion {
+  final String title, description, condition;
+  final int? categoryId, priceLow, priceHigh;
+  AiSuggestion(this.title, this.description, this.condition, this.categoryId, this.priceLow, this.priceHigh);
 }

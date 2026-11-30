@@ -194,7 +194,12 @@ class _ListingScreenState extends State<ListingScreen> {
           backgroundColor: Colors.white,
           actions: [
             IconButton.filledTonal(
-              onPressed: () => shareLink(context, listingLink(l.id), '${l.title} — ${formatPrice(context, l.price)}'),
+              onPressed: () => shareWithPhoto(
+                context,
+                text: '${l.title}\n💰 ${formatPrice(context, l.price)}${l.governorate == null ? '' : '\n📍 ${governorateName(context, l.governorate)}'}\n${context.tr('shareFooter')}',
+                link: listingLink(l.id),
+                photoUrl: l.images.isEmpty ? null : l.images.first,
+              ),
               icon: const Icon(Icons.share_outlined),
               tooltip: context.tr('share'),
             ),

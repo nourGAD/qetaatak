@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/strings.dart';
 import '../listing_actions.dart';
+import '../models.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -15,7 +17,7 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 6,
+        length: 7,
         child: Scaffold(
           appBar: AppBar(
             title: Text(context.tr('adminPanel')),
@@ -25,10 +27,12 @@ class AdminScreen extends StatelessWidget {
               Tab(text: context.tr('adminReports')),
               Tab(text: context.tr('adminListings')),
               Tab(text: context.tr('adminUsers')),
+              Tab(text: context.tr('adminBanners')),
               Tab(text: context.tr('adminTools')),
             ]),
           ),
-          body: const TabBarView(children: [_Stats(), _Requests(), _Reports(), _Listings(), _Users(), _Tools()]),
+          body: const TabBarView(
+              children: [_Stats(), _Requests(), _Reports(), _Listings(), _Users(), _Banners(), _Tools()]),
         ),
       );
 }
@@ -829,4 +833,214 @@ class _ToolsState extends State<_Tools> {
               ),
         ]),
       ]);
+}
+
+// ---------------------------------------------------------------------------
+
+/// Paid ad banners on the home page.
+class _Banners extends StatefulWidget {
+  const _Banners();
+  @override
+  State<_Banners> createState() => _BannersState();
+}
+
+class _BannersState extends State<_Banners> {
+  int _key = 0;
+
+  Future<void> _edit([HomeBanner? b]) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _BannerEditor(banner: b),
+    );
+    if (saved == true) setState(() => _key++);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.transparent,
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => _edit(),
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: Text(context.tr('addBanner')),
+        ),
+        body: _Loader<List<HomeBanner>>(
+          key: ValueKey(_key),
+          load: () => Repo.banners(all: true),
+          builder: (context, list, reload) {
+            if (list.isEmpty) {
+              return ListView(children: [EmptyState(icon: Icons.view_carousel_outlined, text: context.tr('bannersEmpty'))]);
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
+              itemCount: list.length,
+              itemBuilder: (_, i) {
+                final b = list[i];
+                final ctr = b.views == 0 ? 0 : (b.clicks * 1000 / b.views).round() / 10;
+                final expired = b.endsAt != null && b.endsAt!.isBefore(DateTime.now());
+                return Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => _edit(b),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      AspectRatio(aspectRatio: 2.4, child: NetImage(b.imageUrl)),
+                      Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Row(children: [
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(b.title ?? '—', style: const TextStyle(fontWeight: FontWeight.w800)),
+                              Text('👁 ${b.views} · 👆 ${b.clicks} · $ctr%'
+                                  '${b.endsAt == null ? '' : ' · ${context.tr('until')} ${MaterialLocalizations.of(context).formatShortDate(b.endsAt!.toLocal())}'}',
+                                  style: TextStyle(fontSize: 12, color: expired ? Colors.red : Colors.grey.shade700)),
+                            ]),
+                          ),
+                          Switch(
+                            value: b.active,
+                            onChanged: (v) => _run(context, () => Repo.saveBanner(b.id, {'active': v}), reload),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, color: Colors.red),
+                            onPressed: () async {
+                              if (await _confirm(context, context.tr('deleteBannerConfirm')) && context.mounted) {
+                                await _run(context, () => Repo.deleteBanner(b.id), reload);
+                              }
+                            },
+                          ),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      );
+}
+
+class _BannerEditor extends StatefulWidget {
+  final HomeBanner? banner;
+  const _BannerEditor({this.banner});
+  @override
+  State<_BannerEditor> createState() => _BannerEditorState();
+}
+
+class _BannerEditorState extends State<_BannerEditor> {
+  late final _title = TextEditingController(text: widget.banner?.title ?? '');
+  late final _value = TextEditingController(text: widget.banner?.linkValue ?? '');
+  late final _days = TextEditingController(
+      text: widget.banner?.endsAt == null ? '30' : '${widget.banner!.endsAt!.difference(DateTime.now()).inDays.clamp(0, 3650)}');
+  late String _type = widget.banner?.linkType ?? 'whatsapp';
+  late String? _image = widget.banner?.imageUrl;
+  bool _busy = false;
+
+  static const _types = ['whatsapp', 'url', 'listing', 'category', 'seller', 'none'];
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _value.dispose();
+    _days.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+    if (f == null) return;
+    setState(() => _busy = true);
+    try {
+      final url = await Repo.uploadBannerImage(await f.readAsBytes());
+      setState(() => _image = url);
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _save() async {
+    if (_image == null) {
+      showSnack(context, context.tr('bannerNeedsImage'));
+      return;
+    }
+    final days = int.tryParse(_days.text.trim());
+    setState(() => _busy = true);
+    try {
+      await Repo.saveBanner(widget.banner?.id, {
+        'title': _title.text.trim().isEmpty ? null : _title.text.trim(),
+        'image_url': _image,
+        'link_type': _type,
+        'link_value': _value.text.trim().isEmpty ? null : _value.text.trim(),
+        'ends_at': (days == null || days <= 0) ? null : DateTime.now().add(Duration(days: days)).toUtc().toIso8601String(),
+        if (widget.banner == null) 'active': true,
+      });
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showSnack(context, '${context.tr('error')}: ${e.toString().split('\n').first}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(context.tr(widget.banner == null ? 'addBanner' : 'editBanner'),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(context.tr('bannerSizeHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: _busy ? null : _pick,
+              borderRadius: BorderRadius.circular(14),
+              child: AspectRatio(
+                aspectRatio: 2.4,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _busy
+                      ? const Center(child: CircularProgressIndicator())
+                      : _image == null
+                          ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              const Icon(Icons.add_photo_alternate_outlined, size: 36, color: AppColors.primary),
+                              Text(context.tr('pickBannerImage')),
+                            ])
+                          : NetImage(_image),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(controller: _title, decoration: InputDecoration(labelText: context.tr('bannerTitle'))),
+            const SizedBox(height: 12),
+            Text(context.tr('bannerOpens'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final t in _types) Pill(label: context.tr('bl_$t'), selected: _type == t, onTap: () => setState(() => _type = t)),
+            ]),
+            if (_type != 'none') ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _value,
+                decoration: InputDecoration(labelText: context.tr('bl_${_type}_hint')),
+              ),
+            ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: _days,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: context.tr('bannerDays'), helperText: context.tr('bannerDaysHint')),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _busy ? null : _save, child: Text(context.tr('save'))),
+          ]),
+        ),
+      );
 }

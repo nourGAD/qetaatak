@@ -24,6 +24,8 @@ class _SellerScreenState extends State<SellerScreen> {
   List<Listing> _listings = const [];
   List<SellerReview> _reviews = const [];
   bool _canReview = false;
+  bool _following = false;
+  int _followers = 0;
   SellerStats? _stats;
   Object? _error;
 
@@ -47,13 +49,38 @@ class _SellerScreenState extends State<SellerScreen> {
         _listings = res[1] as List<Listing>;
         _reviews = res[2] as List<SellerReview>;
         _canReview = res[3] as bool;
+        _followers = (res[0] as Profile).followers;
         _error = null;
       });
+      Repo.isFollowing(widget.sellerId).then((f) {
+        if (mounted) setState(() => _following = f);
+      }).catchError((_) {});
       Repo.sellerStats(widget.sellerId).then((st) {
         if (mounted) setState(() => _stats = st);
       }).catchError((_) {});
     } catch (e) {
       if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Future<void> _toggleFollow() async {
+    if (!await requireAuth(context) || !mounted) return;
+    final now = !_following;
+    setState(() {
+      _following = now;
+      _followers += now ? 1 : -1;
+    });
+    try {
+      await Repo.setFollowing(widget.sellerId, now);
+      if (mounted && now) showSnack(context, context.tr('followedMsg'));
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _following = !now;
+          _followers += now ? -1 : 1;
+        });
+        showSnack(context, context.tr('error'));
+      }
     }
   }
 
@@ -99,7 +126,12 @@ class _SellerScreenState extends State<SellerScreen> {
           IconButton(
             icon: const Icon(Icons.share_outlined),
             tooltip: context.tr('share'),
-            onPressed: () => shareLink(context, sellerLink(p.id), p.displayName),
+            onPressed: () => shareWithPhoto(
+              context,
+              text: '${p.isStore ? '🏪' : '👤'} ${p.displayName}\n${context.tr('shareSellerFooter')}',
+              link: sellerLink(p.id),
+              photoUrl: p.avatarUrl,
+            ),
           ),
         ],
       ),
@@ -151,6 +183,7 @@ class _SellerScreenState extends State<SellerScreen> {
                   if (p.city != null) _Meta(Icons.place_outlined, governorateName(context, p.city)),
                   if (since != null) _Meta(Icons.calendar_month_outlined, context.tr('memberSince', args: {'d': since})),
                   _Meta(Icons.sell_outlined, context.tr('activeListingsN', args: {'n': '${_listings.length}'})),
+                  _Meta(Icons.group_outlined, context.tr('followersN', args: {'n': '$_followers'})),
                 ]),
                 const SizedBox(height: 14),
                 Row(children: [
@@ -181,11 +214,30 @@ class _SellerScreenState extends State<SellerScreen> {
                 ]),
                 if (myId != p.id) ...[
                   const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _rate,
-                    icon: const Icon(Icons.star_outline_rounded),
-                    label: Text(context.tr(_reviews.any((r) => r.reviewerId == myId) ? 'editReview' : 'rateSeller')),
-                  ),
+                  Row(children: [
+                    Expanded(
+                      child: _following
+                          ? OutlinedButton.icon(
+                              onPressed: _toggleFollow,
+                              icon: const Icon(Icons.check),
+                              label: Text(context.tr('followingBtn')),
+                            )
+                          : FilledButton.icon(
+                              onPressed: _toggleFollow,
+                              icon: const Icon(Icons.person_add_alt_1),
+                              label: Text(context.tr('follow')),
+                            ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _rate,
+                        icon: const Icon(Icons.star_outline_rounded),
+                        label: Text(context.tr(_reviews.any((r) => r.reviewerId == myId) ? 'editReview' : 'rateSeller'),
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                  ]),
                 ],
               ]),
             ),

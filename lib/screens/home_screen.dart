@@ -7,7 +7,9 @@ import '../repo.dart';
 import '../widgets.dart';
 import '../category_widgets.dart';
 import '../games/games_screen.dart';
+import '../banners.dart';
 import 'category_screen.dart';
+import 'garage_screen.dart';
 import 'contact_screen.dart';
 import 'edit_listing_screen.dart';
 import 'jobs_screen.dart';
@@ -26,6 +28,9 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Listing> _featured = const [];
   List<Listing> _forYou = const [];
   List<Listing> _recent = const [];
+  List<Listing> _myParts = const [];
+  List<Listing> _followed = const [];
+  List<HomeBanner> _banners = const [];
   final _scroll = ScrollController();
   int _page = 0;
   bool _loading = false, _done = false;
@@ -62,6 +67,15 @@ class _HomeScreenState extends State<HomeScreen> {
     Repo.suggestedForYou().then((l) {
       if (mounted) setState(() => _forYou = l);
     }).catchError((_) {});
+    Repo.banners().then((b) {
+      if (mounted) setState(() => _banners = b);
+    }).catchError((_) {});
+    Repo.partsForMyCars().then((l) {
+      if (mounted) setState(() => _myParts = l);
+    }).catchError((_) {});
+    Repo.fromFollowed().then((l) {
+      if (mounted) setState(() => _followed = l);
+    }).catchError((_) {});
     Repo.recentlyViewed().then((l) {
       if (mounted) setState(() => _recent = l);
     }).catchError((_) {});
@@ -95,6 +109,33 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _open(Listing l) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: l.id)));
+
+  /// A titled horizontal row of listings (nothing when empty).
+  List<Widget> _strip(String title, List<Listing> items, {VoidCallback? more}) => items.isEmpty
+      ? const []
+      : [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+              child: Row(children: [
+                Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                if (more != null) TextButton(onPressed: more, child: Text(context.tr('seeAll'))),
+              ]),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 280,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (_, i) => SizedBox(width: 170, child: ListingCard(listing: items[i], onTap: () => _open(items[i]))),
+              ),
+            ),
+          ),
+        ];
 
   @override
   Widget build(BuildContext context) {
@@ -149,6 +190,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              if (_banners.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 8),
+                    child: BannerCarousel(banners: _banners),
+                  ),
+                ),
               // Shortcuts: post, jobs, games
               SliverToBoxAdapter(
                 child: Padding(
@@ -229,6 +277,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+              ..._strip('🚗 ${context.tr('partsForYourCar')}', _myParts,
+                  more: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GarageScreen()))),
+              ..._strip('🏪 ${context.tr('fromFollowed')}', _followed),
               if (_forYou.isNotEmpty) ...[
                 SliverToBoxAdapter(
                   child: Padding(

@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'admin_screen.dart';
 import 'contact_screen.dart';
+import 'garage_screen.dart';
 import 'alerts_screen.dart';
 import 'edit_listing_screen.dart';
 import 'listing_screen.dart';
@@ -191,6 +192,19 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
         const Divider(),
+        ListTile(
+          leading: const Icon(Icons.directions_car_outlined, color: Color(0xFF1C7ED6)),
+          title: Text(context.tr('myGarage')),
+          subtitle: Text(context.tr('myGarageSub')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _push(const GarageScreen()),
+        ),
+        ListTile(
+          leading: const Icon(Icons.storefront_outlined, color: AppColors.primary),
+          title: Text(context.tr('followingList')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _push(const FollowingScreen()),
+        ),
         ListTile(
           leading: const Icon(Icons.badge_outlined),
           title: Text(context.tr('mySellerPage')),
@@ -513,5 +527,39 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 : Text(context.tr('saveChanges')),
           ),
         ]),
+      );
+}
+
+/// Sellers and stores I follow.
+class FollowingScreen extends StatelessWidget {
+  const FollowingScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(context.tr('followingList'))),
+        body: FutureBuilder<List<Profile>>(
+          future: Repo.following(),
+          builder: (context, s) {
+            if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+            final list = s.data ?? const [];
+            if (list.isEmpty) return EmptyState(icon: Icons.storefront_outlined, text: context.tr('followingEmpty'));
+            return ListView.separated(
+              itemCount: list.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (_, i) {
+                final p = list[i];
+                return ListTile(
+                  leading: CircleAvatar(
+                    backgroundImage: p.avatarUrl == null ? null : NetworkImage(p.avatarUrl!),
+                    child: p.avatarUrl == null ? Icon(p.isStore ? Icons.storefront : Icons.person) : null,
+                  ),
+                  title: Text(p.displayName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(context.tr('followersN', args: {'n': '${p.followers}'})),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SellerScreen(sellerId: p.id))),
+                );
+              },
+            );
+          },
+        ),
       );
 }

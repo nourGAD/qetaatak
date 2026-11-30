@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
 import 'l10n/strings.dart';
@@ -20,6 +22,24 @@ Future<void> shareLink(BuildContext context, String link, String title) async {
     await Clipboard.setData(ClipboardData(text: link));
     if (context.mounted) showSnack(context, context.tr('linkCopied'));
   }
+}
+
+/// Shares a listing WITH its photo, so WhatsApp shows the picture, title, price and the link.
+/// Falls back to text only (website, no photo, slow network).
+Future<void> shareWithPhoto(BuildContext context, {required String text, required String link, String? photoUrl}) async {
+  if (!kIsWeb && photoUrl != null) {
+    try {
+      final res = await http.get(Uri.parse(photoUrl)).timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+        await Share.shareXFiles(
+          [XFile.fromData(res.bodyBytes, mimeType: 'image/jpeg', name: 'qetaatak.jpg')],
+          text: '$text\n$link',
+        );
+        return;
+      }
+    } catch (_) {}
+  }
+  if (context.mounted) await shareLink(context, link, text);
 }
 
 /// Reads /l/<id> or /s/<id> from a web address (used when the website opens a shared link).

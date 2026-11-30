@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -13,7 +14,7 @@ const _listingSelect = '*, listing_images(url, sort_order), '
 
 /// Public profile columns (visitors can read these; the phone needs a login).
 const _publicProfile = 'id, name, city, avatar_url, verified, created_at, rating_avg, rating_count, '
-    'is_store, store_name, store_bio, store_until';
+    'is_store, store_name, store_bio, store_until, followers';
 
 /// All data access lives here so screens stay simple.
 class Repo {
@@ -742,6 +743,140 @@ class Repo {
 
   static Future<void> adminBroadcast(String title, String body) =>
       db.rpc('admin_broadcast', params: {'p_title': title, 'p_body': body});
+
+  // ---------- My garage ----------
+  static Future<List<UserCar>> myCars() async {
+    if (myId == null) return const [];
+    final rows = await db.from('user_cars').select().eq('user_id', myId!).order('created_at', ascending: true);
+    return rows.map(UserCar.fromMap).toList();
+  }
+
+  static Future<void> addCar(int makeId, int? modelId, int? year) =>
+      db.from('user_cars').insert({'user_id': myId, 'make_id': makeId, 'model_id': modelId, 'year': year});
+
+  static Future<void> removeCar(int id) => db.from('user_cars').delete().eq('id', id);
+
+  /// Listings that fit the cars in my garage.
+  static Future<List<Listing>> partsForMyCars() async {
+    if (myId == null) return const [];
+    final rows = await db.rpc('parts_for_my_cars', params: {'p_limit': 30}).select(_listingSelect);
+    return (rows as List).cast<Map<String, dynamic>>().map(Listing.fromMap).toList();
+  }
+
+  // ---------- Follow sellers ----------
+  static Future<bool> isFollowing(String sellerId) async {
+    if (myId == null) return false;
+    final row =
+        await db.from('follows').select('seller_id').eq('follower_id', myId!).eq('seller_id', sellerId).maybeSingle();
+    return row != null;
+  }
+
+  static Future<void> setFollowing(String sellerId, bool follow) async {
+    if (follow) {
+      await db.from('follows').upsert({'follower_id': myId, 'seller_id': sellerId});
+    } else {
+      await db.from('follows').delete().eq('follower_id', myId!).eq('seller_id', sellerId);
+    }
+  }
+
+  static Future<List<Profile>> following() async {
+    if (myId == null) return const [];
+    final rows = await db
+        .from('follows')
+        .select('seller:profiles!follows_seller_id_fkey($_publicProfile)')
+        .eq('follower_id', myId!)
+        .order('created_at', ascending: false);
+    return rows.map((r) => r['seller']).whereType<Map<String, dynamic>>().map(Profile.fromMap).toList();
+  }
+
+  /// Newest listings from sellers I follow.
+  static Future<List<Listing>> fromFollowed() async {
+    if (myId == null) return const [];
+    final ids = (await db.from('follows').select('seller_id').eq('follower_id', myId!))
+        .map((r) => r['seller_id'] as String)
+        .toList();
+    if (ids.isEmpty) return const [];
+    final rows = await db
+        .from('listings')
+        .select(_listingSelect)
+        .inFilter('seller_id', ids)
+        .inFilter('status', const ['active', 'reserved'])
+        .order('bumped_at', ascending: false)
+        .limit(20);
+    return rows.map(Listing.fromMap).toList();
+  }
+
+  // ---------- Home banners ----------
+  static Future<List<HomeBanner>> banners({bool all = false}) async {
+    var q = db.from('banners').select();
+    if (!all) q = q.eq('active', true);
+    final rows = await q.order('sort', ascending: true).order('created_at', ascending: false);
+    final now = DateTime.now();
+    return rows
+        .map(HomeBanner.fromMap)
+        .where((b) => all || ((b.startsAt == null || !b.startsAt!.isAfter(now)) && (b.endsAt == null || b.endsAt!.isAfter(now))))
+        .toList();
+  }
+
+  static Future<void> bannerEvent(int id, {bool click = false}) async {
+    try {
+      await db.rpc('banner_event', params: {'p_id': id, 'p_click': click});
+    } catch (_) {}
+  }
+
+  static Future<String> uploadBannerImage(Uint8List bytes) async {
+    final path = 'banners/${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await db.storage.from(AppConfig.imagesBucket).uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'),
+        );
+    return db.storage.from(AppConfig.imagesBucket).getPublicUrl(path);
+  }
+
+  static Future<void> saveBanner(int? id, Map<String, dynamic> data) async {
+    if (id == null) {
+      await db.from('banners').insert(data);
+    } else {
+      await db.from('banners').update(data).eq('id', id);
+    }
+  }
+
+  static Future<void> deleteBanner(int id) => db.from('banners').delete().eq('id', id);
+
+  // ---------- AI listing helper + price hint ----------
+  /// Sends one photo to the AI. Throws a short code: not_configured / limit / login / no_item / ai_failed.
+  static Future<AiSuggestion> aiSuggest(Uint8List jpeg, String lang) async {
+    final FunctionResponse res;
+    try {
+      res = await db.functions.invoke('ai-listing', body: {'image': base64Encode(jpeg), 'lang': lang});
+    } on FunctionException catch (e) {
+      final d = e.details;
+      throw (d is Map && d['error'] != null) ? '${d['error']}' : 'ai_failed';
+    }
+    final d = (res.data as Map).cast<String, dynamic>();
+    if (d['error'] != null) throw '${d['error']}';
+    return AiSuggestion(
+      '${d['title'] ?? ''}',
+      '${d['description'] ?? ''}',
+      d['condition'] == 'new' ? 'new' : 'used',
+      d['category_id'] as int?,
+      (d['price_low'] as num?)?.toInt(),
+      (d['price_high'] as num?)?.toInt(),
+    );
+  }
+
+  /// Typical prices of similar listings: (count, low, mid, high) or null.
+  static Future<({int count, num low, num mid, num high})?> priceHint(int categoryId, String title) async {
+    try {
+      final r = await db.rpc('price_hint', params: {'p_category_id': categoryId, 'p_title': title});
+      if (r == null) return null;
+      final m = (r as Map).cast<String, dynamic>();
+      return (count: (m['count'] as num).toInt(), low: m['low'] as num, mid: m['mid'] as num, high: m['high'] as num);
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 /// Same as ar_norm() in the database: lower case, no harakat/tatweel, أإآٱ→ا, ى→ي, ة→ه, ؤ→و, ئ→ي.

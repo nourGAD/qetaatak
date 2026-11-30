@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -44,6 +45,10 @@ class _EditListingScreenState extends State<EditListingScreen> {
   /// Photos in display order: a String is an uploaded photo (URL), Uint8List a new one.
   final _photos = <Object>[];
   bool _loading = true, _saving = false;
+  bool _aiBusy = false;
+  int? _aiLow, _aiHigh; // AI price guess
+  ({int count, num low, num mid, num high})? _hint; // prices of similar listings
+  Timer? _hintTimer;
 
   bool get _isEdit => widget.listingId != null;
 
@@ -53,6 +58,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
     for (final c in [_title, _price, _desc]) {
       c.addListener(() => setState(() {})); // progress bar
     }
+    _title.addListener(_scheduleHint);
     _init();
   }
 
@@ -92,6 +98,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
 
   @override
   void dispose() {
+    _hintTimer?.cancel();
     for (final c in [_title, _desc, _price, _oldPrice, _yearFrom, _yearTo, _area]) {
       c.dispose();
     }
@@ -153,6 +160,51 @@ class _EditListingScreenState extends State<EditListingScreen> {
     if (_governorate != null) done++;
     if (_desc.text.trim().length >= 20) done++;
     return done / 6;
+  }
+
+  void _scheduleHint() {
+    _hintTimer?.cancel();
+    _hintTimer = Timer(const Duration(milliseconds: 800), () async {
+      final cat = _categoryId;
+      if (cat == null) return;
+      final h = await Repo.priceHint(cat, _title.text);
+      if (mounted) setState(() => _hint = h);
+    });
+  }
+
+  /// AI: suggests title, category, condition, description and a price range from the first new photo.
+  Future<void> _ai() async {
+    final photo = _photos.whereType<Uint8List>().firstOrNull;
+    if (photo == null) return;
+    setState(() => _aiBusy = true);
+    try {
+      final s = await Repo.aiSuggest(photo, context.isAr ? 'ar' : 'en');
+      if (!mounted) return;
+      setState(() {
+        if (s.title.isNotEmpty) _title.text = s.title;
+        if (s.description.isNotEmpty && _desc.text.trim().isEmpty) _desc.text = s.description;
+        if (s.categoryId != null) _categoryId = s.categoryId;
+        _condition = s.condition;
+        _aiLow = s.priceLow;
+        _aiHigh = s.priceHigh;
+        if (_price.text.trim().isEmpty && s.priceLow != null && s.priceHigh != null) {
+          _price.text = '${((s.priceLow! + s.priceHigh!) / 2).round()}';
+        }
+      });
+      _scheduleHint();
+      showSnack(context, context.tr('aiDone'));
+    } catch (e) {
+      if (!mounted) return;
+      final code = '$e';
+      showSnack(context, context.tr(switch (code) {
+        'not_configured' => 'aiNotReady',
+        'limit' => 'aiLimit',
+        'no_item' => 'aiNoItem',
+        _ => 'aiFailed',
+      }));
+    } finally {
+      if (mounted) setState(() => _aiBusy = false);
+    }
   }
 
   Future<void> _save() async {
@@ -333,6 +385,17 @@ class _EditListingScreenState extends State<EditListingScreen> {
                       ]),
                     ),
                   ),
+                  if (_photos.any((p) => p is Uint8List))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: FilledButton.tonalIcon(
+                        onPressed: _aiBusy ? null : _ai,
+                        icon: _aiBusy
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.auto_awesome),
+                        label: Text(context.tr(_aiBusy ? 'aiWorking' : 'aiFill')),
+                      ),
+                    ),
 
                   // ---- 2. What are you selling ----
                   _Section(
@@ -344,7 +407,10 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         value: _categoryId == null ? null : categoryPathLabel(context, _categoryId),
                         onTap: () async {
                           final c = await pickCategory(context, leafOnly: true);
-                          if (c != null) setState(() => _categoryId = c.id);
+                          if (c != null) {
+                            setState(() => _categoryId = c.id);
+                            _scheduleHint();
+                          }
                         },
                       ),
                       const SizedBox(height: 12),
@@ -382,6 +448,34 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         decoration: InputDecoration(labelText: context.tr('price'), suffixText: context.tr('currency')),
                         validator: _required,
                       ),
+                      if (_hint != null || _aiLow != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: const Color(0xFFE7F5FF), borderRadius: BorderRadius.circular(12)),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            if (_hint != null)
+                              Text(
+                                '📊 ${context.tr('priceHint', args: {
+                                      'n': '${_hint!.count}',
+                                      'low': formatPrice(context, _hint!.low),
+                                      'high': formatPrice(context, _hint!.high),
+                                    })}',
+                                style: const TextStyle(fontSize: 13, height: 1.5),
+                              ),
+                            if (_aiLow != null && _aiHigh != null)
+                              Text(
+                                '✨ ${context.tr('aiPrice', args: {'low': formatPrice(context, _aiLow!), 'high': formatPrice(context, _aiHigh!)})}',
+                                style: const TextStyle(fontSize: 13, height: 1.5),
+                              ),
+                            if (_hint != null)
+                              TextButton(
+                                onPressed: () => setState(() => _price.text = '${_hint!.mid.round()}'),
+                                child: Text(context.tr('useMidPrice', args: {'p': formatPrice(context, _hint!.mid)})),
+                              ),
+                          ]),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _oldPrice,
