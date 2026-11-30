@@ -1,0 +1,39 @@
+# End-to-end check of the AI listing helper: creates a temporary user, sends a real photo, deletes the user.
+name: Check AI helper
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/check-ai.trigger']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: bzwowgnodhctdygdbrip
+      ANON: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt
+    steps:
+      - name: Try it
+        run: |
+          set -u
+          URL="https://$REF.supabase.co"
+          # Service key (only inside this run, never printed)
+          SR=$(curl -sS "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+               | jq -r '[.[] | select(.name=="service_role" or .type=="secret")][0].api_key')
+          echo "::add-mask::$SR"
+          EMAIL="ai-check-$RANDOM@example.com"; PASS="Check-$RANDOM-$RANDOM!"
+          UID_=$(curl -sS -X POST "$URL/auth/v1/admin/users" -H "apikey: $SR" -H "Authorization: Bearer $SR" -H "Content-Type: application/json" \
+                 -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\",\"email_confirm\":true}" | jq -r .id)
+          echo "test user: $UID_"
+          JWT=$(curl -sS -X POST "$URL/auth/v1/token?grant_type=password" -H "apikey: $ANON" -H "Content-Type: application/json" \
+                -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}" | jq -r .access_token)
+          echo "::add-mask::$JWT"
+          # A real product photo (a pair of shoes, from Wikimedia Commons), made small like the app does.
+          curl -sSL -A "Mozilla/5.0" -o p.jpg "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/Nike_Air_Max_90.jpg/640px-Nike_Air_Max_90.jpg" || true
+          file p.jpg
+          IMG=$(base64 -w0 p.jpg)
+          printf '{"image":"%s","lang":"ar"}' "$IMG" > body.json
+          curl -sS -m 90 -X POST "$URL/functions/v1/ai-listing" -H "apikey: $ANON" -H "Authorization: Bearer $JWT" \
+               -H "Content-Type: application/json" -d @body.json -w "\nHTTP %{http_code}\n"
+          # Clean up
+          curl -sS -X DELETE "$URL/auth/v1/admin/users/$UID_" -H "apikey: $SR" -H "Authorization: Bearer $SR" -w "delete user HTTP %{http_code}\n"
