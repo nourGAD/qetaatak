@@ -532,6 +532,7 @@ const Map<String, Map<String, String>> _strings = {
   'appErrors': {'ar': 'أعطال التطبيق', 'en': 'App errors'},
   'noErrors': {'ar': 'مفيش أعطال 👌', 'en': 'No errors 👌'},
 
+  'developerName': {'ar': 'م. نور جاد', 'en': 'Eng. Nour Gad'},
   'supportName': {'ar': 'م. عبدالرحمن إسماعيل', 'en': 'Eng. Abdelrahman Ismail'},
   'resultsN': {'ar': '{n} نتيجة', 'en': '{n} results'},
   'lowestPrice': {'ar': 'أقل سعر', 'en': 'Lowest'},

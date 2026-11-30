@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:in_app_review/in_app_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -52,12 +51,11 @@ class RateApp {
     final p = await SharedPreferences.getInstance();
     if (stars >= 4) {
       await p.setBool(_done, true);
-      final r = InAppReview.instance;
+      // Open the app's page in the Play Store app (the in-app review sheet often doesn't show).
+      final market = Uri.parse('market://details?id=com.Qetaatak');
       try {
-        if (!kIsWeb && await r.isAvailable()) {
-          await r.requestReview();
-        } else {
-          await r.openStoreListing();
+        if (kIsWeb || !await launchUrl(market, mode: LaunchMode.externalApplication)) {
+          await launchUrl(Uri.parse(Contacts.playLink), mode: LaunchMode.externalApplication);
         }
       } catch (_) {
         await launchUrl(Uri.parse(Contacts.playLink), mode: LaunchMode.externalApplication);

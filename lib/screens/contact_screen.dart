@@ -11,7 +11,6 @@ class Contacts {
   Contacts._();
   static const support = '201099967350'; // +20 109 996 7350 — ads / admin / support
   static const developer = '201040056434'; // +20 104 005 6434 — the developer
-  static const portfolio = 'https://nourgad.github.io';
   static const playLink = 'https://play.google.com/store/apps/details?id=com.Qetaatak';
 
   static Future<void> whatsapp(String number, [String text = '']) => launchUrl(
@@ -44,7 +43,8 @@ class ContactScreen extends StatelessWidget {
             color: const Color(0xFF25D366),
             icon: Icons.support_agent,
             title: context.tr('contactSupport'),
-            subtitle: '${context.tr('supportName')} · ${context.tr('contactSupportSub')}',
+            name: context.tr('supportName'),
+            subtitle: context.tr('contactSupportSub'),
             number: Contacts.pretty(Contacts.support),
             buttons: [
               _Btn(context.tr('ctAds'), () => Contacts.whatsapp(Contacts.support, context.tr('waAds'))),
@@ -59,12 +59,10 @@ class ContactScreen extends StatelessWidget {
             color: const Color(0xFF13286B),
             icon: Icons.code,
             title: context.tr('contactDeveloper'),
-            subtitle: 'Nour Gad',
+            name: context.tr('developerName'),
             number: Contacts.pretty(Contacts.developer),
             buttons: [
               _Btn('WhatsApp', () => Contacts.whatsapp(Contacts.developer, context.tr('waDev'))),
-              _Btn(context.tr('portfolio'),
-                  () => launchUrl(Uri.parse(Contacts.portfolio), mode: LaunchMode.externalApplication)),
             ],
           ),
           const SizedBox(height: 20),
@@ -87,7 +85,7 @@ class ContactScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.primary),
             title: Text(context.tr('privacy')),
-            onTap: () => launchUrl(Uri.parse('https://nourgad.github.io/portfolio/qetaatak/privacy.html'),
+            onTap: () => launchUrl(Uri.parse('https://qatatak.web.app/privacy.html'),
                 mode: LaunchMode.externalApplication),
           ),
         ]),
@@ -127,13 +125,15 @@ class _Btn {
 class _Card extends StatelessWidget {
   final Color color;
   final IconData icon;
-  final String title, subtitle, number;
+  final String title, name, number;
+  final String? subtitle;
   final List<_Btn> buttons;
   const _Card({
     required this.color,
     required this.icon,
     required this.title,
-    required this.subtitle,
+    required this.name,
+    this.subtitle,
     required this.number,
     required this.buttons,
   });
@@ -153,7 +153,10 @@ class _Card extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                Text(subtitle, style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
+                // Name on its own line, the description on the next line.
+                Text(name, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 14)),
+                if (subtitle != null)
+                  Text(subtitle!, style: TextStyle(color: Colors.grey.shade700, fontSize: 12, height: 1.4)),
               ]),
             ),
           ]),
