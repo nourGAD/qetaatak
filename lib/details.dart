@@ -15,6 +15,11 @@ class Details {
   /// Land and burial plots have no rooms / floors.
   static bool isLand(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.icon == 'land' || c.icon == 'plot');
 
+  static bool isJob(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Jobs');
+
+  static const jobTypes = ['full_time', 'part_time', 'remote', 'freelance', 'internship'];
+  static const experiences = ['exp_0', 'exp_1_3', 'exp_3_5', 'exp_5'];
+
   static bool isCar(int? categoryId) => Repo.pathOf(categoryId)
       .any((c) => const {'Cars for Sale', 'Cars for Rent', 'Motorcycles', 'Trucks & Trailers'}.contains(c.nameEn));
 
@@ -38,6 +43,9 @@ class Details {
       out.add((i, context.tr(key), unit == null ? '$v' : '$v ${context.tr(unit)}'));
     }
 
+    if (a['company'] != null) add(Icons.business_outlined, 'company', a['company']);
+    if (a['job_type'] != null) add(Icons.schedule, 'jobType', context.tr('jt_${a['job_type']}'));
+    if (a['experience'] != null) add(Icons.workspace_premium_outlined, 'experience', context.tr('${a['experience']}'));
     if (a['purpose'] != null) add(Icons.sell_outlined, 'purpose', context.tr('purpose_${a['purpose']}'));
     add(Icons.square_foot, 'areaM2', a['area_m2'], 'm2');
     add(Icons.bed_outlined, 'rooms', a['rooms']);
@@ -115,13 +123,32 @@ class _DetailFieldsState extends State<DetailFields> {
     final cat = widget.categoryId;
     final realEstate = Details.isRealEstate(cat);
     final car = Details.isCar(cat);
-    if (!realEstate && !car) return const SizedBox.shrink();
+    final job = Details.isJob(cat);
+    if (!realEstate && !car && !job) return const SizedBox.shrink();
     final land = Details.isLand(cat);
     const gap = SizedBox(height: 12, width: 12);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(context.tr('details'), style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
+      if (job) ...[
+        TextFormField(
+          initialValue: a['company']?.toString() ?? '',
+          maxLength: 60,
+          decoration: InputDecoration(labelText: context.tr('company'), counterText: ''),
+          onChanged: (v) {
+            if (v.trim().isEmpty) {
+              a.remove('company');
+            } else {
+              a['company'] = v.trim();
+            }
+          },
+        ),
+        gap,
+        _choice('job_type', 'jobType', Details.jobTypes, 'jt_'),
+        gap,
+        _choice('experience', 'experience', Details.experiences, ''),
+      ],
       if (realEstate) ...[
         if (Details.purposeOf(cat) == null) ...[_choice('purpose', 'purpose', const ['sale', 'rent'], 'purpose_'), gap],
         _num('area_m2', 'areaM2', suffix: 'm2'),

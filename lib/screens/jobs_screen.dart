@@ -6,6 +6,9 @@ import '../models.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'edit_listing_screen.dart';
+import 'listing_screen.dart';
+import 'shell.dart';
 
 /// Jobs from job sites in Egypt (Wuzzuf, LinkedIn, Bayt, Indeed... through Google Jobs).
 class JobsScreen extends StatefulWidget {
@@ -26,7 +29,10 @@ class _JobsScreenState extends State<JobsScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _search(live: _q.text.trim().isNotEmpty));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadPosts();
+      _search(live: _q.text.trim().isNotEmpty);
+    });
   }
 
   @override
@@ -56,51 +62,204 @@ class _JobsScreenState extends State<JobsScreen> {
     }
   }
 
+  // ---- Jobs posted in Qetaatak ----
+  List<Listing> _posts = const [];
+  bool _postsLoading = true;
+
+  Future<void> _loadPosts() async {
+    setState(() => _postsLoading = true);
+    try {
+      await Repo.loadLookups();
+      final jobs = Repo.topCategories.where((c) => c.nameEn == 'Jobs').firstOrNull;
+      final q = _q.text.trim();
+      final list = jobs == null
+          ? <Listing>[]
+          : await Repo.fetchListings(ListingFilter(categoryId: jobs.id, query: q.isEmpty ? null : q));
+      if (mounted) setState(() => _posts = list);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _postsLoading = false);
+    }
+  }
+
+  /// Post a job (hiring) or a "looking for work" ad.
+  Future<void> _post() async {
+    if (!await requireAuth(context) || !mounted) return;
+    await Repo.loadLookups();
+    if (!mounted) return;
+    final jobs = Repo.topCategories.where((c) => c.nameEn == 'Jobs').firstOrNull;
+    final subs = jobs == null ? <Category>[] : Repo.childrenOf(jobs.id);
+    final pick = await showModalBottomSheet<Category>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final c in subs)
+            ListTile(
+              leading: Icon(c.nameEn == 'Hiring' ? Icons.campaign_outlined : Icons.person_search_outlined,
+                  color: AppColors.primary),
+              title: Text(context.tr(c.nameEn == 'Hiring' ? 'postHiring' : 'postLooking'),
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(context.tr(c.nameEn == 'Hiring' ? 'postHiringSub' : 'postLookingSub')),
+              onTap: () => Navigator.pop(ctx, c),
+            ),
+        ]),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EditListingScreen(initialCategoryId: pick.id)));
+    _loadPosts();
+  }
+
+  Widget _searchBox(VoidCallback onSearch) => Column(children: [
+        TextField(
+          controller: _q,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: context.tr('jobsHint'),
+            prefixIcon: const Icon(Icons.work_outline),
+            suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: onSearch),
+          ),
+          onSubmitted: (_) => onSearch(),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 38,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _quick.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, i) => Pill(
+              label: context.tr(_quick[i]),
+              selected: _q.text == context.tr(_quick[i]),
+              onTap: () {
+                _q.text = context.tr(_quick[i]);
+                onSearch();
+              },
+            ),
+          ),
+        ),
+      ]);
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(context.tr('jobs'))),
-        body: RefreshIndicator(
-          onRefresh: () => _search(live: false),
-          child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-            TextField(
-              controller: _q,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: context.tr('jobsHint'),
-                prefixIcon: const Icon(Icons.work_outline),
-                suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _search),
-              ),
-              onSubmitted: (_) => _search(),
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(context.tr('jobs')),
+            bottom: TabBar(tabs: [
+              Tab(text: context.tr('jobsHere')),
+              Tab(text: context.tr('jobsSites')),
+            ]),
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: _post,
+            icon: const Icon(Icons.add),
+            label: Text(context.tr('postJob')),
+          ),
+          body: TabBarView(children: [
+            // Jobs posted in the app
+            RefreshIndicator(
+              onRefresh: _loadPosts,
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
+                _searchBox(_loadPosts),
+                const SizedBox(height: 10),
+                if (_postsLoading)
+                  const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+                else if (_posts.isEmpty)
+                  EmptyState(
+                    icon: Icons.work_outline,
+                    text: context.tr('noJobPosts'),
+                    action: FilledButton.icon(onPressed: _post, icon: const Icon(Icons.add), label: Text(context.tr('postJob'))),
+                  )
+                else
+                  for (final l in _posts) _PostCard(l),
+              ]),
             ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 38,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _quick.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => Pill(
-                  label: context.tr(_quick[i]),
-                  selected: _q.text == context.tr(_quick[i]),
-                  onTap: () {
-                    _q.text = context.tr(_quick[i]);
-                    _search();
-                  },
-                ),
-              ),
+            // Jobs from job sites
+            RefreshIndicator(
+              onRefresh: () => _search(live: false),
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
+                _searchBox(_search),
+                const SizedBox(height: 8),
+                Text(context.tr('jobsFrom'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                const SizedBox(height: 8),
+                if (_loading)
+                  const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+                else if (_searched && _jobs.isEmpty)
+                  EmptyState(icon: Icons.work_off_outlined, text: context.tr(_limited ? 'storesLimit' : 'noJobs'))
+                else
+                  for (final j in _jobs) _JobCard(j),
+              ]),
             ),
-            const SizedBox(height: 8),
-            Text(context.tr('jobsFrom'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-            const SizedBox(height: 8),
-            if (_loading)
-              const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-            else if (_searched && _jobs.isEmpty)
-              EmptyState(icon: Icons.work_off_outlined, text: context.tr(_limited ? 'storesLimit' : 'noJobs'))
-            else
-              for (final j in _jobs) _JobCard(j),
           ]),
         ),
       );
+}
+
+/// A job posted in Qetaatak (hiring or looking for work).
+class _PostCard extends StatelessWidget {
+  final Listing l;
+  const _PostCard(this.l);
+
+  @override
+  Widget build(BuildContext context) {
+    final hiring = Repo.category(l.categoryId)?.nameEn == 'Hiring';
+    final type = l.attrs['job_type'];
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: l.id))),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: 52,
+                height: 52,
+                child: l.images.isNotEmpty
+                    ? NetImage(l.images.first)
+                    : Container(
+                        color: (hiring ? AppColors.primary : const Color(0xFF1C7ED6)).withValues(alpha: 0.1),
+                        child: Icon(hiring ? Icons.campaign_outlined : Icons.person_search_outlined,
+                            color: hiring ? AppColors.primary : const Color(0xFF1C7ED6)),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: (hiring ? AppColors.primary : const Color(0xFF1C7ED6)).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(context.tr(hiring ? 'hiringBadge' : 'lookingBadge'),
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: hiring ? AppColors.primary : const Color(0xFF1C7ED6))),
+                ),
+                const SizedBox(height: 4),
+                Text(l.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                if (l.attrs['company'] != null) Text('${l.attrs['company']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Wrap(spacing: 10, runSpacing: 4, children: [
+                  if (l.governorate != null) _Meta(Icons.place_outlined, governorateName(context, l.governorate)),
+                  if (type != null) _Meta(Icons.schedule, context.tr('jt_$type')),
+                  _Meta(Icons.payments_outlined, listingPrice(context, l.price)),
+                  _Meta(Icons.history, context.timeAgo(l.createdAt)),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 class _JobCard extends StatelessWidget {

@@ -212,7 +212,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
       showSnack(context, context.tr('fixFields'));
       return;
     }
-    if (_photos.isEmpty) {
+    if (_photos.isEmpty && !Details.isJob(_categoryId)) {
       showSnack(context, context.tr('needPhoto'));
       return;
     }
@@ -241,6 +241,11 @@ class _EditListingScreenState extends State<EditListingScreen> {
       for (final k in const ['km', 'transmission', 'fuel']) {
         if (_attrs[k] != null) attrs[k] = _attrs[k];
       }
+    } else if (Details.isJob(_categoryId)) {
+      for (final k in const ['company', 'job_type', 'experience']) {
+        if (_attrs[k] != null) attrs[k] = _attrs[k];
+      }
+      _condition = 'new';
     }
 
     var yFrom = int.tryParse(_yearFrom.text.trim());
@@ -423,16 +428,18 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         ),
                         validator: (v) => (v == null || v.trim().length < 3) ? context.tr('required') : null,
                       ),
-                      Text(context.tr('condition'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 6),
-                      SegmentedButton<String>(
-                        segments: [
-                          ButtonSegment(value: 'new', label: Text(context.tr('new')), icon: const Icon(Icons.new_releases_outlined)),
-                          ButtonSegment(value: 'used', label: Text(context.tr('used')), icon: const Icon(Icons.recycling)),
-                        ],
-                        selected: {_condition},
-                        onSelectionChanged: (s) => setState(() => _condition = s.first),
-                      ),
+                      if (!Details.isJob(_categoryId)) ...[
+                        Text(context.tr('condition'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 6),
+                        SegmentedButton<String>(
+                          segments: [
+                            ButtonSegment(value: 'new', label: Text(context.tr('new')), icon: const Icon(Icons.new_releases_outlined)),
+                            ButtonSegment(value: 'used', label: Text(context.tr('used')), icon: const Icon(Icons.recycling)),
+                          ],
+                          selected: {_condition},
+                          onSelectionChanged: (s) => setState(() => _condition = s.first),
+                        ),
+                      ],
                     ]),
                   ),
 
@@ -445,7 +452,11 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         controller: _price,
                         keyboardType: TextInputType.number,
                         inputFormatters: digits,
-                        decoration: InputDecoration(labelText: context.tr('price'), suffixText: context.tr('currency')),
+                        decoration: InputDecoration(
+                          labelText: context.tr(Details.isJob(_categoryId) ? 'salary' : 'price'),
+                          helperText: context.tr(Details.isJob(_categoryId) ? 'salaryHint' : 'priceZeroHint'),
+                          suffixText: context.tr('currency'),
+                        ),
                         validator: _required,
                       ),
                       if (_hint != null || _aiLow != null) ...[
@@ -502,7 +513,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   ),
 
                   // ---- 4. Details (car, real estate) ----
-                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId))
+                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId) || Details.isJob(_categoryId))
                     _Section(
                       step: 4,
                       title: context.tr('details'),

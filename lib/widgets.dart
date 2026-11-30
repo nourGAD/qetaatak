@@ -6,6 +6,10 @@ import 'l10n/strings.dart';
 import 'models.dart';
 import 'theme.dart';
 
+/// Listing price; 0 means "price on request" (e.g. a job's salary by agreement).
+String listingPrice(BuildContext context, num price) =>
+    price <= 0 ? context.tr('priceOnRequest') : formatPrice(context, price);
+
 String formatPrice(BuildContext context, num price) {
   final f = NumberFormat.decimalPattern(context.isAr ? 'ar_EG' : 'en');
   return '${f.format(price)} ${context.tr('currency')}';
@@ -122,7 +126,7 @@ class ListingCard extends StatelessWidget {
                 children: [
                   Row(children: [
                     Flexible(
-                      child: Text(formatPrice(context, l.price),
+                      child: Text(listingPrice(context, l.price),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
