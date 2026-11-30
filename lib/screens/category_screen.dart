@@ -7,6 +7,7 @@ import '../repo.dart';
 import '../widgets.dart';
 import 'edit_listing_screen.dart';
 import 'jobs_screen.dart';
+import 'lessons_screen.dart';
 import 'listing_screen.dart';
 import 'shell.dart';
 
@@ -30,6 +31,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   List<Listing> _featured = const [];
 
   bool get _isJobs => Repo.pathOf(widget.category.id).any((c) => c.nameEn == 'Jobs');
+  bool get _isEducation => Repo.pathOf(widget.category.id).any((c) => c.nameEn == 'Education & Courses');
 
   @override
   void initState() {
@@ -183,6 +185,22 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 child: JobsBanner(query: _searchedText),
               ),
             ),
+          if (_isEducation)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Card(
+                  color: const Color(0xFFE3FAFC),
+                  child: ListTile(
+                    leading: const Icon(Icons.school, color: Color(0xFF0B7285)),
+                    title: Text(context.tr('lessonsBanner'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(context.tr('lessonsBannerSub')),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonsScreen())),
+                  ),
+                ),
+              ),
+            ),
           if (_featured.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: Padding(
@@ -212,7 +230,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
             ),
           ],
           // Store products: the typed text, or the category's English name (store titles are mostly English).
-          if (!_isJobs)
+          if (!_isJobs && !_isEducation)
             SliverToBoxAdapter(
               child: StoreSearchSection(
                 query: _searchedText.isEmpty ? c.nameEn : _searchedText,

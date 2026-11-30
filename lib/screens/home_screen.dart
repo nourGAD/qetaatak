@@ -12,6 +12,7 @@ import 'category_screen.dart';
 import 'garage_screen.dart';
 import 'contact_screen.dart';
 import 'deals_screen.dart';
+import 'lessons_screen.dart';
 import 'edit_listing_screen.dart';
 import 'jobs_screen.dart';
 import 'listing_screen.dart';
@@ -229,6 +230,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(width: 8),
                     _Shortcut(
+                      icon: Icons.school_outlined,
+                      label: context.tr('lessons'),
+                      colors: const [Color(0xFF0B7285), Color(0xFF3BC9DB)],
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonsScreen())),
+                    ),
+                    const SizedBox(width: 8),
+                    _Shortcut(
                       icon: Icons.local_offer_outlined,
                       label: context.tr('deals'),
                       colors: const [Color(0xFFC92A2A), Color(0xFFFF8787)],
@@ -398,7 +406,7 @@ class _Shortcut extends StatelessWidget {
               Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
             ]),
           ),
         ),

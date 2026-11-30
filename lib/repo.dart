@@ -425,6 +425,7 @@ class Repo {
     if (t.contains('bad_words')) return 'badWords';
     if (t.contains('duplicate_listing')) return 'duplicateListing';
     if (t.contains('bump_wait')) return 'bumpWait';
+    if (t.contains('group_full')) return 'groupFull';
     if (t.contains('row-level security') && t.contains('messages')) return 'blockedCantSend';
     return 'error';
   }
@@ -911,6 +912,25 @@ class Repo {
     final data = (res.data as Map).cast<String, dynamic>();
     return ((data['products'] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
   }
+
+  // ---------- Study groups ----------
+  static Future<int> groupCount(int listingId) async =>
+      ((await db.rpc('group_count', params: {'p_listing_id': listingId})) as num).toInt();
+
+  static Future<bool> inGroup(int listingId) async {
+    if (myId == null) return false;
+    final r = await db.from('group_members').select('user_id').eq('listing_id', listingId).eq('user_id', myId!).maybeSingle();
+    return r != null;
+  }
+
+  static Future<int> joinGroup(int listingId) async =>
+      ((await db.rpc('join_group', params: {'p_listing_id': listingId})) as num).toInt();
+
+  static Future<int> leaveGroup(int listingId) async =>
+      ((await db.rpc('leave_group', params: {'p_listing_id': listingId})) as num).toInt();
+
+  static Future<List<Map<String, dynamic>>> groupMembers(int listingId) async =>
+      ((await db.rpc('group_members_of', params: {'p_listing_id': listingId})) as List).cast<Map<String, dynamic>>();
 }
 
 /// Same as ar_norm() in the database: lower case, no harakat/tatweel, أإآٱ→ا, ى→ي, ة→ه, ؤ→و, ئ→ي.

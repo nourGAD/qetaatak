@@ -365,6 +365,7 @@ class _ListingScreenState extends State<ListingScreen> {
                   ]),
                 ),
               ],
+              GroupPanel(listing: l, mine: mine, onJoined: _chat),
               if ((l.description ?? '').isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(context.tr('description'), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -572,4 +573,131 @@ class _PhotoViewerState extends State<_PhotoViewer> {
           ),
         ),
       );
+}
+
+/// Study group: "12 of 20 joined", join / leave, and the member list for the owner.
+class GroupPanel extends StatefulWidget {
+  final Listing listing;
+  final bool mine;
+  final Future<void> Function() onJoined; // opens the chat with the organiser
+  const GroupPanel({super.key, required this.listing, required this.mine, required this.onJoined});
+  @override
+  State<GroupPanel> createState() => _GroupPanelState();
+}
+
+class _GroupPanelState extends State<GroupPanel> {
+  bool _isGroup = false, _joined = false, _busy = false;
+  int _count = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await Repo.loadLookups();
+    if (!Details.isGroup(widget.listing.categoryId)) return;
+    final n = await Repo.groupCount(widget.listing.id);
+    final joined = await Repo.inGroup(widget.listing.id).catchError((_) => false);
+    if (mounted) {
+      setState(() {
+        _isGroup = true;
+        _count = n;
+        _joined = joined;
+      });
+    }
+  }
+
+  Future<void> _toggle() async {
+    if (!await requireAuth(context) || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final n = _joined ? await Repo.leaveGroup(widget.listing.id) : await Repo.joinGroup(widget.listing.id);
+      if (!mounted) return;
+      final joinedNow = !_joined;
+      setState(() {
+        _count = n;
+        _joined = joinedNow;
+      });
+      showSnack(context, context.tr(joinedNow ? 'joinedGroup' : 'leftGroup'));
+      if (joinedNow) await widget.onJoined();
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _members() async {
+    final list = await Repo.groupMembers(widget.listing.id);
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: list.isEmpty
+            ? Padding(padding: const EdgeInsets.all(24), child: Text(context.tr('noMembersYet')))
+            : ListView(shrinkWrap: true, children: [
+                for (final m in list)
+                  ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.person)),
+                    title: Text('${m['name'] ?? '—'}'),
+                    subtitle: Text(context.timeAgo(DateTime.parse(m['joined_at'] as String))),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => SellerScreen(sellerId: m['user_id'] as String))),
+                  ),
+              ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isGroup) return const SizedBox.shrink();
+    final seats = int.tryParse('${widget.listing.attrs['seats'] ?? ''}');
+    final full = seats != null && _count >= seats;
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: const Color(0xFFE7F5FF), borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.groups, color: Color(0xFF1C7ED6)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              seats == null
+                  ? context.tr('groupJoinedN', args: {'n': '$_count'})
+                  : context.tr('groupSeats', args: {'n': '$_count', 'm': '$seats'}),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            ),
+          ),
+        ]),
+        if (seats != null) ...[
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: seats == 0 ? 0 : (_count / seats).clamp(0, 1).toDouble(),
+              minHeight: 8,
+              backgroundColor: Colors.white,
+              color: full ? const Color(0xFF2B8A3E) : const Color(0xFF1C7ED6),
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        if (widget.mine)
+          OutlinedButton.icon(onPressed: _members, icon: const Icon(Icons.list), label: Text(context.tr('groupMembers')))
+        else if (_joined)
+          OutlinedButton.icon(onPressed: _busy ? null : _toggle, icon: const Icon(Icons.check), label: Text(context.tr('leaveGroup')))
+        else
+          FilledButton.icon(
+            onPressed: _busy || full ? null : _toggle,
+            icon: const Icon(Icons.group_add),
+            label: Text(context.tr(full ? 'groupIsFull' : 'joinGroup')),
+          ),
+      ]),
+    );
+  }
 }

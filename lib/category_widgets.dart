@@ -57,6 +57,7 @@ IconData categoryIcon(Category c) {
     'land' => Icons.landscape_outlined,
     'router' => Icons.router_outlined,
     'bolt' => Icons.bolt,
+    'groups' => Icons.groups_outlined,
     'local_offer' => Icons.local_offer_outlined,
     'shopping_cart' => Icons.shopping_cart_outlined,
     'checkroom' => Icons.checkroom_outlined,

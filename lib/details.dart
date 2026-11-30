@@ -15,6 +15,17 @@ class Details {
   /// Land and burial plots have no rooms / floors.
   static bool isLand(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.icon == 'land' || c.icon == 'plot');
 
+  static bool isEducation(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Education & Courses');
+  static bool isGroup(int? categoryId) => Repo.category(categoryId)?.nameEn == 'Study Groups';
+  static bool isTeacherWanted(int? categoryId) => Repo.category(categoryId)?.nameEn == 'Teacher Wanted';
+
+  static const levels = ['lv_kg', 'lv_primary', 'lv_prep', 'lv_secondary', 'lv_university', 'lv_adults'];
+  static const modes = ['md_online', 'md_center', 'md_home'];
+  static const subjects = [
+    'عربي', 'إنجليزي', 'فرنساوي', 'ألماني', 'رياضيات', 'فيزياء', 'كيمياء', 'أحياء', 'دراسات', 'تاريخ', 'جغرافيا',
+    'فلسفة', 'برمجة', 'جرافيك', 'IELTS', 'قرآن', 'موسيقى', 'رسم',
+  ];
+
   static bool isFashion(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Fashion');
 
   static const brands = [
@@ -51,6 +62,11 @@ class Details {
       out.add((i, context.tr(key), unit == null ? '$v' : '$v ${context.tr(unit)}'));
     }
 
+    if (a['subject'] != null) add(Icons.menu_book_outlined, 'subject', a['subject']);
+    if (a['level'] != null) add(Icons.school_outlined, 'level', context.tr('${a['level']}'));
+    if (a['mode'] != null) add(Icons.place_outlined, 'mode', context.tr('${a['mode']}'));
+    if (a['seats'] != null) add(Icons.groups_outlined, 'seats', a['seats']);
+    if (a['schedule'] != null) add(Icons.event_outlined, 'schedule', a['schedule']);
     if (a['brand'] != null) add(Icons.verified_outlined, 'brand', a['brand']);
     if (a['size'] != null) add(Icons.straighten, 'size', a['size']);
     if (a['company'] != null) add(Icons.business_outlined, 'company', a['company']);
@@ -135,13 +151,55 @@ class _DetailFieldsState extends State<DetailFields> {
     final car = Details.isCar(cat);
     final job = Details.isJob(cat);
     final fashion = Details.isFashion(cat);
-    if (!realEstate && !car && !job && !fashion) return const SizedBox.shrink();
+    final edu = Details.isEducation(cat);
+    if (!realEstate && !car && !job && !fashion && !edu) return const SizedBox.shrink();
     final land = Details.isLand(cat);
     const gap = SizedBox(height: 12, width: 12);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(context.tr('details'), style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
+      if (edu) ...[
+        Autocomplete<String>(
+          initialValue: TextEditingValue(text: a['subject']?.toString() ?? ''),
+          optionsBuilder: (v) => v.text.trim().isEmpty
+              ? Details.subjects
+              : Details.subjects.where((b) => b.contains(v.text.trim())),
+          onSelected: (b) => a['subject'] = b,
+          fieldViewBuilder: (context, ctrl, focus, onSubmit) => TextFormField(
+            controller: ctrl,
+            focusNode: focus,
+            maxLength: 40,
+            decoration: InputDecoration(labelText: context.tr('subject'), hintText: 'رياضيات، إنجليزي، برمجة...', counterText: ''),
+            onChanged: (v) {
+              if (v.trim().isEmpty) {
+                a.remove('subject');
+              } else {
+                a['subject'] = v.trim();
+              }
+            },
+          ),
+        ),
+        gap,
+        _choice('level', 'level', Details.levels, ''),
+        gap,
+        _choice('mode', 'mode', Details.modes, ''),
+        gap,
+        if (Details.isGroup(cat)) ...[_num('seats', 'seats'), gap],
+        TextFormField(
+          initialValue: a['schedule']?.toString() ?? '',
+          maxLength: 80,
+          decoration: InputDecoration(labelText: context.tr('schedule'), hintText: context.tr('scheduleHint'), counterText: ''),
+          onChanged: (v) {
+            if (v.trim().isEmpty) {
+              a.remove('schedule');
+            } else {
+              a['schedule'] = v.trim();
+            }
+          },
+        ),
+        gap,
+      ],
       if (fashion) ...[
         Autocomplete<String>(
           initialValue: TextEditingValue(text: a['brand']?.toString() ?? ''),
