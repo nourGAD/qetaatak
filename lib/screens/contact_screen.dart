@@ -12,6 +12,9 @@ class Contacts {
   static const support = '201099967350'; // +20 109 996 7350 — ads / admin / support
   static const developer = '201040056434'; // +20 104 005 6434 — the developer
   static const playLink = 'https://play.google.com/store/apps/details?id=com.Qetaatak';
+  static const facebook = 'https://www.facebook.com/qatatak';
+  static const website = 'https://qatatak.web.app';
+  static const youtube = 'https://youtube.com/@qatatak';
 
   static Future<void> whatsapp(String number, [String text = '']) => launchUrl(
         Uri.parse('https://wa.me/$number${text.isEmpty ? '' : '?text=${Uri.encodeComponent(text)}'}'),
@@ -65,7 +68,11 @@ class ContactScreen extends StatelessWidget {
               _Btn('WhatsApp', () => Contacts.whatsapp(Contacts.developer, context.tr('waDev'))),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          Text(context.tr('followUs'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          const SizedBox(height: 8),
+          const SocialRow(),
+          const SizedBox(height: 12),
 
           ListTile(
             leading: const Icon(Icons.star_rate_rounded, color: Color(0xFFF59F00)),
@@ -177,4 +184,39 @@ class _Card extends StatelessWidget {
           ]),
         ]),
       );
+}
+
+/// Facebook, website and YouTube buttons.
+class SocialRow extends StatelessWidget {
+  const SocialRow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget btn(String label, IconData icon, Color color, String url) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Material(
+              color: color,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(children: [
+                    Icon(icon, color: Colors.white, size: 26),
+                    const SizedBox(height: 4),
+                    Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+    return Row(children: [
+      btn('Facebook', Icons.facebook, const Color(0xFF1877F2), Contacts.facebook),
+      btn('YouTube', Icons.smart_display, const Color(0xFFFF0000), Contacts.youtube),
+      btn(context.tr('website'), Icons.language, const Color(0xFF001C52), Contacts.website),
+    ]);
+  }
 }

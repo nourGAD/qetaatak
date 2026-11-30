@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-014_garage_follows_banners_ai.sql
+015_industrial_categories.sql

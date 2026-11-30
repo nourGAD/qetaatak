@@ -533,6 +533,8 @@ const Map<String, Map<String, String>> _strings = {
   'noErrors': {'ar': 'مفيش أعطال 👌', 'en': 'No errors 👌'},
 
   'developerName': {'ar': 'م. نور جاد', 'en': 'Eng. Nour Gad'},
+  'followUs': {'ar': 'تابعنا', 'en': 'Follow us'},
+  'website': {'ar': 'الموقع', 'en': 'Website'},
   'supportName': {'ar': 'م. عبدالرحمن إسماعيل', 'en': 'Eng. Abdelrahman Ismail'},
   'resultsN': {'ar': '{n} نتيجة', 'en': '{n} results'},
   'lowestPrice': {'ar': 'أقل سعر', 'en': 'Lowest'},

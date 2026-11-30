@@ -242,6 +242,7 @@ class _AccountScreenState extends State<AccountScreen> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _push(const AlertsScreen()),
         ),
+        const Padding(padding: EdgeInsets.fromLTRB(12, 4, 12, 8), child: SocialRow()),
         ListTile(
           leading: const Icon(Icons.support_agent, color: Color(0xFF25D366)),
           title: Text(context.tr('contactUs')),
