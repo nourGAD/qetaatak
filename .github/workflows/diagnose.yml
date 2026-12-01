@@ -14,10 +14,16 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           cat > q.json <<'JSON'
-          {"query":"delete from external_search_cache where query in ('iphone 15','air fryer','tablets','samsung galaxy a55','redmi note 14','playstation 5','airpods pro','airpods 4','iphone 15 pro max','iphone 16','galaxy s25','refrigerator','jobs:accountant') or query like 'deals:%' returning query"}
+          {"query":"delete from external_search_cache where query in ('iphone 15','air fryer','tablets','samsung galaxy a55','redmi note 14','playstation 5','airpods pro','airpods 4','iphone 15 pro max','iphone 16','galaxy s25','refrigerator','jobs:accountant') returning query"}
           JSON
           curl -sS -X POST "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @q.json
+          echo
+          cat > d.json <<'JSON'
+          {"query":"select (select json_agg(c) from (select query, results, fetched_at from external_search_cache where query like 'deals:%') c) as cache, (select json_agg(r) from (select status_code, left(content, 400) as content, error_msg, created from net._http_response order by created desc limit 3) r) as http"}
+          JSON
+          curl -sS -X POST "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @d.json
           echo
       - name: Call global-search
         run: |
@@ -39,7 +45,7 @@ jobs:
               -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
               -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
               -H "Content-Type: application/json" \
-              -d "{\"q\":\"$q\",\"kind\":\"deals\",\"debug\":true}" -o deals.json -w "deals $q HTTP %{http_code}\n"
+              -d "{\"q\":\"$q\",\"kind\":\"deals\",\"debug\":true,\"live\":false}" -o deals.json -w "deals $q HTTP %{http_code}\n"
             jq -c '{limited, error, serp, n: (.products|length), sample: [.products[] | {source, t: .title[0:50], img: (.image_url != null), u: .product_url[0:70]}][0:6]}' deals.json || head -c 800 deals.json
             echo
           done
