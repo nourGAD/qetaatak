@@ -718,7 +718,6 @@ const Map<String, Map<String, String>> _strings = {
   'noMembersYet': {'ar': 'لسه محدش انضم', 'en': 'No one has joined yet'},
 
   'noCouponsAdmin': {'ar': 'مفيش كوبونات لسه. زوّد أول كوبون من هنا (أمازون أو أي متجر) وهيظهر لكل المستخدمين.', 'en': 'No coupons yet. Add the first one (Amazon or any store) and every user will see it.'},
-  'addCoupon': {'ar': 'زوّد كوبون', 'en': 'Add coupon'},
   'postOffer': {'ar': 'نزّل عرضك', 'en': 'Post your offer'},
   'noStoreDealsYet': {'ar': 'العروض بتتحدّث كل أسبوع. جرّب كلمة تانية أو ارجع بعد شوية.', 'en': 'Offers refresh weekly. Try another word or check back later.'},
   // Time
