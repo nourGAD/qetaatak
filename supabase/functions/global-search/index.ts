@@ -356,17 +356,18 @@ async function fromSerpApi(q: string, categoryId: number | null): Promise<Produc
 // ---------------------------------------------------------------- deals
 
 /** Offers from deal/coupon and supermarket sites (DEALS_SITES, default Waffarha + Carrefour). Cached 3 days. */
-async function searchDeals(q: string, wantLive: boolean) {
+async function searchDeals(q: string, wantLive: boolean, force = false) {
   const key = `deals:${q}`;
-  const allowed = wantLive ? await canUseOutsideApi(key, 72) : "cached";
+  const allowed = force ? "ok" : wantLive ? await canUseOutsideApi(key, 72) : "cached";
   if (allowed === "ok") {
     const sites = (Deno.env.get("DEALS_SITES") ?? "waffarha.com,carrefouregypt.com").split(",").map((d) => d.trim()).filter(Boolean);
     const lists = await Promise.all(sites.map((site) => fromGoogleImages(q, site, null, true)));
     const found = lists.flat().map((p) => ({ ...p, query: key }));
     if (found.length) {
       await supabase.from("external_products").upsert(found, { onConflict: "provider,product_url" });
+      // Only remember searches that found something, so empty ones can be retried.
+      await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: found.length });
     }
-    await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: found.length });
   }
   const { data, error } = await supabase.from("external_products").select("*").eq("query", key)
     .order("updated_at", { ascending: false }).limit(60);
@@ -458,6 +459,20 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const q = normalise(String(body.q ?? ""));
     const categoryId = body.category_id ? Number(body.category_id) : null;
+    // Weekly refresh (pg_cron) of the quick offer searches so the Offers tab is never empty.
+    // Outside the daily user limit; protected by NOTIFY_SECRET.
+    if (body.kind === "deals_warm") {
+      const secret = Deno.env.get("NOTIFY_SECRET") ?? "";
+      if (!secret || req.headers.get("x-notify-secret") !== secret) {
+        return Response.json({ error: "forbidden" }, { status: 403, headers: cors });
+      }
+      const qs: string[] = Array.isArray(body.queries) && body.queries.length
+        ? body.queries.map((x: unknown) => normalise(String(x))).filter(Boolean).slice(0, 12)
+        : ["عروض", "سوبر ماركت", "مطاعم", "جيم", "صالونات وسبا", "سفر وفنادق"];
+      const counts: Record<string, number> = {};
+      for (const one of qs) counts[one] = (await searchDeals(one, true, true)).products.length;
+      return Response.json({ counts, serp: lastSerpInfo }, { headers: cors });
+    }
     if (body.kind === "deals") {
       const out = await searchDeals(normalise(String(body.q ?? "")) || "عروض", body.live !== false);
       return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });

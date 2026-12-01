@@ -13,11 +13,13 @@ import 'seller_screen.dart';
 
 /// Admin panel (only shown to admins; every action is checked again in the database).
 class AdminScreen extends StatelessWidget {
-  const AdminScreen({super.key});
+  final int initialTab;
+  const AdminScreen({super.key, this.initialTab = 0});
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
         length: 8,
+        initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
             title: Text(context.tr('adminPanel')),

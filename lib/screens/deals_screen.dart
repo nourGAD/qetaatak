@@ -9,7 +9,10 @@ import '../models.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'admin_screen.dart';
+import 'edit_listing_screen.dart';
 import 'listing_screen.dart';
+import 'shell.dart';
 
 /// Offers: promo codes (Amazon & others), offers from Waffarha / supermarkets, and offers stores post here.
 class DealsScreen extends StatelessWidget {
@@ -38,12 +41,29 @@ class _Coupons extends StatelessWidget {
   const _Coupons();
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<Coupon>>(
-        future: Repo.coupons(),
+  Widget build(BuildContext context) => FutureBuilder<(List<Coupon>, bool)>(
+        future: () async {
+          final list = await Repo.coupons();
+          final admin = list.isEmpty && ((await Repo.myProfile().catchError((_) => null))?.isAdmin ?? false);
+          return (list, admin);
+        }(),
         builder: (context, s) {
           if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-          final list = s.data ?? const [];
-          if (list.isEmpty) return EmptyState(icon: Icons.confirmation_number_outlined, text: context.tr('noCoupons'));
+          final (list, admin) = s.data ?? (const <Coupon>[], false);
+          if (list.isEmpty) {
+            return EmptyState(
+              icon: Icons.confirmation_number_outlined,
+              text: context.tr(admin ? 'noCouponsAdmin' : 'noCoupons'),
+              action: admin
+                  ? FilledButton.icon(
+                      onPressed: () => Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 6))),
+                      icon: const Icon(Icons.add),
+                      label: Text(context.tr('addCoupon')),
+                    )
+                  : null,
+            );
+          }
           return ListView.builder(
             padding: const EdgeInsets.all(12),
             itemCount: list.length,
@@ -202,7 +222,7 @@ class _StoreDealsState extends State<_StoreDeals> {
           if (_loading)
             const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
           else if (_items.isEmpty)
-            EmptyState(icon: Icons.local_offer_outlined, text: context.tr('noDeals'))
+            EmptyState(icon: Icons.local_offer_outlined, text: context.tr('noStoreDealsYet'))
           else
             GridView.builder(
               shrinkWrap: true,
@@ -218,23 +238,44 @@ class _StoreDealsState extends State<_StoreDeals> {
 
 // ---------------------------------------------------------------- offers posted in the app
 
-class _LocalOffers extends StatelessWidget {
+class _LocalOffers extends StatefulWidget {
   const _LocalOffers();
+  @override
+  State<_LocalOffers> createState() => _LocalOffersState();
+}
+
+class _LocalOffersState extends State<_LocalOffers> {
+  late Future<List<Listing>> _future = _load();
 
   Future<List<Listing>> _load() async {
     await Repo.loadLookups();
-    final deals = Repo.topCategories.where((c) => c.nameEn == 'Offers & Deals').firstOrNull;
+    final deals = _dealsCat;
     if (deals == null) return const [];
     return Repo.fetchListings(ListingFilter(categoryId: deals.id));
   }
 
+  Category? get _dealsCat => Repo.topCategories.where((c) => c.nameEn == 'Offers & Deals').firstOrNull;
+
+  Future<void> _post() async {
+    if (!await requireAuth(context) || !mounted) return;
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => EditListingScreen(initialCategoryId: _dealsCat?.id)));
+    if (mounted) setState(() => _future = _load());
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<List<Listing>>(
-        future: _load(),
+        future: _future,
         builder: (context, s) {
           if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           final list = s.data ?? const [];
-          if (list.isEmpty) return EmptyState(icon: Icons.storefront_outlined, text: context.tr('noLocalOffers'));
+          if (list.isEmpty) {
+            return EmptyState(
+              icon: Icons.storefront_outlined,
+              text: context.tr('noLocalOffers'),
+              action: FilledButton.icon(onPressed: _post, icon: const Icon(Icons.add), label: Text(context.tr('postOffer'))),
+            );
+          }
           return GridView.builder(
             padding: const EdgeInsets.all(12),
             gridDelegate: listingGridDelegate,
