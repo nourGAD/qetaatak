@@ -14,7 +14,7 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           cat > q.json <<'JSON'
-          {"query":"delete from external_search_cache where query in ('iphone 15','air fryer','tablets','samsung galaxy a55','redmi note 14','playstation 5','airpods pro','airpods 4','iphone 15 pro max','iphone 16','galaxy s25','refrigerator','jobs:accountant') returning query"}
+          {"query":"delete from external_search_cache where query in ('iphone 15','air fryer','tablets','samsung galaxy a55','redmi note 14','playstation 5','airpods pro','airpods 4','iphone 15 pro max','iphone 16','galaxy s25','refrigerator','jobs:accountant') or query like 'deals:%' returning query"}
           JSON
           curl -sS -X POST "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @q.json
@@ -34,6 +34,15 @@ jobs:
             -d '{"q":"accountant","kind":"jobs","debug":true}' -o jobs.json -w "jobs HTTP %{http_code}\n"
           jq -c '{live, limited, serp, n: (.jobs|length), sample: [.jobs[] | {title, company, location, via, posted}][0:5]}' jobs.json || head -c 600 jobs.json
           echo
+          for q in "عروض" "سوبر ماركت" "offers"; do
+            curl -sS -m 90 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
+              -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
+              -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
+              -H "Content-Type: application/json" \
+              -d "{\"q\":\"$q\",\"kind\":\"deals\",\"debug\":true}" -o deals.json -w "deals $q HTTP %{http_code}\n"
+            jq -c '{limited, error, serp, n: (.products|length), sample: [.products[] | {source, t: .title[0:50], img: (.image_url != null), u: .product_url[0:70]}][0:6]}' deals.json || head -c 800 deals.json
+            echo
+          done
           curl -sS -m 30 "https://bzwowgnodhctdygdbrip.supabase.co/rest/v1/categories?select=id,name_ar,parent_id&parent_id=is.null" \
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" -w "\nHTTP %{http_code}\n"
       - name: Check website
