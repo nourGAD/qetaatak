@@ -251,6 +251,7 @@ class Repo {
         list.cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList(),
         limited: data is Map && data['limited'] == true,
         userLimit: data is Map && data['limit_reason'] == 'user' ? (data['user_limit'] as num?)?.toInt() : null,
+        guest: data is Map && data['limit_reason'] == 'user' && data['guest'] == true,
       );
     } catch (e) {
       return StoreSearchResult(const [], error: true);

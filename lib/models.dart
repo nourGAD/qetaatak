@@ -26,8 +26,10 @@ class StoreSearchResult {
   final List<ExternalProduct> products;
   final bool limited; // daily outside-search limit reached
   final int? userLimit; // set when this person used their own daily searches
+  final bool guest; // ...and isn't logged in (logging in gives more)
   final bool error;
-  const StoreSearchResult(this.products, {this.limited = false, this.userLimit, this.error = false});
+  const StoreSearchResult(this.products,
+      {this.limited = false, this.userLimit, this.guest = false, this.error = false});
 }
 
 /// A product found in an online store (noon, Jumia, ...). Opens the store's page.

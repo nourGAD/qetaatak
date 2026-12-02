@@ -11,7 +11,9 @@ import '../widgets.dart';
 import 'otp_screens.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  /// Opens on "create account" instead of "log in".
+  final bool startWithSignup;
+  const AuthScreen({super.key, this.startWithSignup = false});
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
@@ -21,7 +23,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _signup = false;
+  late bool _signup = widget.startWithSignup;
   bool _busy = false;
   bool _obscure = true;
 
@@ -41,7 +43,10 @@ class _AuthScreenState extends State<AuthScreen> {
         final res = await db.auth.signUp(
           email: _email.text.trim(),
           password: _password.text,
-          data: {'full_name': _name.text.trim()},
+          // Name is optional: use the start of the email until they set one.
+          data: {
+            'full_name': _name.text.trim().isNotEmpty ? _name.text.trim() : _email.text.trim().split('@').first,
+          },
         );
         if (res.session == null) {
           // "Confirm email" is on: ask for the code that was emailed.
@@ -105,19 +110,30 @@ class _AuthScreenState extends State<AuthScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
             children: [
-              const Icon(Icons.settings_suggest_rounded, size: 72, color: AppColors.primary),
+              Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.asset('assets/brand/logo.png', width: 76, height: 76,
+                      errorBuilder: (_, __, ___) =>
+                          const Icon(Icons.settings_suggest_rounded, size: 72, color: AppColors.primary)),
+                ),
+              ),
               const SizedBox(height: 8),
-              Text(context.tr('appName'),
+              Text(context.tr(_signup ? 'signupTitle' : 'appName'),
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
-              Text(context.tr('loginToContinue'),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+              Text(context.tr(_signup ? 'signupSub' : 'loginToContinue'),
                   textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700)),
-              const SizedBox(height: 28),
+              const SizedBox(height: 16),
               if (_signup) ...[
+                const _Benefits(),
+                const SizedBox(height: 16),
                 TextFormField(
                   controller: _name,
-                  decoration: InputDecoration(labelText: context.tr('fullName'), prefixIcon: const Icon(Icons.person_outline)),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? context.tr('required') : null,
+                  decoration: InputDecoration(
+                    labelText: context.tr('nameOptional'),
+                    prefixIcon: const Icon(Icons.person_outline),
+                  ),
                 ),
                 const SizedBox(height: 12),
               ],
@@ -170,6 +186,9 @@ class _AuthScreenState extends State<AuthScreen> {
                 onPressed: _busy ? null : () => setState(() => _signup = !_signup),
                 child: Text(context.tr(_signup ? 'haveAccount' : 'noAccount')),
               ),
+              if (_signup)
+                Text(context.tr('signupSteps'),
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
               if (AppConfig.googleWebClientId.isNotEmpty) ...[
                 Row(children: [
                   const Expanded(child: Divider()),
@@ -187,6 +206,39 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Why create an account (shown on the sign-up form).
+class _Benefits extends StatelessWidget {
+  const _Benefits();
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (Icons.chat_bubble_outline, 'benefitChat'),
+      (Icons.add_circle_outline, 'benefitPost'),
+      (Icons.notifications_active_outlined, 'benefitAlerts'),
+      (Icons.travel_explore, 'benefitSearch'),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(children: [
+        for (final (icon, key) in items)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(children: [
+              Icon(icon, size: 20, color: AppColors.primary),
+              const SizedBox(width: 10),
+              Expanded(child: Text(context.tr(key), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+            ]),
+          ),
+      ]),
     );
   }
 }

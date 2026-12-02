@@ -6,8 +6,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'firebase_config.dart';
+import 'games/games_screen.dart';
 import 'repo.dart';
+import 'screens/auth_screen.dart';
+import 'screens/category_screen.dart';
 import 'screens/chat_screen.dart';
+import 'screens/deals_screen.dart';
+import 'screens/edit_listing_screen.dart';
+import 'screens/garage_screen.dart';
+import 'screens/jobs_screen.dart';
+import 'screens/lessons_screen.dart';
 import 'screens/listing_screen.dart';
 import 'screens/shell.dart';
 
@@ -58,9 +66,41 @@ class Push {
         _token = t;
         if (myId != null) Repo.registerDevice(t).catchError((_) {});
       });
+      // Everybody (also without an account) gets the daily news notification.
+      await fm.requestPermission();
+      await syncTopics();
       await register();
     } catch (e) {
       debugPrint('push init failed: $e');
+    }
+  }
+
+  static String _lang = 'ar';
+  static String? _subscribed; // "lang|guest" we are subscribed for
+
+  /// FCM topics: news_<lang> for everybody, guests_<lang> while logged out.
+  /// Call when the language changes and after login/logout.
+  static Future<void> syncTopics({String? lang}) async {
+    if (lang != null) _lang = lang;
+    if (!_ready) return;
+    final guest = myId == null;
+    final want = '$_lang|$guest';
+    if (_subscribed == want) return;
+    _subscribed = want;
+    try {
+      final fm = FirebaseMessaging.instance;
+      final other = _lang == 'ar' ? 'en' : 'ar';
+      await fm.subscribeToTopic('news_$_lang');
+      await fm.unsubscribeFromTopic('news_$other');
+      await fm.unsubscribeFromTopic('guests_$other');
+      if (guest) {
+        await fm.subscribeToTopic('guests_$_lang');
+      } else {
+        await fm.unsubscribeFromTopic('guests_$_lang');
+      }
+    } catch (e) {
+      _subscribed = null;
+      debugPrint('push topics failed: $e');
     }
   }
 
@@ -104,6 +144,47 @@ class Push {
       case 'home':
         nav.popUntil((r) => r.isFirst);
         Shell.current?.openHome();
+      case 'open':
+        openScreen(nav, '${data['screen'] ?? 'home'}');
+    }
+  }
+
+  /// Opens a section of the app by name (used by the daily notification and banners).
+  static Future<void> openScreen(NavigatorState nav, String screen) async {
+    Widget? page;
+    switch (screen) {
+      case 'lessons':
+        page = const LessonsScreen();
+      case 'deals':
+        page = const DealsScreen();
+      case 'jobs':
+        page = const JobsScreen();
+      case 'games':
+        page = const GamesScreen();
+      case 'garage':
+        page = myId == null ? const AuthScreen(startWithSignup: true) : const GarageScreen();
+      case 'sell':
+        page = myId == null ? const AuthScreen(startWithSignup: true) : const EditListingScreen();
+      case 'signup':
+        if (myId == null) page = const AuthScreen(startWithSignup: true);
+      default:
+        if (screen.startsWith('search:')) {
+          nav.popUntil((r) => r.isFirst);
+          Shell.current?.openSearch(query: screen.substring(7));
+          return;
+        }
+        if (screen.startsWith('category:')) {
+          await Repo.loadLookups().catchError((_) {});
+          final c = Repo.category(int.tryParse(screen.substring(9)));
+          if (c != null) page = CategoryScreen(category: c);
+        }
+    }
+    nav.popUntil((r) => r.isFirst);
+    if (page == null) {
+      Shell.current?.openHome();
+    } else {
+      final p = page;
+      nav.push(MaterialPageRoute(builder: (_) => p));
     }
   }
 }

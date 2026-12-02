@@ -1,0 +1,15 @@
+# Sign-up settings (run by hand): 6-digit email code instead of 8.
+name: Auth settings
+on:
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update auth config
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          curl -sS -X PATCH "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            -d '{"mailer_otp_length":6}' | jq -c '{mailer_otp_length, mailer_autoconfirm}'

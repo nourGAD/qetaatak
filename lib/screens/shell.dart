@@ -51,6 +51,7 @@ class ShellState extends State<Shell> {
       if (mounted) setState(() {});
       _touch();
       if (e.event == AuthChangeEvent.signedIn) Push.register();
+      Push.syncTopics();
     });
   }
 
@@ -64,6 +65,7 @@ class ShellState extends State<Shell> {
     if (code != _lastLocale) {
       _lastLocale = code;
       _touch();
+      Push.syncTopics(lang: code);
     }
   }
 

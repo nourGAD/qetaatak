@@ -5,6 +5,7 @@ import 'l10n/strings.dart';
 import 'compare_sheet.dart';
 import 'models.dart';
 import 'repo.dart';
+import 'screens/shell.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -422,6 +423,7 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
   List<ExternalProduct> _products = const [];
   bool _loading = false, _liveDone = false, _limited = false, _error = false;
   int? _userLimit;
+  bool _guest = false;
 
   @override
   void initState() {
@@ -450,6 +452,7 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
       if (live) _liveDone = true;
       _limited = r.limited;
       _userLimit = r.userLimit;
+      _guest = r.guest;
       _error = r.error;
     });
   }
@@ -460,7 +463,7 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
         ? context.tr('storesError')
         : _limited
             ? (_userLimit != null
-                ? context.tr('storesUserLimit', args: {'n': '$_userLimit'})
+                ? context.tr(_guest ? 'storesGuestLimit' : 'storesUserLimit', args: {'n': '$_userLimit'})
                 : context.tr('storesLimit'))
             : (_liveDone && _products.isEmpty)
                 ? context.tr('storesNone')
@@ -481,6 +484,16 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Text(note, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
+        ),
+      if (_limited && _guest && myId == null)
+        Center(
+          child: FilledButton.tonalIcon(
+            onPressed: () async {
+              if (await requireAuth(context) && mounted) _load(live: true);
+            },
+            icon: const Icon(Icons.person_add_alt_1),
+            label: Text(context.tr('signupFree')),
+          ),
         ),
     ]);
   }

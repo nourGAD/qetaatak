@@ -825,6 +825,7 @@ class _ToolsState extends State<_Tools> {
             label: Text(context.tr('sendToAll')),
           ),
         ]),
+        _card(context.tr('dailyPushes'), Icons.notifications_active_outlined, const [_DailyPushes()]),
         _card(context.tr('blockedWords'), Icons.block, [
           Text(context.tr('blockedWordsHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
           const SizedBox(height: 8),
@@ -1230,4 +1231,158 @@ class _CouponEditorState extends State<_CouponEditor> {
           ]),
         ),
       );
+}
+
+/// The daily notification messages: they go out one per day, in turn (17:00 Cairo).
+class _DailyPushes extends StatefulWidget {
+  const _DailyPushes();
+  @override
+  State<_DailyPushes> createState() => _DailyPushesState();
+}
+
+class _DailyPushesState extends State<_DailyPushes> {
+  List<Map<String, dynamic>>? _rows;
+
+  static const _actions = ['home', 'sell', 'deals', 'lessons', 'jobs', 'games', 'garage', 'signup'];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await db.from('daily_pushes').select().order('audience').order('sort');
+      if (mounted) setState(() => _rows = (r as List).cast<Map<String, dynamic>>());
+    } catch (_) {
+      if (mounted) setState(() => _rows = const []);
+    }
+  }
+
+  Future<void> _edit([Map<String, dynamic>? row]) async {
+    final title = TextEditingController(text: row?['title_ar'] as String? ?? '');
+    final body = TextEditingController(text: row?['body_ar'] as String? ?? '');
+    var audience = row?['audience'] as String? ?? 'all';
+    var action = row?['action'] as String? ?? 'home';
+    if (!_actions.contains(action)) action = 'home';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(context.tr('dailyPushes')),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SegmentedButton<String>(
+                segments: [
+                  ButtonSegment(value: 'all', label: Text(context.tr('dp_all'))),
+                  ButtonSegment(value: 'guests', label: Text(context.tr('dp_guests'))),
+                ],
+                selected: {audience},
+                onSelectionChanged: (v) => set(() => audience = v.first),
+              ),
+              const SizedBox(height: 8),
+              TextField(controller: title, maxLength: 60, decoration: InputDecoration(labelText: context.tr('notifTitle'))),
+              TextField(
+                  controller: body,
+                  maxLength: 200,
+                  maxLines: 3,
+                  decoration: InputDecoration(labelText: context.tr('notifBody'))),
+              DropdownButtonFormField<String>(
+                initialValue: action,
+                decoration: InputDecoration(labelText: context.tr('dp_opens')),
+                items: [for (final a in _actions) DropdownMenuItem(value: a, child: Text(context.tr('dpa_$a')))],
+                onChanged: (v) => action = v ?? 'home',
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.tr('cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.tr('save'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || title.text.trim().isEmpty || body.text.trim().isEmpty) return;
+    final data = {
+      'audience': audience,
+      'title_ar': title.text.trim(),
+      'body_ar': body.text.trim(),
+      'action': action,
+      // The Arabic text is used on English phones too.
+      'title_en': null,
+      'body_en': null,
+    };
+    try {
+      if (row == null) {
+        await db.from('daily_pushes').insert(data);
+      } else {
+        await db.from('daily_pushes').update(data).eq('id', row['id'] as int);
+      }
+      _load();
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    }
+  }
+
+  Future<void> _sendNow() async {
+    if (!await _confirm(context, context.tr('dp_sendNowConfirm'))) return;
+    try {
+      await db.rpc('admin_send_daily_push');
+      if (mounted) showSnack(context, context.tr('broadcastSent'));
+      Future.delayed(const Duration(seconds: 4), _load);
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _rows;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(context.tr('dp_hint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+      const SizedBox(height: 8),
+      if (rows == null)
+        const Center(child: CircularProgressIndicator())
+      else
+        for (final r in rows)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: Switch(
+              value: r['active'] == true,
+              onChanged: (v) async {
+                await db.from('daily_pushes').update({'active': v}).eq('id', r['id'] as int);
+                _load();
+              },
+            ),
+            title: Text('${r['audience'] == 'guests' ? '👋 ' : ''}${r['title_ar']}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(
+              '${r['body_ar']}\n${context.tr('dp_sent', args: {'n': '${r['sent_count'] ?? 0}'})}',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => _edit(r),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () async {
+                if (!await _confirm(context, context.tr('deleteConfirm'))) return;
+                await db.from('daily_pushes').delete().eq('id', r['id'] as int);
+                _load();
+              },
+            ),
+          ),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(
+          child: OutlinedButton.icon(onPressed: _edit, icon: const Icon(Icons.add), label: Text(context.tr('dp_add'))),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FilledButton.icon(onPressed: _sendNow, icon: const Icon(Icons.send), label: Text(context.tr('dp_sendNow'))),
+        ),
+      ]),
+    ]);
+  }
 }

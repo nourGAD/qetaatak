@@ -428,6 +428,76 @@ async function cleanupPhotos() {
   return { removed: names.length };
 }
 
+/** Push to an FCM topic condition, e.g. "'news_ar' in topics". */
+async function sendTopic(condition: string, title: string, body: string, data: Record<string, string>): Promise<boolean> {
+  const sa = serviceAccount();
+  if (!sa) return false;
+  const access = await fcmAccessToken(sa);
+  if (!access) return false;
+  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      message: {
+        condition,
+        notification: { title, body },
+        data,
+        android: { priority: "high", notification: { sound: "default", channel_id: "qetaatak_default" } },
+      },
+    }),
+  });
+  if (!res.ok) console.error("FCM topic error", condition, res.status, await res.text());
+  return res.ok;
+}
+
+type DailyPush = { id: number; title_ar: string; body_ar: string; title_en: string | null; body_en: string | null; action: string };
+
+/** The next message of an audience: the one sent longest ago (never-sent first). */
+async function nextDaily(audience: "all" | "guests"): Promise<DailyPush | null> {
+  const { data } = await supabase.from("daily_pushes")
+    .select("id, title_ar, body_ar, title_en, body_en, action")
+    .eq("active", true).eq("audience", audience)
+    .order("last_sent_at", { ascending: true, nullsFirst: true }).order("sort").limit(1);
+  return (data?.[0] as DailyPush) ?? null;
+}
+
+async function markSent(m: DailyPush) {
+  const { data } = await supabase.from("daily_pushes").select("sent_count").eq("id", m.id).maybeSingle();
+  await supabase.from("daily_pushes")
+    .update({ last_sent_at: new Date().toISOString(), sent_count: (data?.sent_count ?? 0) + 1 }).eq("id", m.id);
+}
+
+/** Pushes m in Arabic and English to the given topic conditions ({lang} is replaced). */
+async function pushBoth(m: DailyPush, condition: string) {
+  const data = { type: "open", screen: m.action };
+  const ar = await sendTopic(condition.replaceAll("{lang}", "ar"), m.title_ar, m.body_ar, data);
+  const en = await sendTopic(condition.replaceAll("{lang}", "en"), m.title_en || m.title_ar, m.body_en || m.body_ar, data);
+  return ar || en;
+}
+
+/**
+ * One notification a day for everybody with the app (logged in or not).
+ * Every other day, logged-out people get an "create an account" message instead.
+ */
+async function dailyPush() {
+  const day = Math.floor(Date.now() / 86_400_000);
+  const all = await nextDaily("all");
+  const guest = day % 2 === 0 ? await nextDaily("guests") : null;
+  const out: Record<string, unknown> = {};
+  if (guest) {
+    out.guests = await pushBoth(guest, "'guests_{lang}' in topics");
+    if (out.guests) await markSent(guest);
+    if (all) {
+      out.all = await pushBoth(all, "'news_{lang}' in topics && !('guests_{lang}' in topics)");
+      if (out.all) await markSent(all);
+    }
+  } else if (all) {
+    out.all = await pushBoth(all, "'news_{lang}' in topics");
+    if (out.all) await markSent(all);
+  }
+  return out;
+}
+
 /** Admin message to everybody with the app. */
 async function broadcast(title: string, body: string) {
   const { data } = await supabase.from("device_tokens").select("user_id");
@@ -475,6 +545,9 @@ Deno.serve(async (req) => {
         break;
       case "broadcast":
         result = await broadcast(String(body.title ?? ""), String(body.body ?? ""));
+        break;
+      case "daily_push":
+        result = await dailyPush();
         break;
       case "daily_tips":
         result = await dailyTips();

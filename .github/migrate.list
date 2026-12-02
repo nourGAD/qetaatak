@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-019_app_analytics_search_quota.sql
+020_daily_push.sql

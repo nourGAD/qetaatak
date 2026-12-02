@@ -29,6 +29,8 @@ const SERPER_KEY = Deno.env.get("SERPER_API_KEY") ?? "";
 const DAILY_LIMIT = Number(Deno.env.get("DAILY_LIMIT") ?? (SERPER_KEY ? "30" : "20"));
 // New online searches one person (account, or device when logged out) can start per day.
 const USER_DAILY_LIMIT = Number(Deno.env.get("USER_DAILY_LIMIT") ?? "10");
+// Same, for people who aren't logged in (counted per device).
+const GUEST_DAILY_LIMIT = Number(Deno.env.get("GUEST_DAILY_LIMIT") ?? "6");
 const CACHE_HOURS = Number(Deno.env.get("CACHE_HOURS") ?? "72");
 
 const cors = {
@@ -213,6 +215,8 @@ const SITES: Record<string, string> = {
   "raneen.com": "Raneen",
   "carrefouregypt.com": "Carrefour",
   "waffarha.com": "وفرها Waffarha",
+  "talabat.com": "طلبات Talabat",
+  "breadfast.com": "Breadfast",
   "spinneys-egypt.com": "Spinneys",
   "hyperone.com.eg": "HyperOne",
   "amazon.eg": "Amazon.eg",
@@ -486,7 +490,7 @@ async function searchDeals(q: string, wantLive: boolean, force = false) {
   const key = `deals:${q}`;
   const allowed = force ? "ok" : wantLive ? await canUseOutsideApi(key, 72) : "cached";
   if (allowed === "ok") {
-    const sites = (Deno.env.get("DEALS_SITES") ?? "waffarha.com,carrefouregypt.com").split(",").map((d) => d.trim()).filter(Boolean);
+    const sites = (Deno.env.get("DEALS_SITES") ?? "waffarha.com,carrefouregypt.com,talabat.com").split(",").map((d) => d.trim()).filter(Boolean);
     const lists = await Promise.all(sites.map((site) => fromGoogleImages(q, site, null, true)));
     const found = lists.flat().map((p) => ({ ...p, query: key }));
     if (found.length) {
@@ -592,11 +596,15 @@ async function whoIsAsking(req: Request, body: Record<string, unknown>): Promise
   return `ip:${ip || "unknown"}`;
 }
 
-/** One more new online search for this person today? (USER_DAILY_LIMIT, 0 = no limit) */
+let lastLimit = USER_DAILY_LIMIT;
+
+/** One more new online search for this person today? (USER_DAILY_LIMIT / GUEST_DAILY_LIMIT, 0 = no limit) */
 async function userMaySearch(req: Request, body: Record<string, unknown>): Promise<boolean> {
-  if (USER_DAILY_LIMIT <= 0) return true;
   const key = await whoIsAsking(req, body);
-  const { data, error } = await supabase.rpc("take_search_quota", { p_key: key, p_limit: USER_DAILY_LIMIT });
+  const limit = key.startsWith("u:") ? USER_DAILY_LIMIT : GUEST_DAILY_LIMIT;
+  lastLimit = limit;
+  if (limit <= 0) return true;
+  const { data, error } = await supabase.rpc("take_search_quota", { p_key: key, p_limit: limit });
   if (error) {
     console.error("quota check failed", error.message);
     return true; // don't block people because of our own error
@@ -633,7 +641,7 @@ Deno.serve(async (req) => {
         userLimit = true;
       }
       const out = await searchDeals(dq, live);
-      const res = userLimit ? { ...out, limited: true, limit_reason: "user", user_limit: USER_DAILY_LIMIT } : out;
+      const res = userLimit ? { ...out, limited: true, limit_reason: "user", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : out;
       return Response.json(body.debug ? { ...res, serp: lastSerpInfo } : res, { headers: cors });
     }
     if (body.kind === "jobs") {
@@ -675,7 +683,7 @@ Deno.serve(async (req) => {
     const products = await fromDatabase(q, categoryId, browse);
     const out = {
       products, live, limited: allowed === "limit",
-      ...(allowed === "limit" ? { limit_reason: userLimit ? "user" : "daily", user_limit: USER_DAILY_LIMIT } : {}),
+      ...(allowed === "limit" ? { limit_reason: userLimit ? "user" : "daily", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : {}),
     };
     return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });
   } catch (e) {
