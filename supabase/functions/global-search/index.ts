@@ -472,7 +472,7 @@ async function fromSerpApi(q: string, categoryId: number | null): Promise<Produc
   const lists = await Promise.all([
     sources.includes("amazon") ? fromAmazon(q, categoryId) : Promise.resolve([]),
     sources.includes("google") ? fromGoogle(q, categoryId) : Promise.resolve([]),
-    SERPER_KEY && (Deno.env.get("SHOPPING") ?? "on") === "on" ? fromShopping(q, categoryId) : Promise.resolve([]),
+    SERPER_KEY && (Deno.env.get("SHOPPING") ?? "off") === "on" ? fromShopping(q, categoryId) : Promise.resolve([]),
   ]);
   const all = lists.flat();
   lastSerpInfo.count = all.length;
