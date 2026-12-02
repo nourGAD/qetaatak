@@ -25,6 +25,12 @@ jobs:
           curl -sS -X POST "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @d.json
           echo
+      - name: Auth settings
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          curl -sS "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -c '{mailer_autoconfirm, external_google_enabled, google_client: (.external_google_client_id != null and .external_google_client_id != ""), external_phone_enabled, smtp_host, mailer_otp_length, rate_limit_email_sent, disable_signup}'
       - name: Call global-search
         run: |
           curl -sS -m 60 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
