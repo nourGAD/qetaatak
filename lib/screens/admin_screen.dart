@@ -108,6 +108,14 @@ class _Stats extends StatelessWidget {
   const _Stats();
 
   static const _items = <(String, IconData)>[
+    ('devices_today', Icons.phone_iphone),
+    ('opens_today', Icons.open_in_new),
+    ('installs_today', Icons.download_outlined),
+    ('installs_7d', Icons.download_for_offline_outlined),
+    ('devices_total', Icons.devices_other_outlined),
+    ('searches_today', Icons.search),
+    ('searchers_today', Icons.person_search_outlined),
+    ('online_searches_today', Icons.travel_explore),
     ('users', Icons.people_alt_outlined),
     ('new_users_7d', Icons.person_add_alt),
     ('active_today', Icons.bolt),
@@ -129,21 +137,24 @@ class _Stats extends StatelessWidget {
     ('messages_7d', Icons.chat_bubble_outline),
   ];
 
-  static Future<(Map<String, dynamic>, List<Map<String, dynamic>>, List<Map<String, dynamic>>)> _load() async {
-    final r = await Future.wait([Repo.adminStats(), Repo.adminDaily(14), Repo.adminTopCategories()]);
+  static Future<
+      (Map<String, dynamic>, List<Map<String, dynamic>>, List<Map<String, dynamic>>, List<Map<String, dynamic>>)> _load() async {
+    final r = await Future.wait(
+        [Repo.adminStats(), Repo.adminDaily(14), Repo.adminTopCategories(), Repo.adminTopSearches(1)]);
     return (
       r[0] as Map<String, dynamic>,
       r[1] as List<Map<String, dynamic>>,
       r[2] as List<Map<String, dynamic>>,
+      r[3] as List<Map<String, dynamic>>,
     );
   }
 
   @override
-  Widget build(BuildContext context) =>
-      _Loader<(Map<String, dynamic>, List<Map<String, dynamic>>, List<Map<String, dynamic>>)>(
+  Widget build(BuildContext context) => _Loader<
+          (Map<String, dynamic>, List<Map<String, dynamic>>, List<Map<String, dynamic>>, List<Map<String, dynamic>>)>(
         load: _load,
         builder: (context, data, _) {
-          final (s, daily, top) = data;
+          final (s, daily, top, searches) = data;
           return CustomScrollView(slivers: [
             SliverPadding(
               padding: const EdgeInsets.all(12),
@@ -175,6 +186,29 @@ class _Stats extends StatelessWidget {
               ),
             ),
             SliverToBoxAdapter(child: _DailyChart(daily)),
+            SliverToBoxAdapter(
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(context.tr('topSearchesToday'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  if (searches.isEmpty)
+                    Text(context.tr('noSearchesYet'), style: TextStyle(color: Colors.grey.shade600, fontSize: 13))
+                  else
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      for (final t in searches)
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text('${t['query']}  ·  ${t['n']}', style: const TextStyle(fontSize: 12)),
+                        ),
+                    ]),
+                  const SizedBox(height: 8),
+                  Text(context.tr('installsNote'), style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                ]),
+              ),
+            ),
             if (top.isNotEmpty)
               SliverToBoxAdapter(
                 child: Container(
@@ -224,7 +258,7 @@ class _DailyChart extends StatefulWidget {
 }
 
 class _DailyChartState extends State<_DailyChart> {
-  String _metric = 'listings';
+  String _metric = 'opens';
 
   @override
   Widget build(BuildContext context) {
@@ -244,7 +278,7 @@ class _DailyChartState extends State<_DailyChart> {
         ]),
         const SizedBox(height: 8),
         Wrap(spacing: 6, children: [
-          for (final m in const ['listings', 'users', 'messages'])
+          for (final m in const ['opens', 'installs', 'searches', 'listings', 'users', 'messages'])
             Pill(label: context.tr('chart_$m'), selected: _metric == m, onTap: () => setState(() => _metric = m)),
         ]),
         const SizedBox(height: 12),

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
+import 'analytics.dart';
 import 'models.dart';
 
 SupabaseClient get db => Supabase.instance.client;
@@ -242,12 +243,14 @@ class Repo {
         if (categoryId != null) 'category_id': categoryId,
         if (browse) 'kind': 'category',
         'live': live,
+        'device': Analytics.deviceId,
       });
       final data = res.data;
       final list = (data is Map ? data['products'] : null) as List? ?? const [];
       return StoreSearchResult(
         list.cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList(),
         limited: data is Map && data['limited'] == true,
+        userLimit: data is Map && data['limit_reason'] == 'user' ? (data['user_limit'] as num?)?.toInt() : null,
       );
     } catch (e) {
       return StoreSearchResult(const [], error: true);
@@ -585,10 +588,16 @@ class Repo {
   }
 
   static Future<void> trackSearch(String? query, int? categoryId) async {
-    if (myId == null) return;
     try {
-      await db.rpc('track_search', params: {'p_query': query ?? '', 'p_category_id': categoryId});
-    } catch (_) {}
+      await db.rpc('log_search',
+          params: {'p_device': Analytics.deviceId, 'p_query': query ?? '', 'p_category_id': categoryId});
+    } catch (_) {
+      // Older database without log_search.
+      if (myId == null) return;
+      try {
+        await db.rpc('track_search', params: {'p_query': query ?? '', 'p_category_id': categoryId});
+      } catch (_) {}
+    }
   }
 
   /// New listings in the categories this user looked at recently.
@@ -665,6 +674,14 @@ class Repo {
 
   static Future<List<Map<String, dynamic>>> adminDaily([int days = 14]) async =>
       ((await db.rpc('admin_daily', params: {'p_days': days})) as List).cast<Map<String, dynamic>>();
+
+  static Future<List<Map<String, dynamic>>> adminTopSearches([int days = 1]) async {
+    try {
+      return ((await db.rpc('admin_top_searches', params: {'p_days': days})) as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
 
   static Future<List<Map<String, dynamic>>> adminTopCategories() async =>
       ((await db.rpc('admin_top_categories')) as List).cast<Map<String, dynamic>>();
@@ -908,7 +925,8 @@ class Repo {
 
   /// Offers from Waffarha / supermarkets (saved results; live=true searches again, max once every 3 days).
   static Future<List<ExternalProduct>> storeDeals(String query, {bool live = false}) async {
-    final res = await db.functions.invoke('global-search', body: {'q': query, 'kind': 'deals', 'live': live});
+    final res = await db.functions
+        .invoke('global-search', body: {'q': query, 'kind': 'deals', 'live': live, 'device': Analytics.deviceId});
     final data = (res.data as Map).cast<String, dynamic>();
     return ((data['products'] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
   }

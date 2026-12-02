@@ -5,13 +5,14 @@
 //
 // Sources:
 //   1. Products already in external_products (affiliate feeds you import, or earlier searches)
-//   2. Google Shopping results through SerpApi, when SERPAPI_KEY is set.
+//   2. Google (Serper.dev, SERPER_API_KEY) and SerpApi (SERPAPI_KEY, backup + Amazon + Jobs).
 //      Every search is cached for CACHE_HOURS and there is a DAILY_LIMIT, so the
 //      free SerpApi plan (250 searches/month) isn't used up.
 //
 // Secrets (Edge Functions → Secrets):
 //   SERPAPI_KEY   (optional — without it only imported products are returned)
-//   DAILY_LIMIT   (optional, default 8 new outside searches per day)
+//   DAILY_LIMIT   (optional, default 30 with Serper / 20 without: new outside searches per day)
+//   USER_DAILY_LIMIT (optional, default 10 new outside searches per person per day; 0 = off)
 //   CACHE_HOURS   (optional, default 72)
 // Deploy with "Verify JWT" OFF (the app calls it with the publishable key).
 
@@ -22,7 +23,12 @@ const supabase = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
 const SERPAPI_KEY = Deno.env.get("SERPAPI_KEY") ?? "";
-const DAILY_LIMIT = Number(Deno.env.get("DAILY_LIMIT") ?? "20");
+// Serper.dev (much cheaper than SerpApi) is used first for Google web/images; SerpApi is the backup
+// and is still used for the Amazon and Google Jobs engines.
+const SERPER_KEY = Deno.env.get("SERPER_API_KEY") ?? "";
+const DAILY_LIMIT = Number(Deno.env.get("DAILY_LIMIT") ?? (SERPER_KEY ? "30" : "20"));
+// New online searches one person (account, or device when logged out) can start per day.
+const USER_DAILY_LIMIT = Number(Deno.env.get("USER_DAILY_LIMIT") ?? "10");
 const CACHE_HOURS = Number(Deno.env.get("CACHE_HOURS") ?? "72");
 
 const cors = {
@@ -106,7 +112,53 @@ function withAffiliate(link: string): string {
 
 let lastSerpInfo: Record<string, unknown> = {};
 
+/**
+ * Google web / images: Serper.dev first, SerpApi if Serper isn't set or fails.
+ * The answer always has SerpApi's shape (organic_results / images_results).
+ * Other engines (amazon, google_jobs) go to SerpApi only.
+ */
 async function serp(params: Record<string, string>) {
+  if (SERPER_KEY && (params.engine === "google" || params.engine === "google_images")) {
+    const json = await serper(params.engine === "google" ? "search" : "images", params.q);
+    if (json) return json;
+  }
+  if (!SERPAPI_KEY) return null;
+  return await serpApi(params);
+}
+
+async function serper(kind: "search" | "images" | "shopping", q: string) {
+  try {
+    const res = await fetch(`https://google.serper.dev/${kind}`, {
+      method: "POST",
+      headers: { "X-API-KEY": SERPER_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ q, gl: "eg", hl: kind === "shopping" ? "ar" : "en", num: 10 }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const json = await res.json().catch(() => ({}));
+    const info = (lastSerpInfo.serper ??= {} as Record<string, unknown>) as Record<string, unknown>;
+    info[kind] = res.ok ? "ok" : `${res.status} ${json.message ?? ""}`.trim();
+    if (!res.ok) {
+      console.error("Serper error", kind, res.status, json.message);
+      return null;
+    }
+    // deno-lint-ignore no-explicit-any
+    const j = json as any;
+    if (kind === "search") {
+      return { organic_results: (j.organic ?? []).map((r: any) => ({ title: r.title, link: r.link, snippet: r.snippet,
+        displayed_link: r.link, thumbnail: r.imageUrl ?? null, rich_snippet: {} })) };
+    }
+    if (kind === "images") {
+      return { images_results: (j.images ?? []).map((r: any) => ({ title: r.title, link: r.link,
+        thumbnail: r.thumbnailUrl ?? r.imageUrl, original: r.imageUrl })) };
+    }
+    return j;
+  } catch (e) {
+    console.error("Serper failed", kind, e);
+    return null;
+  }
+}
+
+async function serpApi(params: Record<string, string>) {
   const url = new URL("https://serpapi.com/search.json");
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   url.searchParams.set("api_key", SERPAPI_KEY);
@@ -124,8 +176,11 @@ const num = (v: unknown) => (typeof v === "number" ? v : null);
 
 /** Amazon Egypt: prices in EGP with star ratings. */
 async function fromAmazon(q: string, categoryId: number | null): Promise<Product[]> {
-  const json = await serp({ engine: "amazon", k: q, amazon_domain: Deno.env.get("AMAZON_DOMAIN") ?? "amazon.eg" });
-  if (!json) return [];
+  const json = SERPAPI_KEY
+    ? await serpApi({ engine: "amazon", k: q, amazon_domain: Deno.env.get("AMAZON_DOMAIN") ?? "amazon.eg" })
+    : null;
+  // SerpApi out of searches (or not set): Amazon products through Google Images.
+  if (!json) return SERPER_KEY ? await fromGoogleImages(q, "amazon.eg", categoryId) : [];
   const tag = Deno.env.get("AMAZON_TAG")?.trim(); // affiliate tag
   return ((json.organic_results ?? []) as Record<string, unknown>[])
     .map((r): Product | null => {
@@ -160,7 +215,51 @@ const SITES: Record<string, string> = {
   "waffarha.com": "وفرها Waffarha",
   "spinneys-egypt.com": "Spinneys",
   "hyperone.com.eg": "HyperOne",
+  "amazon.eg": "Amazon.eg",
+  "namshi.com": "Namshi",
+  "homzmart.com": "Homzmart",
+  "hatla2ee.com": "Hatla2ee",
+  "aqarmap.com.eg": "Aqarmap",
+  "propertyfinder.eg": "Property Finder",
 };
+
+/** Which stores to look in, by the top category of the search (each store = 1 search). */
+const BASE_SITES = ["noon.com", "jumia.com.eg", "dubizzle.com.eg"];
+const EXTRA_SITES: Record<string, string[]> = {
+  "": ["btech.com", "2b.com.eg"], // search from home, no category
+  "Mobiles & Electronics": ["btech.com", "2b.com.eg", "raneen.com"],
+  "Home Appliances": ["btech.com", "2b.com.eg", "raneen.com"],
+  "Furniture & Home": ["homzmart.com", "raneen.com"],
+  "Fashion": ["namshi.com"],
+  "Watches & Jewelry": ["namshi.com"],
+  "Beauty & Personal Care": ["namshi.com"],
+  "Kids & Baby": ["namshi.com"],
+  "Offers & Deals": ["carrefouregypt.com"],
+};
+// Only these stores for categories where the big shops don't sell.
+const ONLY_SITES: Record<string, string[]> = {
+  "Vehicles": ["dubizzle.com.eg", "hatla2ee.com"],
+  "Real Estate": ["dubizzle.com.eg", "aqarmap.com.eg", "propertyfinder.eg"],
+};
+
+async function rootCategoryName(categoryId: number | null): Promise<string> {
+  let id = categoryId;
+  for (let i = 0; id && i < 5; i++) {
+    const { data } = await supabase.from("categories").select("parent_id, name_en").eq("id", id).maybeSingle();
+    if (!data) return "";
+    if (!data.parent_id) return data.name_en ?? "";
+    id = data.parent_id;
+  }
+  return "";
+}
+
+async function sitesFor(categoryId: number | null): Promise<string[]> {
+  const env = Deno.env.get("GOOGLE_SITES");
+  if (env) return env.split(",").map((d) => d.trim()).filter(Boolean);
+  const root = await rootCategoryName(categoryId);
+  if (ONLY_SITES[root]) return ONLY_SITES[root];
+  return [...BASE_SITES, ...(EXTRA_SITES[root] ?? (categoryId ? [] : EXTRA_SITES[""]))];
+}
 
 function siteName(link: string): string | null {
   let host: string;
@@ -237,6 +336,7 @@ function isProductPage(source: string, link: string): boolean {
   if (source === "noon") return /\/p\/?(\?|$)|\/p\//.test(link);
   if (source === "Dubizzle (OLX)" || source === "OLX") return /\/ad\//.test(link);
   if (source === "Jumia") return /\.html(\?|$)/.test(link) && !/\/catalog\//.test(link);
+  if (source === "Amazon.eg") return /\/dp\/|\/gp\/product\//.test(link);
   return true;
 }
 
@@ -329,7 +429,8 @@ async function fromGoogleImages(q: string, site: string, categoryId: number | nu
 
 /** Google results from Egyptian stores (GOOGLE_SITES, default noon + Dubizzle (OLX); each site = 1 search). */
 async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
-  const sites = (Deno.env.get("GOOGLE_SITES") ?? "noon.com,jumia.com.eg,dubizzle.com.eg").split(",").map((d) => d.trim()).filter(Boolean);
+  const sites = await sitesFor(categoryId);
+  lastSerpInfo.sites = sites;
   // GOOGLE_MODE=images (default): Google Images → every product has a photo.
   // GOOGLE_MODE=web: normal results (sometimes with a price, often without a photo).
   if ((Deno.env.get("GOOGLE_MODE") ?? "images") === "images") {
@@ -340,6 +441,30 @@ async function fromGoogle(q: string, categoryId: number | null): Promise<Product
   return await refine(lists.flat());
 }
 
+/** Google Shopping (Serper): one search that returns many Egyptian stores with prices. */
+async function fromShopping(q: string, categoryId: number | null): Promise<Product[]> {
+  const json = await serper("shopping", q);
+  // deno-lint-ignore no-explicit-any
+  const items = (json?.shopping ?? []) as any[];
+  const seen = new Set<string>();
+  const out = items.map((r): Product | null => {
+    const link = r.link as string | undefined;
+    if (!link || !r.title || seen.has(link)) return null;
+    seen.add(link);
+    const source = siteName(link) ?? (r.source ? String(r.source).slice(0, 40) : null);
+    if (!source) return null;
+    const price = typeof r.price === "number" ? r.price : findPrice(String(r.price ?? "")) ??
+      (Number(String(r.price ?? "").replace(/[^\d.]/g, "")) || null);
+    return {
+      provider: "serpapi", source, title: String(r.title), price, currency: "EGP",
+      image_url: r.imageUrl ?? null, product_url: withAffiliate(link), rating: num(r.rating),
+      reviews_count: num(r.ratingCount), category_id: categoryId, query: normalise(q),
+    };
+  }).filter((p): p is Product => p !== null).slice(0, 20);
+  lastSerpInfo.shopping = { in: items.length, kept: out.length, sources: [...new Set(out.map((p) => p.source))].slice(0, 15) };
+  return out;
+}
+
 /** Searches every enabled source at once (SERPAPI_SOURCES, default "amazon,google"). */
 async function fromSerpApi(q: string, categoryId: number | null): Promise<Product[]> {
   const sources = (Deno.env.get("SERPAPI_SOURCES") ?? "amazon,google").split(",").map((s) => s.trim());
@@ -347,6 +472,7 @@ async function fromSerpApi(q: string, categoryId: number | null): Promise<Produc
   const lists = await Promise.all([
     sources.includes("amazon") ? fromAmazon(q, categoryId) : Promise.resolve([]),
     sources.includes("google") ? fromGoogle(q, categoryId) : Promise.resolve([]),
+    SERPER_KEY && (Deno.env.get("SHOPPING") ?? "on") === "on" ? fromShopping(q, categoryId) : Promise.resolve([]),
   ]);
   const all = lists.flat();
   lastSerpInfo.count = all.length;
@@ -441,7 +567,7 @@ async function searchJobs(q: string, wantLive: boolean) {
 
 /** "ok" = call the outside API; "cached" = fresh results already saved; "limit" = daily cap reached. */
 async function canUseOutsideApi(q: string, cacheHours: number): Promise<"ok" | "cached" | "limit" | "off"> {
-  if (!SERPAPI_KEY) return "off";
+  if (!SERPAPI_KEY && !SERPER_KEY) return "off";
   const { data: cached } = await supabase.from("external_search_cache")
     .select("fetched_at").eq("query", q).maybeSingle();
   if (cached && Date.now() - new Date(cached.fetched_at).getTime() < cacheHours * 3600_000) {
@@ -451,6 +577,31 @@ async function canUseOutsideApi(q: string, cacheHours: number): Promise<"ok" | "
   const { count } = await supabase.from("external_search_cache")
     .select("query", { count: "exact", head: true }).gte("fetched_at", since);
   return (count ?? 0) < DAILY_LIMIT ? "ok" : "limit";
+}
+
+/** Who is searching: the account if logged in, else the app's device id, else the IP address. */
+async function whoIsAsking(req: Request, body: Record<string, unknown>): Promise<string> {
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (token.split(".").length === 3) {
+    const { data } = await supabase.auth.getUser(token).catch(() => ({ data: { user: null } }));
+    if (data?.user) return `u:${data.user.id}`;
+  }
+  const device = String(body.device ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+  if (device) return `d:${device}`;
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  return `ip:${ip || "unknown"}`;
+}
+
+/** One more new online search for this person today? (USER_DAILY_LIMIT, 0 = no limit) */
+async function userMaySearch(req: Request, body: Record<string, unknown>): Promise<boolean> {
+  if (USER_DAILY_LIMIT <= 0) return true;
+  const key = await whoIsAsking(req, body);
+  const { data, error } = await supabase.rpc("take_search_quota", { p_key: key, p_limit: USER_DAILY_LIMIT });
+  if (error) {
+    console.error("quota check failed", error.message);
+    return true; // don't block people because of our own error
+  }
+  return data === true;
 }
 
 Deno.serve(async (req) => {
@@ -474,8 +625,16 @@ Deno.serve(async (req) => {
       return Response.json({ counts, serp: lastSerpInfo }, { headers: cors });
     }
     if (body.kind === "deals") {
-      const out = await searchDeals(normalise(String(body.q ?? "")) || "عروض", body.live !== false);
-      return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });
+      const dq = normalise(String(body.q ?? "")) || "عروض";
+      let live = body.live !== false;
+      let userLimit = false;
+      if (live && (await canUseOutsideApi(`deals:${dq}`, 72)) === "ok" && !(await userMaySearch(req, body))) {
+        live = false;
+        userLimit = true;
+      }
+      const out = await searchDeals(dq, live);
+      const res = userLimit ? { ...out, limited: true, limit_reason: "user", user_limit: USER_DAILY_LIMIT } : out;
+      return Response.json(body.debug ? { ...res, serp: lastSerpInfo } : res, { headers: cors });
     }
     if (body.kind === "jobs") {
       const out = await searchJobs(normalise(String(body.q ?? "")) || "jobs", body.live !== false);
@@ -490,7 +649,12 @@ Deno.serve(async (req) => {
     // search only when the user taps "search online stores".
     const wantLive = body.live !== false;
     let live = false;
-    const allowed = wantLive ? await canUseOutsideApi(q, cacheHours) : "cached";
+    let allowed = wantLive ? await canUseOutsideApi(q, cacheHours) : "cached";
+    let userLimit = false;
+    if (allowed === "ok" && !(await userMaySearch(req, body))) {
+      allowed = "limit";
+      userLimit = true;
+    }
     if (allowed === "ok") {
       const found = await fromSerpApi(q, categoryId);
       if (found.length) {
@@ -509,7 +673,10 @@ Deno.serve(async (req) => {
     }
 
     const products = await fromDatabase(q, categoryId, browse);
-    const out = { products, live, limited: allowed === "limit" };
+    const out = {
+      products, live, limited: allowed === "limit",
+      ...(allowed === "limit" ? { limit_reason: userLimit ? "user" : "daily", user_limit: USER_DAILY_LIMIT } : {}),
+    };
     return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });
   } catch (e) {
     console.error(e);

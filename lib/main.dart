@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:app_links/app_links.dart';
 
+import 'analytics.dart';
 import 'app_state.dart';
 import 'config.dart';
 import 'errors.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
   await controller.load();
   await ErrorReports.init();
   runApp(AppState(controller: controller, child: const QetaatakApp()));
+  Analytics.init(); // counts app opens / installs for the dashboard
   Push.init(); // Android only; does nothing on the website
   if (kIsWeb) {
     _openSharedLink(Uri.base);

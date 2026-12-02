@@ -421,6 +421,7 @@ class StoreSearchSection extends StatefulWidget {
 class _StoreSearchSectionState extends State<StoreSearchSection> {
   List<ExternalProduct> _products = const [];
   bool _loading = false, _liveDone = false, _limited = false, _error = false;
+  int? _userLimit;
 
   @override
   void initState() {
@@ -448,6 +449,7 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
       if (r.products.isNotEmpty || live) _products = r.products;
       if (live) _liveDone = true;
       _limited = r.limited;
+      _userLimit = r.userLimit;
       _error = r.error;
     });
   }
@@ -457,7 +459,9 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
     final note = _error
         ? context.tr('storesError')
         : _limited
-            ? context.tr('storesLimit')
+            ? (_userLimit != null
+                ? context.tr('storesUserLimit', args: {'n': '$_userLimit'})
+                : context.tr('storesLimit'))
             : (_liveDone && _products.isEmpty)
                 ? context.tr('storesNone')
                 : null;

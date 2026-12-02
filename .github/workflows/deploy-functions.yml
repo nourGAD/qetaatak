@@ -30,6 +30,20 @@ jobs:
             rm fcm.env
           fi
 
+      - name: Serper key for store search
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        env:
+          SERPER: ${{ secrets.SERPER_API_KEY }}
+        run: |
+          if [ -n "$SERPER" ]; then
+            printf 'SERPER_API_KEY=%s\n' "$SERPER" > serper.env
+            npx -y supabase@2 secrets set --env-file serper.env --project-ref "$PROJECT_REF"
+            rm serper.env
+            echo "SERPER_API_KEY set"
+          else
+            echo "SERPER_API_KEY secret is missing"
+          fi
+
       - name: Deploy functions
         if: env.SUPABASE_ACCESS_TOKEN != ''
         run: |
