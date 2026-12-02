@@ -66,3 +66,23 @@ begin
 end; $$;
 revoke execute on function public.admin_send_daily_push() from public, anon;
 grant execute on function public.admin_send_daily_push() to authenticated;
+
+-- Notifications can take more than pg_net's default 5 seconds: wait up to 60.
+create or replace function private.call_notify(payload jsonb)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_url    text;
+  v_secret text;
+begin
+  select decrypted_secret into v_url    from vault.decrypted_secrets where name = 'project_url';
+  select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'notify_secret';
+  if v_url is null or v_secret is null then
+    return; -- emails not configured yet: do nothing
+  end if;
+  perform net.http_post(
+    url     := v_url || '/functions/v1/notify',
+    body    := payload,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-notify-secret', v_secret),
+    timeout_milliseconds := 60000
+  );
+end; $$;
