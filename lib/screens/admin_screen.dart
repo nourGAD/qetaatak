@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../listing_actions.dart';
 import '../models.dart';
 import '../repo.dart';
+import '../update.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'listing_screen.dart';
@@ -825,6 +826,7 @@ class _ToolsState extends State<_Tools> {
             label: Text(context.tr('sendToAll')),
           ),
         ]),
+        _card(context.tr('forceUpdate'), Icons.system_update, const [_UpdateSettings()]),
         _card(context.tr('dailyPushes'), Icons.notifications_active_outlined, const [_DailyPushes()]),
         _card(context.tr('blockedWords'), Icons.block, [
           Text(context.tr('blockedWordsHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
@@ -1383,6 +1385,70 @@ class _DailyPushesState extends State<_DailyPushes> {
           child: FilledButton.icon(onPressed: _sendNow, icon: const Icon(Icons.send), label: Text(context.tr('dp_sendNow'))),
         ),
       ]),
+    ]);
+  }
+}
+
+/// Force everybody on an older build to update.
+class _UpdateSettings extends StatefulWidget {
+  const _UpdateSettings();
+  @override
+  State<_UpdateSettings> createState() => _UpdateSettingsState();
+}
+
+class _UpdateSettingsState extends State<_UpdateSettings> {
+  int? _min, _latest, _mine;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final c = await Repo.updateConfig();
+      final mine = await AppUpdate.currentBuild();
+      if (mounted) setState(() => (_min, _latest, _mine) = (c['min'], c['latest'], mine));
+    } catch (_) {}
+  }
+
+  Future<void> _set(int min, int latest, String confirmKey) async {
+    if (!await _confirm(context, context.tr(confirmKey, args: {'n': '$min'}))) return;
+    try {
+      await Repo.setUpdateConfig(min, latest);
+      if (mounted) showSnack(context, context.tr('saved'));
+      _load();
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = _mine ?? 0;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(
+        context.tr('forceUpdateInfo', args: {'mine': '$mine', 'min': '${_min ?? 0}', 'latest': '${_latest ?? 0}'}),
+        style: TextStyle(fontSize: 12.5, color: Colors.grey.shade800, height: 1.5),
+      ),
+      const SizedBox(height: 10),
+      FilledButton.icon(
+        onPressed: mine > 1 ? () => _set(mine, mine, 'forceUpdateConfirm') : null,
+        icon: const Icon(Icons.lock_clock),
+        label: Text(context.tr('forceUpdateMine', args: {'n': '$mine'})),
+      ),
+      const SizedBox(height: 6),
+      OutlinedButton.icon(
+        onPressed: mine > 1 ? () => _set(_min ?? 0, mine, 'suggestUpdateConfirm') : null,
+        icon: const Icon(Icons.notifications_none),
+        label: Text(context.tr('suggestUpdateMine')),
+      ),
+      if ((_min ?? 0) > 0)
+        TextButton(
+          onPressed: () => _set(0, _latest ?? 0, 'stopForceConfirm'),
+          child: Text(context.tr('stopForce')),
+        ),
     ]);
   }
 }

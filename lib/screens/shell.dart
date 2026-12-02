@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../l10n/strings.dart';
 import '../push.dart';
 import '../rate.dart';
+import '../update.dart';
 import '../repo.dart';
 import 'account_screen.dart';
 import 'auth_screen.dart';
@@ -45,7 +46,10 @@ class ShellState extends State<Shell> {
   void initState() {
     super.initState();
     Shell.current = this;
-    WidgetsBinding.instance.addPostFrameCallback((_) => RateApp.countOpen(context));
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await AppUpdate.check(context);
+      if (mounted) RateApp.countOpen(context);
+    });
     // Rebuild tabs (chats / account) when the user logs in or out.
     _authSub = db.auth.onAuthStateChange.listen((e) {
       if (mounted) setState(() {});

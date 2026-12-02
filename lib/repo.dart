@@ -676,6 +676,18 @@ class Repo {
   static Future<List<Map<String, dynamic>>> adminDaily([int days = 14]) async =>
       ((await db.rpc('admin_daily', params: {'p_days': days})) as List).cast<Map<String, dynamic>>();
 
+  static Future<Map<String, int>> updateConfig() async {
+    final row = await db.from('app_config').select('value').eq('key', 'update').maybeSingle();
+    final v = (row?['value'] as Map?) ?? const {};
+    return {
+      'min': (v['min_build'] as num?)?.toInt() ?? 0,
+      'latest': (v['latest_build'] as num?)?.toInt() ?? 0,
+    };
+  }
+
+  static Future<void> setUpdateConfig(int min, int latest) =>
+      db.rpc('admin_set_update', params: {'p_min_build': min, 'p_latest_build': latest});
+
   static Future<List<Map<String, dynamic>>> adminTopSearches([int days = 1]) async {
     try {
       return ((await db.rpc('admin_top_searches', params: {'p_days': days})) as List).cast<Map<String, dynamic>>();

@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-020_daily_push.sql
+021_force_update.sql
