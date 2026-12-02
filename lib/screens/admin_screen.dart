@@ -1409,7 +1409,12 @@ class _UpdateSettingsState extends State<_UpdateSettings> {
     try {
       final c = await Repo.updateConfig();
       final mine = await AppUpdate.currentBuild();
-      if (mounted) setState(() => (_min, _latest, _mine) = (c['min'], c['latest'], mine));
+      if (!mounted) return;
+      setState(() {
+        _min = c['min'];
+        _latest = c['latest'];
+        _mine = mine;
+      });
     } catch (_) {}
   }
 
