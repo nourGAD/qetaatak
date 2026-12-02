@@ -108,9 +108,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="build-${{ github.run_number }}"
-          gh release create "$tag" out/* --target "${{ github.sha }}" \
-            --title "Build ${{ github.run_number }}" \
-            --notes "$(git log -1 --pretty=%s)" --latest
+          # GitHub sometimes answers 403 for a moment: try a few times.
+          for i in 1 2 3 4; do
+            gh release create "$tag" out/* --target "${{ github.sha }}" \
+              --title "Build ${{ github.run_number }}" \
+              --notes "$(git log -1 --pretty=%s)" --latest && break
+            [ "$i" = 4 ] && exit 1
+            gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+            sleep $((i * 20))
+          done
           # Keep only the 10 newest builds.
           gh release list --limit 100 --json tagName -q '.[].tagName' | grep '^build-' | tail -n +11 |
             while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
