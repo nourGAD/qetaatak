@@ -20,7 +20,7 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @q.json
           echo
           cat > d.json <<'JSON'
-          {"query":"select (select json_agg(c) from (select query, results, fetched_at from external_search_cache where query like 'deals:%') c) as cache, (select json_agg(r) from (select status_code, left(content, 400) as content, error_msg, created from net._http_response order by created desc limit 3) r) as http, (select json_agg(q) from (select key, n from search_quota where day = current_date) q) as quota"}
+          {"query":"select (select json_agg(c) from (select query, results, fetched_at from external_search_cache where query like 'deals:%') c) as cache, (select json_agg(r) from (select status_code, left(content, 400) as content, error_msg, created from net._http_response order by created desc limit 3) r) as http, (select json_agg(q) from (select key, n from search_quota where day = current_date) q) as quota, (select count(*) from daily_pushes) as daily_pushes, (select json_agg(jobname) from cron.job) as crons"}
           JSON
           curl -sS -X POST "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @d.json
