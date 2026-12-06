@@ -29,3 +29,18 @@ jobs:
           q "select policyname, cmd, roles::text, left(coalesce(qual,''),200) q, left(coalesce(with_check,''),200) w from pg_policies where schemaname='storage'"
           echo "== buckets"
           q "select id, public, file_size_limit, allowed_mime_types from storage.buckets"
+      - name: Try it as a visitor (anon key)
+        run: |
+          K=sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt
+          U=https://bzwowgnodhctdygdbrip.supabase.co/rest/v1
+          t() { echo "-- $1"; curl -sS "$U/$1" -H "apikey: $K" -H "Authorization: Bearer $K" | head -c 300; echo; }
+          t "profiles?select=id,name,is_admin&limit=2"
+          t "profiles?select=*&limit=1"
+          t "profiles?select=id,name,phone&limit=1"
+          t "profiles?select=id,name,verified,has_phone&limit=2"
+          t "profile_private?select=*&limit=1"
+          t "listings?select=id,title,status&limit=2"
+          t "listings?select=id,status&status=eq.pending&limit=2"
+          t "phone_reveals?select=*&limit=1"
+          echo "-- rpc seller_phone as visitor"
+          curl -sS -X POST "$U/rpc/seller_phone" -H "apikey: $K" -H "Authorization: Bearer $K" -H "Content-Type: application/json" -d '{"p_user":"00000000-0000-0000-0000-000000000000"}' | head -c 300; echo
