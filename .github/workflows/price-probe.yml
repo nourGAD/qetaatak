@@ -1,0 +1,19 @@
+name: Price probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
+          for u in "https://www.jumia.com.eg/unionaire-90l-defrost-digital-refrigerator-silver-unrd-90ds-mlab-3-year-warranty-268178796.html" \
+                   "https://2b.com.eg/en/haier-refrigerator-473-liter-no-frost-2-doors-silver-hrf-473s.html" \
+                   "https://btech.com/en/p/6d28e4f4-e913-4ef9-9508-07ba95ef9027" \
+                   "https://www.noon.com/egypt-en/search/?q=refrigerator"; do
+            echo "== $u"
+            curl -sSL -m 20 -A "$UA" -H "accept-language: ar-EG,ar;q=0.9" -o p.html -w "HTTP %{http_code} size %{size_download}\n" "$u"
+            grep -oE '"(price|lowPrice)"\s*:\s*"?[0-9.,]+' p.html | head -3
+            grep -oiE '<meta[^>]+(product:price:amount|og:price:amount|itemprop="price")[^>]*>' p.html | head -2
+            grep -oE 'data-price="[0-9.]+"|"finalPrice":[^,]+|"special_price":[^,]+' p.html | head -2
+          done
