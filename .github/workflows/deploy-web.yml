@@ -47,9 +47,13 @@ jobs:
             rm /tmp/upload.jks
             [ -n "$up" ] && prints+=("$up")
           fi
-          # Google Play keys (public fingerprints): internal app sharing certificate.
-          KNOWN="F0:83:79:23:06:15:AD:B9:0F:ED:3C:8F:A4:79:1C:7C:F5:7B:6D:78:EA:9D:2D:89:1D:DF:5A:95:FE:02:AE:F5"
-          for p in $(echo "$KNOWN $PLAY_SHA256" | tr ', ' '\n\n'); do [ -n "$p" ] && prints+=("$p"); done
+          # Google Play keys (public fingerprints): app signing keys (classical, post-quantum, other)
+          # and the internal app sharing certificate.
+          KNOWN="02:29:E8:BA:D5:75:84:D2:07:FC:64:29:C0:F0:EA:F4:92:59:02:DD:75:32:F4:56:7E:38:1A:B1:AF:36:24:EC
+          79:C6:80:4F:8D:84:DE:29:3D:36:5F:6E:20:BC:47:82:EB:0E:7F:05:23:8D:EA:1A:36:E8:E4:0C:A2:1F:1F:42
+          FC:02:C0:3A:53:AB:0C:94:06:05:20:89:15:12:4C:62:11:48:5D:E9:3C:A8:A2:41:AF:53:7C:5D:E8:1E:D8:43
+          F0:83:79:23:06:15:AD:B9:0F:ED:3C:8F:A4:79:1C:7C:F5:7B:6D:78:EA:9D:2D:89:1D:DF:5A:95:FE:02:AE:F5"
+          for p in $(echo "$KNOWN $PLAY_SHA256" | tr ', ' '\n\n' | sort -u); do [ -n "$p" ] && prints+=("$p"); done
           mkdir -p build/web/.well-known
           json=$(printf '%s\n' "${prints[@]}" | jq -R . | jq -s -c .)
           cat > build/web/.well-known/assetlinks.json <<JSON
