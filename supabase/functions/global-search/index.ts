@@ -353,6 +353,7 @@ function isProductPage(source: string, link: string): boolean {
   if (source === "Dubizzle (OLX)" || source === "OLX") return /\/ad\//.test(link);
   if (source === "Jumia") return /\.html(\?|$)/.test(link) && !/\/catalog\//.test(link);
   if (source === "Amazon.eg") return /\/dp\/|\/gp\/product\//.test(link);
+  if (source === "OpenSooq") return /\/search\/\d+/.test(link);
   return true;
 }
 
@@ -396,7 +397,8 @@ async function pagePhoto(link: string): Promise<string | null> {
  * JSON-LD "offers.price", or meta product:price:amount / og:price:amount / itemprop="price".
  */
 async function pagePrice(link: string): Promise<number | null> {
-  if (/google\.|amazon\./.test(link)) return null; // Amazon blocks page reads
+  // These block page reads from servers, so don't waste time on them.
+  if (/google\.|amazon\.|jumia\.|noon\.com/.test(link)) return null;
   try {
     const res = await fetch(link, {
       signal: AbortSignal.timeout(5000),
@@ -430,7 +432,15 @@ async function pagePrice(link: string): Promise<number | null> {
     }
     const meta = html.match(/<meta[^>]+(?:property|name|itemprop)=["'](?:product:price:amount|og:price:amount|price)["'][^>]*content=["']([^"']+)["']/i) ??
       html.match(/<meta[^>]+content=["']([\d.,]+)["'][^>]*(?:property|name|itemprop)=["'](?:product:price:amount|og:price:amount|price)["']/i);
-    if (meta) return ok(meta[1]);
+    if (meta) {
+      const v = ok(meta[1]);
+      if (v) return v;
+    }
+    // Last try: the page's own product data (e.g. B.TECH: "price":36990 in its app state).
+    for (const m of html.matchAll(/"(?:price|finalPrice|final_price|salePrice|sale_price|special_price)"\s*:\s*"?([\d.,]+)"?/g)) {
+      const v = ok(m[1]);
+      if (v) return v;
+    }
     return null;
   } catch {
     return null;
