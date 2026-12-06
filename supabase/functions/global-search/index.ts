@@ -449,7 +449,9 @@ async function pagePrice(link: string): Promise<number | null> {
 
 /** Fills missing prices by reading the product pages (free: no paid search), a few at a time. */
 async function fillPrices(products: Product[]): Promise<Product[]> {
-  const missing = products.filter((p) => p.price == null).slice(0, Number(Deno.env.get("PRICE_READS") ?? "24"));
+  const missing = products
+    .filter((p) => p.price == null && !/google\.|amazon\.|jumia\.|noon\.com/.test(p.product_url))
+    .slice(0, Number(Deno.env.get("PRICE_READS") ?? "30"));
   let found = 0;
   for (let i = 0; i < missing.length; i += 8) {
     await Promise.all(missing.slice(i, i + 8).map(async (p) => {
