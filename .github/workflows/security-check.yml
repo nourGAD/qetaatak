@@ -46,6 +46,16 @@ jobs:
           get "$JA" "phone_reveals?select=*"
           get "$JA" "messages?select=id&limit=3"
           get "$JA" "user_searches?select=*&limit=1"
+          echo "-- A edits own profile (name, city, tips, opt-out, phone)"
+          curl -sS -X PATCH "$R/profiles?id=eq.$A" -H "apikey: $ANON" -H "Authorization: Bearer $JA" -H "Content-Type: application/json" -H "Prefer: return=representation" \
+               -d '{"name":"Sec A","city":"cairo","daily_tips":false,"email_opt_out":true,"phone":"01000000000"}' | head -c 300; echo
+          echo "-- A tries to make itself admin / verified"
+          curl -sS -X PATCH "$R/profiles?id=eq.$A" -H "apikey: $ANON" -H "Authorization: Bearer $JA" -H "Content-Type: application/json" -d '{"is_admin":true}' | head -c 200; echo
+          curl -sS -X PATCH "$R/profiles?id=eq.$A" -H "apikey: $ANON" -H "Authorization: Bearer $JA" -H "Content-Type: application/json" -d '{"verified":true}' | head -c 200; echo
+          echo "-- A tries to rename B"
+          curl -sS -X PATCH "$R/profiles?id=eq.$B" -H "apikey: $ANON" -H "Authorization: Bearer $JA" -H "Content-Type: application/json" -H "Prefer: return=representation" -d '{"name":"hacked"}' | head -c 200; echo
+          echo "-- B reads A's phone column (should be empty)"
+          get "$JB" "profiles?select=id,phone,has_phone&id=eq.$A"
           rpc "$JA" my_account '{}'
           rpc "$JA" admin_stats '{}'
           echo "-- seller_phone: 6 different sellers"

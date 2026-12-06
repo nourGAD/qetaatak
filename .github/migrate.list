@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-024_lockdown.sql
+025_profile_update_rights.sql
