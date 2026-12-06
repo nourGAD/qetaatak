@@ -511,44 +511,86 @@ type Job = { url: string; title: string; company: string | null; location: strin
   posted: string | null; job_type: string | null; logo: string | null; query: string };
 
 /** Google Jobs (collects LinkedIn, Wuzzuf, Bayt, Indeed... in Egypt). Falls back to Wuzzuf pages. */
-async function fetchJobs(q: string): Promise<Job[]> {
-  const search = q === "jobs" ? "jobs" : q;
-  const json = await serp({ engine: "google_jobs", q: search, location: "Egypt", gl: "eg", hl: "en" });
-  // deno-lint-ignore no-explicit-any
-  const list = ((json?.jobs_results ?? []) as any[]).map((j): Job | null => {
-    const url = j.apply_options?.[0]?.link ?? j.share_link;
-    if (!url || !j.title) return null;
-    return {
-      url, title: String(j.title), company: j.company_name ?? null, location: j.location ?? null,
-      via: (j.via ?? "").replace(/^via\s+/i, "") || null,
-      posted: j.detected_extensions?.posted_at ?? null, job_type: j.detected_extensions?.schedule_type ?? null,
-      logo: j.thumbnail ?? null, query: q,
-    };
-  }).filter((j): j is Job => j !== null);
-  if (list.length) return list;
+/** Job sites searched through Google (Serper): site filter + display name. Each = 1 search. */
+const JOB_SITES: { site: string; name: string; page: RegExp }[] = [
+  { site: "wuzzuf.net/jobs/p", name: "Wuzzuf", page: /wuzzuf\.net\/jobs\/p\// },
+  { site: "linkedin.com/jobs/view", name: "LinkedIn", page: /linkedin\.com\/jobs\/view\// },
+  { site: "bayt.com/en/egypt/jobs", name: "Bayt", page: /bayt\.com\/.+\/jobs\/.+-\d+\/?$/ },
+  { site: "forasna.com/a3lan-wazifa", name: "Forasna", page: /forasna\.com\/a3lan-wazifa\// },
+  { site: "eg.indeed.com/viewjob", name: "Indeed", page: /indeed\.com\/(viewjob|rc\/clk|m\/viewjob)/ },
+  { site: "tanqeeb.com", name: "Tanqeeb", page: /tanqeeb\.com\/.+\/jobs?\// },
+];
 
-  // Fallback: job pages on Wuzzuf through normal Google results.
-  const g = await serp({ engine: "google", q: `${search} site:wuzzuf.net/jobs/p`, gl: "eg", hl: "en", google_domain: "google.com.eg" });
+/** "Accountant Job in Cairo, Egypt - Company - Wuzzuf" → title / company / location (best effort). */
+function parseJobTitle(raw: string, siteName: string) {
+  const parts = raw.split(/\s+[-|–]\s+/).map((x) => x.trim()).filter(Boolean)
+    .filter((x) => !new RegExp(`^(${siteName}|wuzzuf|linkedin|bayt(\\.com)?|indeed|forasna|tanqeeb)`, "i").test(x));
+  let title = parts[0] ?? raw;
+  let location: string | null = null;
+  const m = title.match(/^(.+?)\s+(?:Jobs?|وظيفة|وظائف)?\s*(?:in|في)\s+(.+)$/i);
+  if (m) {
+    title = m[1].replace(/\s+Jobs?$/i, "");
+    location = m[2];
+  }
+  const company = parts.find((x, i) => i > 0 && !/egypt|مصر|cairo|القاهرة|giza|alex/i.test(x)) ?? null;
+  if (!location) location = parts.find((x, i) => i > 0 && /egypt|مصر|cairo|القاهرة|giza|الجيزة|alex/i.test(x)) ?? null;
+  return { title: title.slice(0, 140), company: company?.slice(0, 80) ?? null, location: location?.slice(0, 80) ?? null };
+}
+
+async function fromJobSite(q: string, js: { site: string; name: string; page: RegExp }): Promise<Job[]> {
+  const g = await serp({ engine: "google", q: `${q} site:${js.site}`, gl: "eg", hl: "en", google_domain: "google.com.eg" });
   // deno-lint-ignore no-explicit-any
   return ((g?.organic_results ?? []) as any[]).map((r): Job | null => {
     const url = realLink(r) ?? r.link;
-    if (!url || !r.title) return null;
-    // "Accountant Job in Cairo, Egypt - Company Name - Wuzzuf"
-    const parts = String(r.title).split(" - ").map((x: string) => x.trim());
-    const [head, company] = parts;
-    const loc = head.match(/ Job in (.+)$/i);
+    if (!url || !r.title || !js.page.test(url)) return null;
+    const p = parseJobTitle(String(r.title), js.name);
     return {
-      url, title: loc ? head.slice(0, loc.index) : head, company: company && !/wuzzuf/i.test(company) ? company : null,
-      location: loc ? loc[1] : null, via: "Wuzzuf", posted: null, job_type: null, logo: (r.thumbnail as string) ?? null,
-      query: q,
+      url, title: p.title, company: p.company, location: p.location, via: js.name, posted: null, job_type: null,
+      logo: (r.thumbnail as string) ?? null, query: q,
     };
   }).filter((j): j is Job => j !== null);
 }
 
-async function searchJobs(q: string, wantLive: boolean) {
+/** Jobs from Google Jobs (SerpApi, when it has searches) and from Egypt's job sites, all at once. */
+async function fetchJobs(q: string): Promise<Job[]> {
+  const search = q === "jobs" ? "jobs Egypt" : q;
+  const googleJobs = (async (): Promise<Job[]> => {
+    if (!SERPAPI_KEY) return [];
+    const json = await serpApi({ engine: "google_jobs", q: search, location: "Egypt", gl: "eg", hl: "en" });
+    // deno-lint-ignore no-explicit-any
+    return ((json?.jobs_results ?? []) as any[]).map((j): Job | null => {
+      const url = j.apply_options?.[0]?.link ?? j.share_link;
+      if (!url || !j.title) return null;
+      return {
+        url, title: String(j.title), company: j.company_name ?? null, location: j.location ?? null,
+        via: (j.via ?? "").replace(/^via\s+/i, "") || null,
+        posted: j.detected_extensions?.posted_at ?? null, job_type: j.detected_extensions?.schedule_type ?? null,
+        logo: j.thumbnail ?? null, query: q,
+      };
+    }).filter((j): j is Job => j !== null);
+  })();
+  const lists = await Promise.all([googleJobs, ...JOB_SITES.map((js) => fromJobSite(search, js))]);
+  // Mix the sources so one site doesn't fill the whole list; drop duplicate links.
+  const seen = new Set<string>();
+  const out: Job[] = [];
+  for (let i = 0; i < 30; i++) {
+    for (const l of lists) {
+      const j = l[i];
+      if (j && !seen.has(j.url)) {
+        seen.add(j.url);
+        out.push(j);
+      }
+    }
+  }
+  lastSerpInfo.jobs = Object.fromEntries(["google_jobs", ...JOB_SITES.map((j) => j.name)].map((n, i) => [n, lists[i].length]));
+  return out;
+}
+
+async function searchJobs(q: string, wantLive: boolean, userOk: () => Promise<boolean> = async () => true) {
   const key = `jobs:${q}`;
   let live = false;
-  const allowed = wantLive ? await canUseOutsideApi(key, 24) : "cached";
+  let allowed = wantLive ? await canUseOutsideApi(key, 24) : "cached";
+  if (allowed === "ok" && !(await userOk())) allowed = "limit";
   if (allowed === "ok") {
     const found = await fetchJobs(q);
     if (found.length) {
@@ -559,7 +601,7 @@ async function searchJobs(q: string, wantLive: boolean) {
     live = true;
   }
   let req = supabase.from("external_jobs").select("id, url, title, company, location, via, posted, job_type, logo, updated_at")
-    .order("updated_at", { ascending: false }).limit(60);
+    .order("updated_at", { ascending: false }).limit(150);
   if (q !== "jobs") {
     const safe = q.replace(/[,()%*\\"]/g, " ");
     req = req.or(`query.eq."${safe}",title.ilike."%${safe}%",company.ilike."%${safe}%"`);
@@ -648,6 +690,27 @@ Deno.serve(async (req) => {
       for (const one of qs) counts[one] = (await searchDeals(one, true, true)).products.length;
       return Response.json({ counts, serp: lastSerpInfo }, { headers: cors });
     }
+    // Daily refresh (pg_cron) of common job searches so the Jobs tab is always full. Protected by NOTIFY_SECRET.
+    if (body.kind === "jobs_warm") {
+      const secret = Deno.env.get("NOTIFY_SECRET") ?? "";
+      if (!secret || req.headers.get("x-notify-secret") !== secret) {
+        return Response.json({ error: "forbidden" }, { status: 403, headers: cors });
+      }
+      const qs: string[] = Array.isArray(body.queries) && body.queries.length
+        ? body.queries.map((x: unknown) => normalise(String(x))).filter(Boolean).slice(0, 8)
+        : ["jobs", "وظائف", "محاسب", "مبيعات", "خدمة عملاء", "مهندس"];
+      const counts: Record<string, number> = {};
+      for (const one of qs) {
+        const found = await fetchJobs(one);
+        if (found.length) {
+          await supabase.from("external_jobs").upsert(
+            found.map((j) => ({ ...j, updated_at: new Date().toISOString() })), { onConflict: "url" });
+          await supabase.from("external_search_cache").upsert({ query: `jobs:${one}`, fetched_at: new Date().toISOString(), results: found.length });
+        }
+        counts[one] = found.length;
+      }
+      return Response.json({ counts, serp: lastSerpInfo }, { headers: cors });
+    }
     if (body.kind === "deals") {
       const dq = normalise(String(body.q ?? "")) || "عروض";
       let live = body.live !== false;
@@ -661,7 +724,8 @@ Deno.serve(async (req) => {
       return Response.json(body.debug ? { ...res, serp: lastSerpInfo } : res, { headers: cors });
     }
     if (body.kind === "jobs") {
-      const out = await searchJobs(normalise(String(body.q ?? "")) || "jobs", body.live !== false);
+      const out = await searchJobs(normalise(String(body.q ?? "")) || "jobs", body.live !== false,
+        () => userMaySearch(req, body));
       return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });
     }
     // Category pages search the category's name: results stay valid for a month.

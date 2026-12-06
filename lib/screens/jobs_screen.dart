@@ -148,8 +148,8 @@ class _JobsScreenState extends State<JobsScreen> {
           appBar: AppBar(
             title: Text(context.tr('jobs')),
             bottom: TabBar(tabs: [
-              Tab(text: context.tr('jobsHere')),
               Tab(text: context.tr('jobsSites')),
+              Tab(text: context.tr('jobsHere')),
             ]),
           ),
           floatingActionButton: FloatingActionButton.extended(
@@ -158,6 +158,22 @@ class _JobsScreenState extends State<JobsScreen> {
             label: Text(context.tr('postJob')),
           ),
           body: TabBarView(children: [
+            // Jobs from job sites
+            RefreshIndicator(
+              onRefresh: () => _search(live: false),
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
+                _searchBox(_search),
+                const SizedBox(height: 8),
+                Text(context.tr('jobsFrom'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                const SizedBox(height: 8),
+                if (_loading)
+                  const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+                else if (_searched && _jobs.isEmpty)
+                  EmptyState(icon: Icons.work_off_outlined, text: context.tr(_limited ? 'storesLimit' : 'noJobs'))
+                else
+                  for (final j in _jobs) _JobCard(j),
+              ]),
+            ),
             // Jobs posted in the app
             RefreshIndicator(
               onRefresh: _loadPosts,
@@ -174,22 +190,6 @@ class _JobsScreenState extends State<JobsScreen> {
                   )
                 else
                   for (final l in _posts) _PostCard(l),
-              ]),
-            ),
-            // Jobs from job sites
-            RefreshIndicator(
-              onRefresh: () => _search(live: false),
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
-                _searchBox(_search),
-                const SizedBox(height: 8),
-                Text(context.tr('jobsFrom'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                const SizedBox(height: 8),
-                if (_loading)
-                  const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-                else if (_searched && _jobs.isEmpty)
-                  EmptyState(icon: Icons.work_off_outlined, text: context.tr(_limited ? 'storesLimit' : 'noJobs'))
-                else
-                  for (final j in _jobs) _JobCard(j),
               ]),
             ),
           ]),

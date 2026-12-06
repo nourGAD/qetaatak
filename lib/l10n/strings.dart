@@ -363,7 +363,7 @@ const Map<String, Map<String, String>> _strings = {
   // Jobs
   'jobs': {'ar': 'وظائف', 'en': 'Jobs'},
   'jobsHint': {'ar': 'دوّر على وظيفة: محاسب، مبيعات، مهندس...', 'en': 'Search jobs: accountant, sales, engineer...'},
-  'jobsFrom': {'ar': 'وظائف من Wuzzuf وLinkedIn وBayt وغيرهم. الضغط على الوظيفة بيفتح صفحة التقديم.', 'en': 'Jobs from Wuzzuf, LinkedIn, Bayt and more. Tap a job to apply on its site.'},
+  'jobsFrom': {'ar': 'وظايف من Wuzzuf وLinkedIn وBayt وفرصنا وIndeed وتنقيب. الضغط على الوظيفة بيفتح موقعها.', 'en': 'Jobs from Wuzzuf, LinkedIn, Bayt, Forasna, Indeed and Tanqeeb. Tap a job to open it.'},
   'noJobs': {'ar': 'مفيش وظائف بالاسم ده دلوقتي، جرّب كلمة تانية', 'en': 'No jobs found, try another word'},
   'applyNow': {'ar': 'قدّم', 'en': 'Apply'},
   'via': {'ar': 'من', 'en': 'via'},
