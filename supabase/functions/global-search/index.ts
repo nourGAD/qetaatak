@@ -391,6 +391,69 @@ async function pagePhoto(link: string): Promise<string | null> {
 }
 
 /** Google hides some store addresses behind google.com/goto links: find the real page. */
+/**
+ * A product page's price, from what stores put in the page for Google:
+ * JSON-LD "offers.price", or meta product:price:amount / og:price:amount / itemprop="price".
+ */
+async function pagePrice(link: string): Promise<number | null> {
+  if (/google\.|amazon\./.test(link)) return null; // Amazon blocks page reads
+  try {
+    const res = await fetch(link, {
+      signal: AbortSignal.timeout(5000),
+      headers: {
+        "user-agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
+        "accept-language": "ar-EG,ar;q=0.9,en;q=0.8",
+        accept: "text/html",
+      },
+    });
+    if (!res.ok || !res.body) return null;
+    const reader = res.body.getReader();
+    let html = "";
+    const dec = new TextDecoder();
+    while (html.length < 800_000) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      html += dec.decode(value, { stream: true });
+    }
+    reader.cancel().catch(() => {});
+    const ok = (v: unknown) => {
+      const n = Number(String(v ?? "").replace(/[^\d.]/g, ""));
+      return n >= 5 && n < 50_000_000 ? Math.round(n) : null;
+    };
+    // JSON-LD blocks
+    for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+      const p = m[1].match(/"(?:price|lowPrice)"\s*:\s*"?([\d.,]+)"?/);
+      if (p) {
+        const v = ok(p[1]);
+        if (v) return v;
+      }
+    }
+    const meta = html.match(/<meta[^>]+(?:property|name|itemprop)=["'](?:product:price:amount|og:price:amount|price)["'][^>]*content=["']([^"']+)["']/i) ??
+      html.match(/<meta[^>]+content=["']([\d.,]+)["'][^>]*(?:property|name|itemprop)=["'](?:product:price:amount|og:price:amount|price)["']/i);
+    if (meta) return ok(meta[1]);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Fills missing prices by reading the product pages (free: no paid search), a few at a time. */
+async function fillPrices(products: Product[]): Promise<Product[]> {
+  const missing = products.filter((p) => p.price == null).slice(0, Number(Deno.env.get("PRICE_READS") ?? "24"));
+  let found = 0;
+  for (let i = 0; i < missing.length; i += 8) {
+    await Promise.all(missing.slice(i, i + 8).map(async (p) => {
+      const v = await pagePrice(p.product_url);
+      if (v) {
+        p.price = v;
+        found++;
+      }
+    }));
+  }
+  lastSerpInfo.prices = { tried: missing.length, found };
+  return products;
+}
+
 async function resolveLink(link: string): Promise<string> {
   if (!/google\.[a-z.]+\/(goto|url)/.test(link)) return link;
   try {
@@ -451,7 +514,7 @@ async function fromGoogle(q: string, categoryId: number | null): Promise<Product
   // GOOGLE_MODE=web: normal results (sometimes with a price, often without a photo).
   if ((Deno.env.get("GOOGLE_MODE") ?? "images") === "images") {
     const lists = await Promise.all(sites.map((site) => fromGoogleImages(q, site, categoryId)));
-    return lists.flat();
+    return await fillPrices(lists.flat());
   }
   const lists = await Promise.all(sites.map((site) => fromGoogleSite(q, site, categoryId)));
   return await refine(lists.flat());
