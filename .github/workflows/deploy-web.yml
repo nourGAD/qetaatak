@@ -47,7 +47,9 @@ jobs:
             rm /tmp/upload.jks
             [ -n "$up" ] && prints+=("$up")
           fi
-          for p in $(echo "$PLAY_SHA256" | tr ', ' '\n\n'); do [ -n "$p" ] && prints+=("$p"); done
+          # Google Play keys (public fingerprints): internal app sharing certificate.
+          KNOWN="F0:83:79:23:06:15:AD:B9:0F:ED:3C:8F:A4:79:1C:7C:F5:7B:6D:78:EA:9D:2D:89:1D:DF:5A:95:FE:02:AE:F5"
+          for p in $(echo "$KNOWN $PLAY_SHA256" | tr ', ' '\n\n'); do [ -n "$p" ] && prints+=("$p"); done
           mkdir -p build/web/.well-known
           json=$(printf '%s\n' "${prints[@]}" | jq -R . | jq -s -c .)
           cat > build/web/.well-known/assetlinks.json <<JSON
