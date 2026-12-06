@@ -176,8 +176,8 @@ class _StoreDealsState extends State<_StoreDeals> {
     setState(() => _loading = true);
     final q = _q.text.trim().isEmpty ? context.tr('dq_offers') : _q.text.trim();
     try {
-      var list = await Repo.storeDeals(q);
-      if (list.isEmpty || live) list = await Repo.storeDeals(q, live: true);
+      // Saved offers are free; the sites are asked only when the person taps refresh.
+      final list = await Repo.storeDeals(q, live: live);
       if (mounted) setState(() => _items = list);
     } catch (_) {
       if (mounted) setState(() => _items = const []);
@@ -188,7 +188,7 @@ class _StoreDealsState extends State<_StoreDeals> {
 
   @override
   Widget build(BuildContext context) => RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () => _load(),
         child: ListView(padding: const EdgeInsets.all(12), children: [
           TextField(
             controller: _q,
@@ -197,7 +197,13 @@ class _StoreDealsState extends State<_StoreDeals> {
               hintText: context.tr('dealsHint'),
               prefixIcon: const Icon(Icons.search),
             ),
-            onSubmitted: (_) => _load(live: true),
+            onSubmitted: (_) => _load(),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _loading ? null : () => _load(live: true),
+            icon: const Icon(Icons.refresh),
+            label: Text(context.tr('refreshFromSites')),
           ),
           const SizedBox(height: 8),
           SizedBox(
@@ -211,7 +217,7 @@ class _StoreDealsState extends State<_StoreDeals> {
                 selected: _q.text == context.tr(_quick[i]),
                 onTap: () {
                   _q.text = context.tr(_quick[i]);
-                  _load(live: true);
+                  _load();
                 },
               ),
             ),

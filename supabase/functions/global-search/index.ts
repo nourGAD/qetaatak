@@ -225,26 +225,38 @@ const SITES: Record<string, string> = {
   "hatla2ee.com": "Hatla2ee",
   "aqarmap.com.eg": "Aqarmap",
   "propertyfinder.eg": "Property Finder",
+  "opensooq.com": "OpenSooq",
+  "mobileshop.eg": "Mobile Shop",
+  "dubaiphone.net": "Dubai Phone",
+  "cairosales.com": "Cairo Sales",
+  "maxfashion.com": "Max Fashion",
+  "ikea.com": "IKEA",
+  "el-ezaby.com": "El Ezaby",
+  "mumzworld.com": "Mumzworld",
+  "contactcars.com": "ContactCars",
 };
 
 /** Which stores to look in, by the top category of the search (each store = 1 search). */
-const BASE_SITES = ["noon.com", "jumia.com.eg", "dubizzle.com.eg"];
+const BASE_SITES = ["noon.com", "jumia.com.eg", "dubizzle.com.eg", "eg.opensooq.com"];
 const EXTRA_SITES: Record<string, string[]> = {
-  "": ["btech.com", "2b.com.eg"], // search from home, no category
-  "Mobiles & Electronics": ["btech.com", "2b.com.eg", "raneen.com"],
-  "Home Appliances": ["btech.com", "2b.com.eg", "raneen.com"],
-  "Furniture & Home": ["homzmart.com", "raneen.com"],
-  "Fashion": ["namshi.com"],
+  "": ["btech.com", "2b.com.eg", "raneen.com"], // search from home, no category
+  "Mobiles & Electronics": ["btech.com", "2b.com.eg", "mobileshop.eg", "dubaiphone.net"],
+  "Home Appliances": ["btech.com", "2b.com.eg", "raneen.com", "cairosales.com"],
+  "Furniture & Home": ["homzmart.com", "ikea.com/eg", "raneen.com"],
+  "Fashion": ["namshi.com", "maxfashion.com/eg"],
   "Watches & Jewelry": ["namshi.com"],
-  "Beauty & Personal Care": ["namshi.com"],
-  "Kids & Baby": ["namshi.com"],
+  "Beauty & Personal Care": ["namshi.com", "el-ezaby.com"],
+  "Health & Medical": ["el-ezaby.com"],
+  "Kids & Baby": ["mumzworld.com", "namshi.com"],
   "Offers & Deals": ["carrefouregypt.com"],
 };
 // Only these stores for categories where the big shops don't sell.
 const ONLY_SITES: Record<string, string[]> = {
-  "Vehicles": ["dubizzle.com.eg", "hatla2ee.com"],
-  "Real Estate": ["dubizzle.com.eg", "aqarmap.com.eg", "propertyfinder.eg"],
+  "Vehicles": ["dubizzle.com.eg", "hatla2ee.com", "contactcars.com", "eg.opensooq.com"],
+  "Real Estate": ["dubizzle.com.eg", "aqarmap.com.eg", "propertyfinder.eg", "eg.opensooq.com"],
 };
+// Most stores asked per search (each is one paid search).
+const MAX_SITES = Number(Deno.env.get("MAX_SITES") ?? "7");
 
 async function rootCategoryName(categoryId: number | null): Promise<string> {
   let id = categoryId;
@@ -261,8 +273,8 @@ async function sitesFor(categoryId: number | null): Promise<string[]> {
   const env = Deno.env.get("GOOGLE_SITES");
   if (env) return env.split(",").map((d) => d.trim()).filter(Boolean);
   const root = await rootCategoryName(categoryId);
-  if (ONLY_SITES[root]) return ONLY_SITES[root];
-  return [...BASE_SITES, ...(EXTRA_SITES[root] ?? (categoryId ? [] : EXTRA_SITES[""]))];
+  if (ONLY_SITES[root]) return ONLY_SITES[root].slice(0, MAX_SITES);
+  return [...BASE_SITES, ...(EXTRA_SITES[root] ?? (categoryId ? [] : EXTRA_SITES[""]))].slice(0, MAX_SITES);
 }
 
 function siteName(link: string): string | null {

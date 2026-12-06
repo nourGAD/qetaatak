@@ -31,7 +31,7 @@ class _JobsScreenState extends State<JobsScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadPosts();
-      _search(live: _q.text.trim().isNotEmpty);
+      _search(live: false);
     });
   }
 
@@ -46,8 +46,8 @@ class _JobsScreenState extends State<JobsScreen> {
     final q = _q.text.trim();
     setState(() => _loading = true);
     try {
-      var res = await Repo.searchJobs(q.isEmpty ? 'jobs' : q, live: false);
-      if (live || res.jobs.isEmpty) res = await Repo.searchJobs(q.isEmpty ? 'jobs' : q, live: true);
+      // Saved jobs are free; the job sites are asked only when the person taps "search the sites".
+      final res = await Repo.searchJobs(q.isEmpty ? 'jobs' : q, live: live);
       if (!mounted) return;
       setState(() {
         _jobs = res.jobs;
@@ -162,8 +162,14 @@ class _JobsScreenState extends State<JobsScreen> {
             RefreshIndicator(
               onRefresh: () => _search(live: false),
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
-                _searchBox(_search),
+                _searchBox(() => _search(live: false)),
                 const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _loading ? null : () => _search(live: true),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(context.tr('refreshFromSites')),
+                ),
+                const SizedBox(height: 6),
                 Text(context.tr('jobsFrom'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                 const SizedBox(height: 8),
                 if (_loading)
