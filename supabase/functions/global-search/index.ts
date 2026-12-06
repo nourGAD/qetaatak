@@ -248,7 +248,7 @@ const EXTRA_SITES: Record<string, string[]> = {
   "Beauty & Personal Care": ["namshi.com", "el-ezaby.com"],
   "Health & Medical": ["el-ezaby.com"],
   "Kids & Baby": ["mumzworld.com", "namshi.com"],
-  "Offers & Deals": ["carrefouregypt.com"],
+  "Offers & Deals": ["carrefouregypt.com", "hyperone.com.eg"],
 };
 // Only these stores for categories where the big shops don't sell.
 const ONLY_SITES: Record<string, string[]> = {
@@ -577,7 +577,7 @@ async function searchDeals(q: string, wantLive: boolean, force = false) {
   const key = `deals:${q}`;
   const allowed = force ? "ok" : wantLive ? await canUseOutsideApi(key, 72) : "cached";
   if (allowed === "ok") {
-    const sites = (Deno.env.get("DEALS_SITES") ?? "waffarha.com,carrefouregypt.com,talabat.com").split(",").map((d) => d.trim()).filter(Boolean);
+    const sites = (Deno.env.get("DEALS_SITES") ?? "waffarha.com,carrefouregypt.com,hyperone.com.eg,talabat.com").split(",").map((d) => d.trim()).filter(Boolean);
     const lists = await Promise.all(sites.map((site) => fromGoogleImages(q, site, null, true)));
     const found = lists.flat().map((p) => ({ ...p, query: key }));
     if (found.length) {

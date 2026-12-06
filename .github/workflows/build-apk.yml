@@ -45,6 +45,29 @@ jobs:
           sed -i -E 's/applicationId = "[^"]+"/applicationId = "com.Qetaatak"/' android/app/build.gradle.kts
           grep -n 'applicationId' android/app/build.gradle.kts
 
+      # Android 15 draws apps edge to edge; do it on older Android too (Play's edge-to-edge check).
+      - name: Edge-to-edge on every Android version
+        run: |
+          f=$(find android/app/src/main -name MainActivity.kt | head -1)
+          pkg=$(sed -n 's/^package //p' "$f")
+          cat > "$f" <<KT
+          package $pkg
+
+          import android.os.Bundle
+          import androidx.core.view.WindowCompat
+          import io.flutter.embedding.android.FlutterActivity
+
+          class MainActivity : FlutterActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  WindowCompat.setDecorFitsSystemWindows(window, false)
+                  super.onCreate(savedInstanceState)
+              }
+          }
+          KT
+          sed -i 's/^          //' "$f"
+          printf '\ndependencies {\n    implementation("androidx.core:core-ktx:1.13.1")\n}\n' >> android/app/build.gradle.kts
+          cat "$f"
+
       # Push notifications (Firebase) need Android 6+.
       - name: Android minimum version for push notifications
         run: |
