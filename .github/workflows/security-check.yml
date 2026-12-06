@@ -1,0 +1,70 @@
+# Tries the app's data as a visitor and as a normal logged-in user (temporary accounts, deleted at the end).
+name: Security check
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: bzwowgnodhctdygdbrip
+      ANON: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt
+    steps:
+      - name: Check
+        run: |
+          set -u
+          URL="https://$REF.supabase.co"; R="$URL/rest/v1"
+          SR=$(curl -sS "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+               | jq -r '[.[] | select(.name=="service_role" or .type=="secret")][0].api_key')
+          echo "::add-mask::$SR"
+          mk() { # email -> "uid jwt"
+            local E="$1" P="Sec-$RANDOM-$RANDOM!"
+            local U=$(curl -sS -X POST "$URL/auth/v1/admin/users" -H "apikey: $SR" -H "Authorization: Bearer $SR" -H "Content-Type: application/json" \
+                     -d "{\"email\":\"$E\",\"password\":\"$P\",\"email_confirm\":true}" | jq -r .id)
+            local J=$(curl -sS -X POST "$URL/auth/v1/token?grant_type=password" -H "apikey: $ANON" -H "Content-Type: application/json" \
+                     -d "{\"email\":\"$E\",\"password\":\"$P\"}" | jq -r .access_token)
+            echo "$U $J"
+          }
+          read A JA < <(mk "sec-a-$RANDOM@example.com"); echo "::add-mask::$JA"
+          read B JB < <(mk "sec-b-$RANDOM@example.com"); echo "::add-mask::$JB"
+          get() { echo "-- $2"; curl -sS "$R/$2" -H "apikey: $ANON" -H "Authorization: Bearer $1" | head -c 300; echo; }
+          rpc() { echo "-- rpc $2 $3"; curl -sS -X POST "$R/rpc/$2" -H "apikey: $ANON" -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "$3" | head -c 300; echo; }
+          echo "===== visitor"
+          get "$ANON" "profiles?select=id,name,is_admin&limit=1"
+          get "$ANON" "messages?select=*&limit=1"
+          get "$ANON" "conversations?select=*&limit=1"
+          get "$ANON" "app_errors?select=*&limit=1"
+          get "$ANON" "device_tokens?select=*&limit=1"
+          get "$ANON" "search_quota?select=*&limit=1"
+          get "$ANON" "listings?select=id,title&limit=1"
+          echo "===== user A"
+          get "$JA" "profiles?select=id,name,phone,is_admin,email_opt_out&is_admin=eq.true"
+          get "$JA" "profiles?select=id,is_banned&limit=1"
+          get "$JA" "profiles?select=id,daily_tips&limit=1"
+          get "$JA" "admins?select=*"
+          get "$JA" "profile_private?select=*"
+          get "$JA" "phone_reveals?select=*"
+          get "$JA" "messages?select=id&limit=3"
+          get "$JA" "user_searches?select=*&limit=1"
+          rpc "$JA" my_account '{}'
+          rpc "$JA" admin_stats '{}'
+          echo "-- seller_phone: 6 different sellers"
+          for u in $(curl -sS "$R/profiles?select=id&has_phone=eq.false&limit=7" -H "apikey: $ANON" -H "Authorization: Bearer $JA" | jq -r '.[].id'); do
+            curl -sS -X POST "$R/rpc/seller_phone" -H "apikey: $ANON" -H "Authorization: Bearer $JA" -H "Content-Type: application/json" -d "{\"p_user\":\"$u\"}" | head -c 120; echo
+          done
+          echo "-- storage: upload, delete, check gone"
+          printf '\xff\xd8\xff\xe0test' > t.jpg
+          curl -sS -X POST "$URL/storage/v1/object/listing-images/$A/sec/t.jpg" -H "apikey: $ANON" -H "Authorization: Bearer $JA" -H "Content-Type: image/jpeg" --data-binary @t.jpg | head -c 200; echo
+          echo "B tries to delete A's file:"
+          curl -sS -X DELETE "$URL/storage/v1/object/listing-images" -H "apikey: $ANON" -H "Authorization: Bearer $JB" -H "Content-Type: application/json" -d "{\"prefixes\":[\"$A/sec/t.jpg\"]}" | head -c 200; echo
+          echo "public link after B's try: $(curl -s -o /dev/null -w '%{http_code}' "$URL/storage/v1/object/public/listing-images/$A/sec/t.jpg")"
+          echo "A deletes it:"
+          curl -sS -X DELETE "$URL/storage/v1/object/listing-images" -H "apikey: $ANON" -H "Authorization: Bearer $JA" -H "Content-Type: application/json" -d "{\"prefixes\":[\"$A/sec/t.jpg\"]}" | head -c 200; echo
+          echo "public link after delete: $(curl -s -o /dev/null -w '%{http_code}' "$URL/storage/v1/object/public/listing-images/$A/sec/t.jpg?x=$RANDOM")"
+          echo "-- upload a non-image"
+          echo '<script>alert(1)</script>' > x.html
+          curl -sS -X POST "$URL/storage/v1/object/listing-images/$A/sec/x.html" -H "apikey: $ANON" -H "Authorization: Bearer $JA" -H "Content-Type: text/html" --data-binary @x.html | head -c 200; echo
+          echo "===== web headers"
+          curl -sSI https://qatatak.web.app/ | grep -iE "strict-transport|x-content-type|x-frame|referrer-policy|content-security|permissions-policy"
+          echo "===== clean up"
+          for u in $A $B; do curl -sS -X DELETE "$URL/auth/v1/admin/users/$u" -H "apikey: $SR" -H "Authorization: Bearer $SR" -o /dev/null -w "delete %{http_code}\n"; done
