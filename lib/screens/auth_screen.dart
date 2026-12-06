@@ -75,6 +75,11 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _google() async {
     setState(() => _busy = true);
     try {
+      if (kIsWeb) {
+        // Website: Google's page opens, then comes back here already logged in.
+        await db.auth.signInWithOAuth(OAuthProvider.google, redirectTo: Uri.base.origin);
+        return;
+      }
       final google = GoogleSignIn(serverClientId: AppConfig.googleWebClientId, scopes: const ['email', 'profile']);
       final account = await google.signIn();
       if (account == null) return; // user cancelled
@@ -129,7 +134,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700)),
               const SizedBox(height: 16),
               // The quickest way in: one tap with the phone's Google account (Android).
-              if (!kIsWeb && AppConfig.googleWebClientId.isNotEmpty) ...[
+              if (AppConfig.googleWebClientId.isNotEmpty) ...[
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   onPressed: _busy ? null : _google,
