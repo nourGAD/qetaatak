@@ -515,10 +515,11 @@ type Job = { url: string; title: string; company: string | null; location: strin
 const JOB_SITES: { site: string; name: string; page: RegExp }[] = [
   { site: "wuzzuf.net/jobs/p", name: "Wuzzuf", page: /wuzzuf\.net\/jobs\/p\// },
   { site: "linkedin.com/jobs/view", name: "LinkedIn", page: /linkedin\.com\/jobs\/view\// },
-  { site: "bayt.com/en/egypt/jobs", name: "Bayt", page: /bayt\.com\/.+\/jobs\/.+-\d+\/?$/ },
-  { site: "forasna.com/a3lan-wazifa", name: "Forasna", page: /forasna\.com\/a3lan-wazifa\// },
+  { site: "bayt.com/en/egypt/jobs", name: "Bayt", page: /bayt\.com\/.*jobs\/[^/?]*\d{5,}/ },
+  { site: "forasna.com", name: "Forasna", page: /forasna\.com\/(a3lan-wazifa|job|wazifa)/ },
   { site: "eg.indeed.com/viewjob", name: "Indeed", page: /indeed\.com\/(viewjob|rc\/clk|m\/viewjob)/ },
-  { site: "tanqeeb.com", name: "Tanqeeb", page: /tanqeeb\.com\/.+\/jobs?\// },
+  { site: "tanqeeb.com", name: "Tanqeeb", page: /tanqeeb\.com\/.*(jobs?|وظيفة)\/.+/ },
+  { site: "jobzella.com", name: "Jobzella", page: /jobzella\.com\/.*jobs?\/.+/ },
 ];
 
 /** "Accountant Job in Cairo, Egypt - Company - Wuzzuf" → title / company / location (best effort). */
