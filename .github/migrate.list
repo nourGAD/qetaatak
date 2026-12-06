@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-023_has_phone_column.sql
+024_lockdown.sql

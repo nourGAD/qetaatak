@@ -775,7 +775,7 @@ const Map<String, Map<String, String>> _strings = {
   'stopForce': {'ar': 'إلغاء الإجبار', 'en': 'Stop forcing'},
   'stopForceConfirm': {'ar': 'إلغاء التحديث الإجباري؟', 'en': 'Stop the forced update?'},
   'noPhone': {'ar': 'البايع مش حاطط رقم، كلّمه على الشات', 'en': 'The seller has no phone number, use chat'},
-  'phoneLimit': {'ar': 'وصلت للحد اليومي لعرض أرقام البايعين. كلّمهم على الشات أو جرّب بكرة.', 'en': "You reached today's limit for seller numbers. Use chat or try tomorrow."},
+  'phoneLimit': {'ar': 'تقدر تشوف أرقام 5 بايعين مختلفين بس في اليوم. كلّم البايع على الشات أو جرّب بكرة.', 'en': 'You can see the numbers of 5 different sellers a day. Use chat or try again tomorrow.'},
   'pendingTitle': {'ar': 'إعلانك اتبعت للمراجعة ✅', 'en': 'Your ad was sent for review ✅'},
   'pendingBody': {'ar': 'عشان نحافظ على الأمان، أول إعلانات البايعين الجداد بتتراجع قبل ما تنزل، وده غالباً بياخد ساعات قليلة. هيجيلك إشعار أول ما ينزل، وبعد كذا إعلان هتنشر على طول من غير مراجعة.', 'en': 'To keep everyone safe, the first ads of new sellers are reviewed before they go live, usually within a few hours. You will be notified when it is live, and after a few ads you will publish directly.'},
   'ok': {'ar': 'تمام', 'en': 'OK'},

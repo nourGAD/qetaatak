@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
 import 'analytics.dart';
+import 'errors.dart';
 import 'models.dart';
 
 SupabaseClient get db => Supabase.instance.client;
@@ -218,12 +219,23 @@ class Repo {
         .map((u) => u.contains(prefix) ? Uri.decodeFull(u.split(prefix).last) : null)
         .whereType<String>()
         .toList();
-    if (paths.isNotEmpty) {
-      try {
-        await db.storage.from(AppConfig.imagesBucket).remove(paths);
-      } catch (_) {}
-    }
+    if (paths.isNotEmpty) await _removeFiles(paths);
     await db.from('listings').delete().eq('id', l.id);
+  }
+
+  /// Deletes photo files and checks they are really gone (storage answers "ok" even when it
+  /// deleted nothing). Anything left is reported; the nightly cleanup removes orphans too.
+  static Future<int> _removeFiles(List<String> paths) async {
+    try {
+      final removed = await db.storage.from(AppConfig.imagesBucket).remove(paths);
+      if (removed.length < paths.length) {
+        ErrorReports.report('storage: removed ${removed.length} of ${paths.length} files', null);
+      }
+      return removed.length;
+    } catch (e, st) {
+      ErrorReports.report(e, st);
+      return 0;
+    }
   }
 
   static Future<void> report(int listingId, String reason) => db
@@ -331,11 +343,7 @@ class Repo {
           .map((u) => u.contains(prefix) ? Uri.decodeFull(u.split(prefix).last) : null)
           .whereType<String>()
           .toList();
-      if (paths.isNotEmpty) {
-        try {
-          await db.storage.from(AppConfig.imagesBucket).remove(paths);
-        } catch (_) {}
-      }
+      if (paths.isNotEmpty) await _removeFiles(paths);
     }
     await db.rpc('delete_my_account');
     await db.auth.signOut();
