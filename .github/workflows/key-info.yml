@@ -1,0 +1,17 @@
+# Prints the upload key's public fingerprints (SHA-1 / SHA-256). Fingerprints are public, not secrets.
+name: Upload key fingerprints
+on:
+  workflow_dispatch:
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fingerprints
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > k.jks
+          keytool -list -v -keystore k.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | grep -E "SHA1:|SHA256:"
+          rm k.jks
