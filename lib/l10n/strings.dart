@@ -786,6 +786,8 @@ const Map<String, Map<String, String>> _strings = {
   'approve': {'ar': 'انشر', 'en': 'Approve'},
   'approveTrust': {'ar': 'انشر وثق في البايع', 'en': 'Approve & trust seller'},
   'trustedFlag': {'ar': 'موثوق (بينشر من غير مراجعة)', 'en': 'Trusted (no review)'},
+  'orEmail': {'ar': 'أو بالإيميل', 'en': 'or with email'},
+  'googleFailed': {'ar': 'الدخول بجوجل مانجحش، جرّب تاني أو ادخل بالإيميل', 'en': 'Google sign-in failed, try again or use email'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

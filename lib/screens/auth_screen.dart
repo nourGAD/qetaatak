@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app_state.dart';
 import '../config.dart';
+import '../errors.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
 import '../theme.dart';
@@ -84,8 +86,9 @@ class _AuthScreenState extends State<AuthScreen> {
         accessToken: auth.accessToken,
       );
       if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) showSnack(context, '${context.tr('error')}: $e');
+    } catch (e, st) {
+      ErrorReports.report('google sign-in: $e', st);
+      if (mounted) showSnack(context, context.tr('googleFailed'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -125,6 +128,22 @@ class _AuthScreenState extends State<AuthScreen> {
               Text(context.tr(_signup ? 'signupSub' : 'loginToContinue'),
                   textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700)),
               const SizedBox(height: 16),
+              // The quickest way in: one tap with the phone's Google account (Android).
+              if (!kIsWeb && AppConfig.googleWebClientId.isNotEmpty) ...[
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  onPressed: _busy ? null : _google,
+                  icon: const Icon(Icons.g_mobiledata, size: 34),
+                  label: Text(context.tr('continueGoogle'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  const Expanded(child: Divider()),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(context.tr('orEmail'))),
+                  const Expanded(child: Divider()),
+                ]),
+                const SizedBox(height: 12),
+              ],
               if (_signup) ...[
                 const _Benefits(),
                 const SizedBox(height: 16),
@@ -189,19 +208,6 @@ class _AuthScreenState extends State<AuthScreen> {
               if (_signup)
                 Text(context.tr('signupSteps'),
                     textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-              if (AppConfig.googleWebClientId.isNotEmpty) ...[
-                Row(children: [
-                  const Expanded(child: Divider()),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(context.tr('or'))),
-                  const Expanded(child: Divider()),
-                ]),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _google,
-                  icon: const Icon(Icons.g_mobiledata, size: 32),
-                  label: Text(context.tr('continueGoogle')),
-                ),
-              ],
             ],
           ),
         ),

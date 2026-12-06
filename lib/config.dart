@@ -11,8 +11,11 @@ class AppConfig {
   static const supabaseUrl = _url != '' ? _url : 'https://bzwowgnodhctdygdbrip.supabase.co';
   static const supabaseAnonKey = _key != '' ? _key : 'sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt';
 
-  /// Leave empty to hide the "Continue with Google" button.
-  static const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+  /// Google sign-in: the *Web* OAuth client of the Google Cloud project "qatatak" (public, not a secret).
+  /// Empty hides the "Continue with Google" button.
+  static const _googleId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+  static const googleWebClientId =
+      _googleId != '' ? _googleId : '88027637431-2io3lrlu78tqp0ln2aemcnldslc7v71s.apps.googleusercontent.com';
 
   static const imagesBucket = 'listing-images';
   static const maxImages = 6;
