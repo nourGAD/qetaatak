@@ -293,7 +293,21 @@ class _EditListingScreenState extends State<EditListingScreen> {
         photos: _photos,
       );
       if (!mounted) return;
-      showSnack(context, context.tr(_isEdit ? 'saved' : 'published'));
+      if (!_isEdit && Repo.lastSavePending) {
+        Repo.lastSavePending = false;
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            icon: const Icon(Icons.hourglass_top_rounded, size: 40),
+            title: Text(context.tr('pendingTitle')),
+            content: Text(context.tr('pendingBody')),
+            actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('ok')))],
+          ),
+        );
+        if (!mounted) return;
+      } else {
+        showSnack(context, context.tr(_isEdit ? 'saved' : 'published'));
+      }
       Navigator.pop(context, id);
       if (!_isEdit) {
         Future.delayed(const Duration(seconds: 2), () {
@@ -629,8 +643,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
                     ]),
                   ),
 
-                  // ---- Status (editing only) ----
-                  if (_isEdit)
+                  // ---- Status (editing only; not while the ad waits for review) ----
+                  if (_isEdit && _status != 'pending')
                     _Section(
                       step: 6,
                       title: context.tr('listingStatus'),

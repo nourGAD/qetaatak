@@ -222,6 +222,7 @@ class StatusBadge extends StatelessWidget {
       'reserved' => ('st_reserved', const Color(0xFFE67700)),
       'sold' => ('sold', Colors.grey.shade700),
       'removed' => ('st_removed', Colors.red),
+      'pending' => ('st_pending', const Color(0xFF1C7ED6)),
       _ => ('st_available', const Color(0xFF2B8A3E)),
     };
     return Container(

@@ -583,33 +583,49 @@ async function canUseOutsideApi(q: string, cacheHours: number): Promise<"ok" | "
   return (count ?? 0) < DAILY_LIMIT ? "ok" : "limit";
 }
 
-/** Who is searching: the account if logged in, else the app's device id, else the IP address. */
-async function whoIsAsking(req: Request, body: Record<string, unknown>): Promise<string> {
-  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (token.split(".").length === 3) {
-    const { data } = await supabase.auth.getUser(token).catch(() => ({ data: { user: null } }));
-    if (data?.user) return `u:${data.user.id}`;
-  }
-  const device = String(body.device ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
-  if (device) return `d:${device}`;
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-  return `ip:${ip || "unknown"}`;
+/** The caller's IP as seen by Supabase's edge (a client can't fake cf-connecting-ip). */
+function clientIp(req: Request): string {
+  return (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ??
+    (req.headers.get("x-forwarded-for") ?? "").split(",")[0]).trim() || "unknown";
 }
 
-let lastLimit = USER_DAILY_LIMIT;
+/** The logged-in account, or null. */
+async function accountId(req: Request): Promise<string | null> {
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (token.split(".").length !== 3) return null;
+  const { data } = await supabase.auth.getUser(token).catch(() => ({ data: { user: null } }));
+  return data?.user?.id ?? null;
+}
 
-/** One more new online search for this person today? (USER_DAILY_LIMIT / GUEST_DAILY_LIMIT, 0 = no limit) */
-async function userMaySearch(req: Request, body: Record<string, unknown>): Promise<boolean> {
-  const key = await whoIsAsking(req, body);
-  const limit = key.startsWith("u:") ? USER_DAILY_LIMIT : GUEST_DAILY_LIMIT;
-  lastLimit = limit;
-  if (limit <= 0) return true;
+async function take(key: string, limit: number): Promise<boolean> {
   const { data, error } = await supabase.rpc("take_search_quota", { p_key: key, p_limit: limit });
   if (error) {
     console.error("quota check failed", error.message);
     return true; // don't block people because of our own error
   }
   return data === true;
+}
+
+let lastLimit = USER_DAILY_LIMIT;
+// Guests behind the same mobile network share an IP, so the IP gets more room than one device.
+const GUEST_IP_LIMIT = Number(Deno.env.get("GUEST_IP_LIMIT") ?? "20");
+
+/**
+ * One more new online search for this person today?
+ * Logged in: USER_DAILY_LIMIT per account. Guests: GUEST_DAILY_LIMIT per device AND GUEST_IP_LIMIT per IP
+ * (the device id comes from the app and could be faked, the IP can't).
+ */
+async function userMaySearch(req: Request, body: Record<string, unknown>): Promise<boolean> {
+  const user = await accountId(req);
+  if (user) {
+    lastLimit = USER_DAILY_LIMIT;
+    return USER_DAILY_LIMIT <= 0 || await take(`u:${user}`, USER_DAILY_LIMIT);
+  }
+  lastLimit = GUEST_DAILY_LIMIT;
+  if (GUEST_DAILY_LIMIT <= 0) return true;
+  if (!(await take(`ip:${clientIp(req)}`, GUEST_IP_LIMIT))) return false;
+  const device = String(body.device ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+  return device ? await take(`d:${device}`, GUEST_DAILY_LIMIT) : true;
 }
 
 Deno.serve(async (req) => {

@@ -181,7 +181,9 @@ async function featureRequest(requestId: number) {
     .single();
   if (!r) return { sent: 0 };
   const { data: u } = await supabase.auth.admin.getUserById(r.user_id);
-  const { data: p } = await supabase.from("profiles").select("name, phone").eq("id", r.user_id).single();
+  const { data: p0 } = await supabase.from("profiles").select("name").eq("id", r.user_id).single();
+  const { data: pp } = await supabase.from("profile_private").select("phone").eq("user_id", r.user_id).maybeSingle();
+  const p = { name: p0?.name ?? null, phone: pp?.phone ?? null };
   // deno-lint-ignore no-explicit-any
   const listing = (r as any).listings as { title: string; price: number } | null;
   const html = `<p>طلب إعلان مميز جديد:</p>
@@ -316,7 +318,9 @@ async function storeRequest(requestId: number) {
   const { data: r } = await supabase.from("store_requests").select("id, store_name, months, user_id").eq("id", requestId).single();
   if (!r) return { sent: 0 };
   const { data: u } = await supabase.auth.admin.getUserById(r.user_id);
-  const { data: p } = await supabase.from("profiles").select("name, phone").eq("id", r.user_id).single();
+  const { data: p0 } = await supabase.from("profiles").select("name").eq("id", r.user_id).single();
+  const { data: pp } = await supabase.from("profile_private").select("phone").eq("user_id", r.user_id).maybeSingle();
+  const p = { name: p0?.name ?? null, phone: pp?.phone ?? null };
   const html = `<p>طلب اشتراك متجر جديد:</p>
     <ul>
       <li>اسم المتجر: <b>${esc(r.store_name)}</b></li>
@@ -352,6 +356,30 @@ async function listingRemoved(listingId: number) {
       layout(lang, hello(lang, p?.name ?? null), html));
   }
   return { pushed, mailed };
+}
+
+/** A new seller posted an ad: tell the admins it waits for review. */
+async function reviewNeeded(listingId: number) {
+  const { data: l } = await supabase.from("listings").select("id, title").eq("id", listingId).single();
+  if (!l) return { sent: 0 };
+  const { data: admins } = await supabase.from("profiles").select("id").eq("is_admin", true);
+  let sent = 0;
+  for (const a of admins ?? []) {
+    sent += await sendPush(a.id, "📝 إعلان جديد محتاج مراجعة", l.title, { type: "admin_review", listing_id: String(l.id) });
+  }
+  return { sent };
+}
+
+/** The admin approved a new seller's ad. */
+async function listingApproved(listingId: number) {
+  const { data: l } = await supabase.from("listings").select("id, title, seller_id").eq("id", listingId).single();
+  if (!l) return { sent: 0 };
+  const { data: p } = await supabase.from("profiles").select("locale").eq("id", l.seller_id).single();
+  const ar = p?.locale !== "en";
+  const sent = await sendPush(l.seller_id, ar ? "✅ إعلانك اتنشر" : "✅ Your ad is live",
+    ar ? `"${l.title}" بقى ظاهر لكل الناس دلوقتي` : `"${l.title}" is now visible to everyone`,
+    { type: "listing", listing_id: String(l.id) });
+  return { sent };
 }
 
 /** Daily suggestion push: something new they may like, or "what are you looking for today?". */
@@ -545,6 +573,12 @@ Deno.serve(async (req) => {
         break;
       case "broadcast":
         result = await broadcast(String(body.title ?? ""), String(body.body ?? ""));
+        break;
+      case "review_needed":
+        result = await reviewNeeded(Number(body.listing_id));
+        break;
+      case "listing_approved":
+        result = await listingApproved(Number(body.listing_id));
         break;
       case "daily_push":
         result = await dailyPush();

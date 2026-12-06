@@ -132,7 +132,7 @@ class Repo {
     // The FK hint is required: listings ↔ profiles are also linked through
     // `conversations`, which makes a plain `profiles(...)` embed ambiguous.
     const rel = 'profiles!listings_seller_id_fkey';
-    final seller = myId == null ? '$rel($_publicProfile)' : '$rel($_publicProfile, phone)';
+    const seller = '$rel($_publicProfile, has_phone)';
     final row = await db
         .from('listings')
         .select('$_listingSelect, $seller')
@@ -160,7 +160,8 @@ class Repo {
     final uid = myId!;
     int listingId;
     if (id == null) {
-      final row = await db.from('listings').insert({...data, 'seller_id': uid}).select('id').single();
+      final row = await db.from('listings').insert({...data, 'seller_id': uid}).select('id, status').single();
+      lastSavePending = row['status'] == 'pending';
       listingId = row['id'] as int;
     } else {
       await db.from('listings').update(data).eq('id', id);
@@ -287,18 +288,39 @@ class Repo {
   }
 
   // ---------- Profile ----------
+  /// True when the last new ad waits for review (new sellers).
+  static bool lastSavePending = false;
+
   static Future<Profile?> myProfile() async {
     if (myId == null) return null;
-    final row = await db
-        .from('profiles')
-        .select('$_publicProfile, phone, email_opt_out, is_admin')
-        .eq('id', myId!)
-        .maybeSingle();
-    return row == null ? null : Profile.fromMap(row);
+    final row = await db.from('profiles').select(_publicProfile).eq('id', myId!).maybeSingle();
+    if (row == null) return null;
+    // Private settings (phone, admin...) only come through my_account.
+    final acc = await _myAccount();
+    return Profile.fromMap({...row, ...?acc});
   }
 
-  static Future<void> updateProfile({String? name, String? phone, String? city}) =>
-      db.from('profiles').update({'name': name, 'phone': phone, 'city': city}).eq('id', myId!);
+  static Future<Map<String, dynamic>?> _myAccount() async {
+    if (myId == null) return null;
+    try {
+      final r = await db.rpc('my_account');
+      return r is Map ? Map<String, dynamic>.from(r) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A seller's phone for WhatsApp / call (logged in only, limited per day).
+  static Future<String?> sellerPhone(String userId) async {
+    final r = await db.rpc('seller_phone', params: {'p_user': userId});
+    final s = r as String?;
+    return (s == null || s.isEmpty) ? null : s;
+  }
+
+  static Future<void> updateProfile({String? name, String? phone, String? city}) async {
+    await db.from('profiles').update({'name': name, 'city': city}).eq('id', myId!);
+    await db.rpc('set_my_phone', params: {'p_phone': phone ?? ''});
+  }
 
   /// Permanently deletes the user's account and everything they posted.
   static Future<void> deleteAccount() async {
@@ -430,6 +452,7 @@ class Repo {
     if (t.contains('duplicate_listing')) return 'duplicateListing';
     if (t.contains('bump_wait')) return 'bumpWait';
     if (t.contains('group_full')) return 'groupFull';
+    if (t.contains('phone_limit')) return 'phoneLimit';
     if (t.contains('row-level security') && t.contains('messages')) return 'blockedCantSend';
     return 'error';
   }
@@ -438,7 +461,7 @@ class Repo {
   static Future<Profile> sellerProfile(String id) async {
     final row = await db
         .from('profiles')
-        .select(myId == null ? _publicProfile : '$_publicProfile, phone')
+        .select('$_publicProfile, has_phone')
         .eq('id', id)
         .single();
     return Profile.fromMap(row);
@@ -638,8 +661,8 @@ class Repo {
 
   static Future<bool> dailyTipsOn() async {
     if (myId == null) return false;
-    final row = await db.from('profiles').select('daily_tips').eq('id', myId!).single();
-    return (row['daily_tips'] as bool?) ?? true;
+    final acc = await _myAccount();
+    return (acc?['daily_tips'] as bool?) ?? true;
   }
 
   /// Uploads a profile photo (shown on the seller page and in chats).
@@ -688,6 +711,12 @@ class Repo {
   static Future<void> setUpdateConfig(int min, int latest) =>
       db.rpc('admin_set_update', params: {'p_min_build': min, 'p_latest_build': latest});
 
+  static Future<List<Map<String, dynamic>>> adminPending() async =>
+      ((await db.rpc('admin_pending_listings')) as List).cast<Map<String, dynamic>>();
+
+  static Future<void> adminApprove(int id, {bool trust = false}) =>
+      db.rpc('admin_approve_listing', params: {'p_id': id, 'p_trust': trust});
+
   static Future<List<Map<String, dynamic>>> adminTopSearches([int days = 1]) async {
     try {
       return ((await db.rpc('admin_top_searches', params: {'p_days': days})) as List).cast<Map<String, dynamic>>();
@@ -706,8 +735,8 @@ class Repo {
   static Future<bool> amAdmin() async {
     if (myId == null) return false;
     try {
-      final row = await db.from('profiles').select('is_admin').eq('id', myId!).single();
-      return (row['is_admin'] as bool?) ?? false;
+      final acc = await _myAccount();
+      return (acc?['is_admin'] as bool?) ?? false;
     } catch (_) {
       return false;
     }

@@ -93,10 +93,14 @@ class Profile {
   final num? ratingAvg;
   final int ratingCount;
   final int followers;
+  final bool hasPhone; // the number itself comes from Repo.sellerPhone
+  final bool trusted; // own profile: ads publish without review
   Profile({
     required this.id,
     this.name,
     this.phone,
+    this.hasPhone = false,
+    this.trusted = false,
     this.city,
     this.avatarUrl,
     this.emailOptOut = false,
@@ -122,6 +126,8 @@ class Profile {
         id: m['id'] as String,
         name: m['name'] as String?,
         phone: m['phone'] as String?,
+        hasPhone: (m['has_phone'] as bool?) ?? ((m['phone'] as String?)?.isNotEmpty ?? false),
+        trusted: (m['trusted'] as bool?) ?? false,
         city: m['city'] as String?,
         avatarUrl: m['avatar_url'] as String?,
         emailOptOut: (m['email_opt_out'] as bool?) ?? false,
@@ -258,6 +264,7 @@ class Listing {
   bool get isSold => status == 'sold';
   bool get isReserved => status == 'reserved';
   bool get isRemoved => status == 'removed';
+  bool get isPending => status == 'pending';
 
   /// Discount percent when an old (higher) price is set.
   int? get discount =>

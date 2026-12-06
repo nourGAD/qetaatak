@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'firebase_config.dart';
 import 'games/games_screen.dart';
 import 'repo.dart';
+import 'screens/admin_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/category_screen.dart';
 import 'screens/chat_screen.dart';
@@ -146,6 +147,8 @@ class Push {
         Shell.current?.openHome();
       case 'open':
         openScreen(nav, '${data['screen'] ?? 'home'}');
+      case 'admin_review':
+        nav.push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 1)));
     }
   }
 

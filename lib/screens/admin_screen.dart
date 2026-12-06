@@ -19,13 +19,14 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 8,
+        length: 9,
         initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
             title: Text(context.tr('adminPanel')),
             bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
               Tab(text: context.tr('adminStats')),
+              Tab(text: context.tr('adminReview')),
               Tab(text: context.tr('adminRequests')),
               Tab(text: context.tr('adminReports')),
               Tab(text: context.tr('adminListings')),
@@ -36,7 +37,7 @@ class AdminScreen extends StatelessWidget {
             ]),
           ),
           body: const TabBarView(
-              children: [_Stats(), _Requests(), _Reports(), _Listings(), _Users(), _Banners(), _CouponsAdmin(), _Tools()]),
+              children: [_Stats(), _Review(), _Requests(), _Reports(), _Listings(), _Users(), _Banners(), _CouponsAdmin(), _Tools()]),
         ),
       );
 }
@@ -727,6 +728,7 @@ class _UserCard extends StatelessWidget {
             flag('verified', 'verifiedFlag', Icons.verified, const Color(0xFF1C7ED6)),
             flag('is_store', 'storeFlag', Icons.storefront, const Color(0xFF2B8A3E)),
             flag('is_admin', 'adminFlag', Icons.admin_panel_settings, AppColors.primary),
+            flag('trusted', 'trustedFlag', Icons.thumb_up_alt_outlined, const Color(0xFF0CA678)),
             flag('is_banned', 'bannedFlag', Icons.block, Colors.red),
           ]),
         ]),
@@ -1456,4 +1458,91 @@ class _UpdateSettingsState extends State<_UpdateSettings> {
         ),
     ]);
   }
+}
+
+/// Ads from new sellers that wait for approval.
+class _Review extends StatelessWidget {
+  const _Review();
+
+  @override
+  Widget build(BuildContext context) => _Loader<List<Map<String, dynamic>>>(
+        load: Repo.adminPending,
+        builder: (context, rows, reload) {
+          if (rows.isEmpty) {
+            return ListView(children: [EmptyState(icon: Icons.task_alt, text: context.tr('noPendingAds'))]);
+          }
+          return RefreshIndicator(
+            onRefresh: () async => reload(),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: rows.length,
+              itemBuilder: (_, i) {
+                final r = rows[i];
+                final id = r['id'] as int;
+                Future<void> approve({bool trust = false}) async {
+                  try {
+                    await Repo.adminApprove(id, trust: trust);
+                    if (context.mounted) showSnack(context, context.tr('approved'));
+                    reload();
+                  } catch (_) {
+                    if (context.mounted) showSnack(context, context.tr('error'));
+                  }
+                }
+
+                return Card(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: id)))
+                        .then((_) => reload()),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: SizedBox(width: 84, height: 84, child: NetImage(r['image'] as String?)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${r['title']}',
+                                maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                            Text('${r['seller_name'] ?? '—'} · ${r['seller_email'] ?? ''}',
+                                style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                            Text(context.timeAgo(DateTime.parse(r['created_at'] as String)),
+                                style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+                            const SizedBox(height: 6),
+                            Wrap(spacing: 6, runSpacing: 6, children: [
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(minimumSize: const Size(0, 34)),
+                                onPressed: approve,
+                                icon: const Icon(Icons.check, size: 18),
+                                label: Text(context.tr('approve')),
+                              ),
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 34)),
+                                onPressed: () => approve(trust: true),
+                                child: Text(context.tr('approveTrust')),
+                              ),
+                              TextButton.icon(
+                                style: TextButton.styleFrom(foregroundColor: Colors.red, minimumSize: const Size(0, 34)),
+                                onPressed: () async {
+                                  await ListingActions.adminRemove(context, id);
+                                  reload();
+                                },
+                                icon: const Icon(Icons.close, size: 18),
+                                label: Text(context.tr('reject')),
+                              ),
+                            ]),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      );
 }

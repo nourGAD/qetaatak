@@ -57,7 +57,7 @@ class _Coupons extends StatelessWidget {
               action: admin
                   ? FilledButton.icon(
                       onPressed: () => Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 6))),
+                          .push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 7))),
                       icon: const Icon(Icons.add),
                       label: Text(context.tr('addCoupon')),
                     )

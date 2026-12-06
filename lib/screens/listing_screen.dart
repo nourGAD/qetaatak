@@ -121,14 +121,31 @@ class _ListingScreenState extends State<ListingScreen> {
     return p;
   }
 
+  /// The seller's number is asked for only when needed (logged in, limited per day).
+  Future<String?> _phone() async {
+    if (!await requireAuth(context) || !mounted) return null;
+    try {
+      final p = await Repo.sellerPhone(_l!.sellerId);
+      if (p == null && mounted) showSnack(context, context.tr('noPhone'));
+      return p;
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+      return null;
+    }
+  }
+
   Future<void> _whatsapp() async {
     final l = _l!;
     final text = Uri.encodeComponent('${context.tr('isStillAvailable')}\n${l.title}');
-    await launchUrl(Uri.parse('https://wa.me/${_intlPhone(l.seller!.phone!)}?text=$text'),
-        mode: LaunchMode.externalApplication);
+    final phone = await _phone();
+    if (phone == null) return;
+    await launchUrl(Uri.parse('https://wa.me/${_intlPhone(phone)}?text=$text'), mode: LaunchMode.externalApplication);
   }
 
-  Future<void> _call() => launchUrl(Uri(scheme: 'tel', path: _l!.seller!.phone));
+  Future<void> _call() async {
+    final phone = await _phone();
+    if (phone != null) await launchUrl(Uri(scheme: 'tel', path: phone));
+  }
 
   Future<void> _report() async {
     if (!await requireAuth(context)) return;
@@ -184,7 +201,7 @@ class _ListingScreenState extends State<ListingScreen> {
       (null, int b) => '$b',
       _ => '',
     };
-    final hasPhone = (l.seller?.phone ?? '').isNotEmpty;
+    final hasPhone = l.seller?.hasPhone ?? false;
 
     return Scaffold(
       body: CustomScrollView(slivers: [
