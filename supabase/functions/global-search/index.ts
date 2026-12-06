@@ -579,7 +579,7 @@ async function searchDeals(q: string, wantLive: boolean, force = false) {
   if (allowed === "ok") {
     const sites = (Deno.env.get("DEALS_SITES") ?? "waffarha.com,carrefouregypt.com,hyperone.com.eg,talabat.com").split(",").map((d) => d.trim()).filter(Boolean);
     const lists = await Promise.all(sites.map((site) => fromGoogleImages(q, site, null, true)));
-    const found = lists.flat().map((p) => ({ ...p, query: key }));
+    const found = (await fillPrices(lists.flat())).map((p) => ({ ...p, query: key }));
     if (found.length) {
       await supabase.from("external_products").upsert(found, { onConflict: "provider,product_url" });
       // Only remember searches that found something, so empty ones can be retried.

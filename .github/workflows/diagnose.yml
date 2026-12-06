@@ -37,7 +37,7 @@ jobs:
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Content-Type: application/json" \
-            -d '{"q":"refrigerator","debug":true,"device":"diag'$RANDOM'"}' -o out.json -w "HTTP %{http_code}\n"; head -c 600 out.json; echo; jq -c '{live, limited, serp, sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | select(.source != "Amazon.eg") | {source, t: .title[0:45], price, img: (.image_url != null), u: .product_url[0:60]}][0:12]}' out.json
+            -d '{"q":"refrigerator","debug":true,"device":"diag'$RANDOM'"}' -o out.json -w "HTTP %{http_code}\n"; head -c 600 out.json; echo; jq -c '{live, limited, serp, sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), priced: ([.products[] | select(.price != null) | .source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | select(.source != "Amazon.eg") | {source, t: .title[0:45], price, img: (.image_url != null), u: .product_url[0:60]}][0:12]}' out.json
           echo
           curl -sS -m 60 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
@@ -46,13 +46,13 @@ jobs:
             -d '{"q":"accountant","kind":"jobs","debug":true}' -o jobs.json -w "jobs HTTP %{http_code}\n"
           jq -c '{live, limited, serp, n: (.jobs|length), sample: [.jobs[] | {title, company, location, via, posted}][0:5]}' jobs.json || head -c 600 jobs.json
           echo
-          for q in "زيت عباد الشمس" "مكرونة" "شاي"; do
+          for q in "سكر" "أرز"; do
             curl -sS -m 90 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
               -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
               -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
               -H "Content-Type: application/json" \
               -d "{\"q\":\"$q\",\"kind\":\"deals\",\"debug\":true,\"device\":\"dg$RANDOM\"}" -o deals.json -w "deals $q HTTP %{http_code}\n"
-            jq -c '{limited, error, n: (.products|length), sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | {source, t: .title[0:50], img: (.image_url != null), u: .product_url[0:70]}][0:6]}' deals.json || head -c 800 deals.json
+            jq -c '{limited, error, n: (.products|length), sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), priced: ([.products[] | select(.price != null) | .source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | {source, t: .title[0:50], img: (.image_url != null), u: .product_url[0:70]}][0:6]}' deals.json || head -c 800 deals.json
             echo
           done
           curl -sS -m 30 "https://bzwowgnodhctdygdbrip.supabase.co/rest/v1/categories?select=id,name_ar,parent_id&parent_id=is.null" \
