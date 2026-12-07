@@ -56,7 +56,7 @@ type Product = {
 
 const SELECT = "id, provider, source, title, price, currency, image_url, product_url, rating, reviews_count, category_id";
 
-async function fromDatabase(q: string, categoryId: number | null, browse: boolean) {
+async function fromDatabase(q: string, categoryId: number | null, browse: boolean, branchOnly = false) {
   const safe = q.replace(/[,()%*\\"]/g, " ");
   const text = `query.eq."${safe}",title.ilike."%${safe}%"`;
   let req = supabase.from("external_products").select(SELECT).order("updated_at", { ascending: false }).limit(60);
@@ -65,7 +65,8 @@ async function fromDatabase(q: string, categoryId: number | null, browse: boolea
     const branch = `category_id.in.(${(ids ?? [categoryId]).join(",")})`;
     // Browsing a category: anything found for it before, or matching its name.
     // Searching inside a category: must match the text.
-    req = browse ? req.or(`${text},${branch}`) : req.or(text);
+    // Car category pages: only what was found for the category (the name "engine" or "interior" matches fridges and paint).
+    req = browse ? (branchOnly ? req.or(branch) : req.or(`${text},${branch}`)) : req.or(text);
   } else {
     req = req.or(text);
   }
@@ -328,9 +329,12 @@ function carBrowseQuery(names: string[]): string {
   return `${leaf} سيارات`;
 }
 
-/** Drops toy cars, models and the like from car searches. */
+// Hatla2ee and others also list cars in the Gulf.
+const ABROAD = /\b(saudi|ksa|kuwait|dubai|uae|emirates|jordan|amman|oman|qatar|bahrain|riyadh|jeddah)\b|السعودي|الكويت|دبي|الإمارات|الامارات|الأردن|الاردن|سلطنة عمان|البحرين|الرياض|جدة/i;
+
+/** Drops toy cars, models and the like (and cars abroad) from car searches. */
 function noToys<T extends { title: string }>(items: T[], ctx: SearchCtx): T[] {
-  return ctx.cars ? items.filter((p) => !TOY_WORDS.test(p.title)) : items;
+  return ctx.cars ? items.filter((p) => !TOY_WORDS.test(p.title) && !ABROAD.test(p.title)) : items;
 }
 
 const CAR_SITES = ["hatla2ee.com", "contactcars.com", "dubizzle.com.eg", "eg.opensooq.com", "egypt.yallamotor.com"];
@@ -934,7 +938,7 @@ Deno.serve(async (req) => {
       live = true;
     }
 
-    const products = noToys(await fromDatabase(q, categoryId, browse), ctx);
+    const products = noToys(await fromDatabase(q, categoryId, browse, ctx.cars), ctx);
     const out = {
       products, live, limited: allowed === "limit",
       ...(allowed === "limit" ? { limit_reason: userLimit ? "user" : "daily", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : {}),
