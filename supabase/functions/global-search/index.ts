@@ -297,10 +297,55 @@ const TOY_WORDS = new RegExp([
   "(سيار[ةه]|عربي[ةه]|\\bcar)\\s*(لل)?[اأ]طفال", "\\bkids?\\b", "for children", "ride[- ]on", "puzzle", "بازل", "cake topper",
   "t-?shirt", "تي ?شيرت", "poster", "بوستر", "sticker", "ستيكر", "بلاي ?دو",
   "[اأ]طفال", "للاطفال", "children", "toddler", "\\bages? \\d", "building block", "meccano", "puzzle", "كتاب", "\\bbook\\b",
-  "online shopping egypt",
+  "online shopping egypt", "plush", "stuffed", "دمي[ةه]", "محشو", "figurine",
 ].join("|"), "i");
 
-interface SearchCtx { cars: boolean; parts: boolean; root: string; names: string[] }
+// ---- Categories searched in their own sites, with a proper phrase (their English name finds books and toys).
+interface Special { q?: string; sites?: string[]; amazon?: boolean; strict?: boolean }
+const ANIMAL_SITES = ["dubizzle.com.eg", "eg.opensooq.com"];
+const FARM_SITES = ["dubizzle.com.eg", "eg.opensooq.com", "jumia.com.eg", "noon.com"];
+const FRESH_SITES = ["carrefouregypt.com", "hyperone.com.eg", "breadfast.com", "spinneys-egypt.com"];
+const ANIMAL: Special = { sites: ANIMAL_SITES, amazon: false, strict: true };
+const SPECIAL: Record<string, Special> = {
+  "Agriculture & Livestock": { q: "مواشي ومستلزمات زراعية للبيع", sites: FARM_SITES, amazon: false, strict: true },
+  "Livestock": { ...ANIMAL, q: "مواشي للبيع" },
+  "Cattle & Buffalo": { ...ANIMAL, q: "عجول وجاموس للبيع" },
+  "Sheep & Goats": { ...ANIMAL, q: "خرفان وماعز للبيع" },
+  "Camels": { ...ANIMAL, q: "جمال للبيع" },
+  "Horses & Donkeys": { ...ANIMAL, q: "خيول للبيع" },
+  "Rabbits": { ...ANIMAL, q: "أرانب للبيع" },
+  "Eid Sacrifice Animals": { ...ANIMAL, q: "أضاحي عجول وخرفان للبيع" },
+  "Poultry": { ...ANIMAL, q: "طيور وفراخ وبط للبيع" },
+  "Fish Farming": { ...ANIMAL, q: "زريعة سمك ومزارع سمكية" },
+  "Feed & Fertilizers": { q: "أعلاف وأسمدة", sites: FARM_SITES },
+  "Plants & Seedlings": { q: "شتلات ونباتات للبيع", sites: FARM_SITES },
+  "Farm Equipment": { q: "معدات زراعية للبيع", sites: FARM_SITES },
+  "Veterinary Supplies": { q: "مستلزمات بيطرية", sites: FARM_SITES },
+  "Beekeeping & Honey": { q: "عسل نحل ومناحل", sites: ["dubizzle.com.eg", "eg.opensooq.com", "jumia.com.eg", "breadfast.com"] },
+  "Fruits & Vegetables": { q: "فواكه وخضار طازجة", sites: FRESH_SITES, amazon: false, strict: true },
+  "Fruits": { q: "فاكهة طازجة" },
+  "Vegetables": { q: "خضار طازج" },
+  "Dates": { q: "بلح وتمر" },
+  "Wholesale Crops": { q: "محاصيل زراعية بالجملة", sites: ANIMAL_SITES },
+  "Meat, Dairy & Eggs": { q: "لحوم وألبان وبيض", sites: FRESH_SITES, amazon: false, strict: true },
+  "Meat": { q: "لحم بقري" },
+  "Poultry Meat": { q: "فراخ طازجة" },
+  "Fish & Seafood": { q: "سمك طازج" },
+  "Dairy & Cheese": { q: "جبن وألبان" },
+  "Eggs": { q: "بيض" },
+};
+const ANIMAL_WORDS = /(?<![؀-ۿ])(خروف|خرفان|عجل|عجول|جاموس[ةه]?|بقر[ةه]?|ماعز|معز[ةه]?|جمل|[اأإ]ضحي[ةه]|[اأ]ضاحي|مواشي|نعاج|خيول)(?![؀-ۿ])|\b(sheep|goats?|cattle|cows?|camels?)\b/i;
+
+/** The category's own search settings, the closest one first (a leaf's phrase, its parent's sites). */
+function specialFor(names: string[], q: string, hasCategory: boolean): Special | null {
+  const path = names.length ? names : (!hasCategory && ANIMAL_WORDS.test(q) ? ["Livestock"] : []);
+  const found = path.map((n) => SPECIAL[n]).filter((x): x is Special => !!x);
+  if (!found.length) return null;
+  const pick = <K extends keyof Special>(k: K) => found.find((f) => f[k] !== undefined)?.[k];
+  return { q: pick("q"), sites: pick("sites"), amazon: pick("amazon"), strict: pick("strict") };
+}
+
+interface SearchCtx { cars: boolean; parts: boolean; root: string; names: string[]; special: Special | null }
 
 async function searchContext(q: string, categoryId: number | null): Promise<SearchCtx> {
   const names = await categoryNames(categoryId);
@@ -308,7 +353,8 @@ async function searchContext(q: string, categoryId: number | null): Promise<Sear
   const toyQuery = TOY_WORDS.test(q) || root === "Kids & Baby";
   const cars = !toyQuery && (root === "Vehicles" || (!categoryId && CAR_WORDS.test(q)));
   const parts = cars && (names.some((n) => /Parts/i.test(n)) || PART_WORDS.test(q));
-  return { cars, parts, root, names };
+  const special = cars ? null : specialFor(names, q, !!categoryId);
+  return { cars, parts, root, names, special };
 }
 
 /** What to look for when someone opens a car category (its English name alone finds books and toys). */
@@ -334,7 +380,8 @@ const ABROAD = /\b(saudi|ksa|kuwait|dubai|uae|emirates|jordan|amman|oman|qatar|b
 
 /** Drops toy cars, models and the like (and cars abroad) from car searches. */
 function noToys<T extends { title: string }>(items: T[], ctx: SearchCtx): T[] {
-  return ctx.cars ? items.filter((p) => !TOY_WORDS.test(p.title) && !ABROAD.test(p.title)) : items;
+  if (ctx.cars) return items.filter((p) => !TOY_WORDS.test(p.title) && !ABROAD.test(p.title));
+  return ctx.special?.strict ? items.filter((p) => !TOY_WORDS.test(p.title)) : items;
 }
 
 const CAR_SITES = ["hatla2ee.com", "contactcars.com", "dubizzle.com.eg", "eg.opensooq.com", "egypt.yallamotor.com"];
@@ -344,6 +391,7 @@ async function sitesFor(categoryId: number | null, ctx?: SearchCtx): Promise<str
   const env = Deno.env.get("GOOGLE_SITES");
   if (env) return env.split(",").map((d) => d.trim()).filter(Boolean);
   if (ctx?.cars) return ctx.parts ? PART_SITES : CAR_SITES;
+  if (ctx?.special?.sites) return ctx.special.sites;
   const root = ctx?.root ?? await rootCategoryName(categoryId);
   if (ONLY_SITES[root]) return ONLY_SITES[root].slice(0, MAX_SITES);
   return [...BASE_SITES, ...(EXTRA_SITES[root] ?? (categoryId ? [] : EXTRA_SITES[""]))].slice(0, MAX_SITES);
@@ -633,7 +681,7 @@ async function fromSerpApi(q: string, categoryId: number | null, ctx?: SearchCtx
   const sources = (Deno.env.get("SERPAPI_SOURCES") ?? "amazon,google").split(",").map((s) => s.trim());
   lastSerpInfo = { sources, cars: ctx?.cars ?? false, parts: ctx?.parts ?? false };
   // Amazon only has toy cars for car searches; keep it for spare parts.
-  const amazon = sources.includes("amazon") && !(ctx?.cars && !ctx.parts);
+  const amazon = sources.includes("amazon") && !(ctx?.cars && !ctx.parts) && ctx?.special?.amazon !== false;
   const lists = await Promise.all([
     amazon ? fromAmazon(q, categoryId) : Promise.resolve([]),
     sources.includes("google") ? fromGoogle(q, categoryId, ctx) : Promise.resolve([]),
@@ -914,7 +962,7 @@ Deno.serve(async (req) => {
     let live = false;
     const ctx = await searchContext(q, categoryId);
     // Car category pages search the car sites with a proper phrase, not the category's English name.
-    const sq = browse && ctx.cars ? carBrowseQuery(ctx.names) : q;
+    const sq = !browse ? q : ctx.cars ? carBrowseQuery(ctx.names) : ctx.special?.q ?? q;
     let allowed = wantLive ? await canUseOutsideApi(sq, cacheHours) : "cached";
     let userLimit = false;
     if (allowed === "ok" && !(await userMaySearch(req, body))) {
@@ -938,7 +986,7 @@ Deno.serve(async (req) => {
       live = true;
     }
 
-    const products = noToys(await fromDatabase(q, categoryId, browse, ctx.cars), ctx);
+    const products = noToys(await fromDatabase(q, categoryId, browse, ctx.cars || !!ctx.special), ctx);
     const out = {
       products, live, limited: allowed === "limit",
       ...(allowed === "limit" ? { limit_reason: userLimit ? "user" : "daily", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : {}),
