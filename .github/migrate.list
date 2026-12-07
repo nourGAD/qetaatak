@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-029_clean_toy_cars.sql
+tests/car_products.sql

@@ -26,6 +26,6 @@ jobs:
             code=$(curl -sS -o out.json -w "%{http_code}" -X POST \
               "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
               -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @body.json)
-            echo "HTTP $code"; head -c 600 out.json; echo
+            echo "HTTP $code"; head -c 6000 out.json; echo
             if [ "$code" -ge 300 ]; then exit 1; fi
           done
