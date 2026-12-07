@@ -33,11 +33,14 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -c '{mailer_autoconfirm, external_google_enabled, google_client: (.external_google_client_id != null and .external_google_client_id != ""), external_phone_enabled, smtp_host, mailer_otp_length, rate_limit_email_sent, disable_signup}'
       - name: Call global-search
         run: |
-          curl -sS -m 60 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
+          for q in "تويوتا كورولا" "عربية هيونداي النترا" "فلتر زيت كيا سيراتو"; do
+          curl -sS -m 90 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Content-Type: application/json" \
-            -d '{"q":"refrigerator","debug":true,"live":true,"device":"diag'$RANDOM'"}' -o out.json -w "HTTP %{http_code}\n"; head -c 600 out.json; echo; jq -c '{live, limited, serp, sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), priced: ([.products[] | select(.price != null) | .source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | select(.source != "Amazon.eg") | {source, t: .title[0:45], price, img: (.image_url != null), u: .product_url[0:60]}][0:12]}' out.json
+            -d "{\"q\":\"$q\",\"debug\":true,\"live\":true,\"device\":\"diag$RANDOM\"}" -o out.json -w "$q HTTP %{http_code}\n"; jq -c '{live, limited, serp, sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | {source, t: .title[0:50], price}][0:12]}' out.json || head -c 600 out.json
+          echo
+          done
           echo
           curl -sS -m 60 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
