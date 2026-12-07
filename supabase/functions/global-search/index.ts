@@ -234,6 +234,7 @@ const SITES: Record<string, string> = {
   "el-ezaby.com": "El Ezaby",
   "mumzworld.com": "Mumzworld",
   "contactcars.com": "ContactCars",
+  "yallamotor.com": "YallaMotor",
 };
 
 /** Which stores to look in, by the top category of the search (each store = 1 search). */
@@ -258,21 +259,68 @@ const ONLY_SITES: Record<string, string[]> = {
 // Most stores asked per search (each is one paid search).
 const MAX_SITES = Number(Deno.env.get("MAX_SITES") ?? "7");
 
-async function rootCategoryName(categoryId: number | null): Promise<string> {
+/** Names (English) of a category and its parents, leaf first. */
+async function categoryNames(categoryId: number | null): Promise<string[]> {
+  const names: string[] = [];
   let id = categoryId;
   for (let i = 0; id && i < 5; i++) {
     const { data } = await supabase.from("categories").select("parent_id, name_en").eq("id", id).maybeSingle();
-    if (!data) return "";
-    if (!data.parent_id) return data.name_en ?? "";
+    if (!data) break;
+    names.push(data.name_en ?? "");
     id = data.parent_id;
   }
-  return "";
+  return names;
 }
 
-async function sitesFor(categoryId: number | null): Promise<string[]> {
+async function rootCategoryName(categoryId: number | null): Promise<string> {
+  const names = await categoryNames(categoryId);
+  return names[names.length - 1] ?? "";
+}
+
+// ---- Cars: search car sites, never toy cars.
+const CAR_WORDS = new RegExp([
+  "عربي[ةه]", "عربيات", "سيار[ةه]", "سيارات", "موتوسيكل", "موتسيكل", "\\bcars?\\b", "\\bsuv\\b",
+  "تويوتا", "toyota", "هيونداي", "هيونداى", "hyundai", "كيا", "\\bkia\\b", "نيسان", "nissan", "شيفرولي[هة]", "chevrolet",
+  "مرسيدس", "mercedes", "بي ?ام", "\\bbmw\\b", "فيات", "\\bfiat\\b", "رينو", "renault", "بيجو", "peugeot", "سكودا", "skoda",
+  "اوبل", "أوبل", "opel", "ميتسوبيشي", "mitsubishi", "سوزوكي", "suzuki", "هوندا", "honda", "فولكس", "volkswagen",
+  "شيري", "تشيري", "chery", "\\bbyd\\b", "ام ?جي", "\\bmg\\d?\\b", "جيلي", "geely", "لادا", "\\blada\\b", "فورد", "\\bford\\b",
+  "مازدا", "mazda", "اودي", "أودي", "\\baudi\\b", "دايو", "daewoo", "بروتون", "proton", "هافال", "haval", "شانجان", "changan",
+  "جيتور", "jetour", "جيب", "\\bjeep\\b", "سيتروين", "citroen", "كورولا", "corolla", "النترا", "إلنترا", "elantra", "توسان", "tucson",
+  "سيراتو", "cerato", "صني", "\\bsunny\\b", "لانسر", "lancer", "افيو", "aveo", "ماتيز", "اكسنت", "accent", "سبورتاج", "sportage",
+  "لوجان", "logan", "سيات", "\\bseat\\b", "تيجو", "tiggo", "كوبرا", "cupra",
+].join("|"), "i");
+const PART_WORDS = /قطع|غيار|فلتر|تيل|بطاري[ةه]|كاوتش|[اإ]طار|زيت|رادياتير|مساعدين|شكمان|فانوس|مراي[اةه]|كشاف|بوجي[هة]|سير |دبرياج|ف?رامل|جنط|parts?\b|filter|tyres?|tires?|battery|brake|\boil\b|clutch|rims?\b/i;
+const TOY_WORDS = new RegExp([
+  "لعب[ةه]?", "\\btoys?\\b", "ريموت", "remote control", "\\brc\\b", "die-?\\s?cast", "مجسم", "scale model", "\\b1[:/]\\d{2}\\b",
+  "hot ?wheels", "lego", "ليجو", "majorette", "bburago", "maisto", "miniature", "مصغر[ةه]?", "ميدالي[ةه]", "keychain", "key chain",
+  "(سيار[ةه]|عربي[ةه]|\\bcar)\\s*(لل)?[اأ]طفال", "\\bkids?\\b", "for children", "ride[- ]on", "puzzle", "بازل", "cake topper",
+  "t-?shirt", "تي ?شيرت", "poster", "بوستر", "sticker", "ستيكر", "بلاي ?دو",
+].join("|"), "i");
+
+interface SearchCtx { cars: boolean; parts: boolean; root: string }
+
+async function searchContext(q: string, categoryId: number | null): Promise<SearchCtx> {
+  const names = await categoryNames(categoryId);
+  const root = names[names.length - 1] ?? "";
+  const toyQuery = TOY_WORDS.test(q) || root === "Kids & Baby";
+  const cars = !toyQuery && (root === "Vehicles" || (!categoryId && CAR_WORDS.test(q)));
+  const parts = cars && (names.some((n) => /Parts/i.test(n)) || PART_WORDS.test(q));
+  return { cars, parts, root };
+}
+
+/** Drops toy cars, models and the like from car searches. */
+function noToys<T extends { title: string }>(items: T[], ctx: SearchCtx): T[] {
+  return ctx.cars ? items.filter((p) => !TOY_WORDS.test(p.title)) : items;
+}
+
+const CAR_SITES = ["hatla2ee.com", "contactcars.com", "dubizzle.com.eg", "eg.opensooq.com", "egypt.yallamotor.com"];
+const PART_SITES = ["dubizzle.com.eg", "eg.opensooq.com", "jumia.com.eg", "noon.com"];
+
+async function sitesFor(categoryId: number | null, ctx?: SearchCtx): Promise<string[]> {
   const env = Deno.env.get("GOOGLE_SITES");
   if (env) return env.split(",").map((d) => d.trim()).filter(Boolean);
-  const root = await rootCategoryName(categoryId);
+  if (ctx?.cars) return ctx.parts ? PART_SITES : CAR_SITES;
+  const root = ctx?.root ?? await rootCategoryName(categoryId);
   if (ONLY_SITES[root]) return ONLY_SITES[root].slice(0, MAX_SITES);
   return [...BASE_SITES, ...(EXTRA_SITES[root] ?? (categoryId ? [] : EXTRA_SITES[""]))].slice(0, MAX_SITES);
 }
@@ -519,8 +567,8 @@ async function fromGoogleImages(q: string, site: string, categoryId: number | nu
 }
 
 /** Google results from Egyptian stores (GOOGLE_SITES, default noon + Dubizzle (OLX); each site = 1 search). */
-async function fromGoogle(q: string, categoryId: number | null): Promise<Product[]> {
-  const sites = await sitesFor(categoryId);
+async function fromGoogle(q: string, categoryId: number | null, ctx?: SearchCtx): Promise<Product[]> {
+  const sites = await sitesFor(categoryId, ctx);
   lastSerpInfo.sites = sites;
   // GOOGLE_MODE=images (default): Google Images → every product has a photo.
   // GOOGLE_MODE=web: normal results (sometimes with a price, often without a photo).
@@ -557,15 +605,17 @@ async function fromShopping(q: string, categoryId: number | null): Promise<Produ
 }
 
 /** Searches every enabled source at once (SERPAPI_SOURCES, default "amazon,google"). */
-async function fromSerpApi(q: string, categoryId: number | null): Promise<Product[]> {
+async function fromSerpApi(q: string, categoryId: number | null, ctx?: SearchCtx): Promise<Product[]> {
   const sources = (Deno.env.get("SERPAPI_SOURCES") ?? "amazon,google").split(",").map((s) => s.trim());
-  lastSerpInfo = { sources };
+  lastSerpInfo = { sources, cars: ctx?.cars ?? false, parts: ctx?.parts ?? false };
+  // Amazon only has toy cars for car searches; keep it for spare parts.
+  const amazon = sources.includes("amazon") && !(ctx?.cars && !ctx.parts);
   const lists = await Promise.all([
-    sources.includes("amazon") ? fromAmazon(q, categoryId) : Promise.resolve([]),
-    sources.includes("google") ? fromGoogle(q, categoryId) : Promise.resolve([]),
+    amazon ? fromAmazon(q, categoryId) : Promise.resolve([]),
+    sources.includes("google") ? fromGoogle(q, categoryId, ctx) : Promise.resolve([]),
     SERPER_KEY && (Deno.env.get("SHOPPING") ?? "off") === "on" ? fromShopping(q, categoryId) : Promise.resolve([]),
   ]);
-  const all = lists.flat();
+  const all = ctx ? noToys(lists.flat(), ctx) : lists.flat();
   lastSerpInfo.count = all.length;
   return all;
 }
@@ -844,8 +894,9 @@ Deno.serve(async (req) => {
       allowed = "limit";
       userLimit = true;
     }
+    const ctx = await searchContext(q, categoryId);
     if (allowed === "ok") {
-      const found = await fromSerpApi(q, categoryId);
+      const found = await fromSerpApi(q, categoryId, ctx);
       if (found.length) {
         const { error } = await supabase.from("external_products")
           .upsert(found.map((p) => ({ ...p, updated_at: new Date().toISOString() })),
@@ -861,7 +912,7 @@ Deno.serve(async (req) => {
       live = true;
     }
 
-    const products = await fromDatabase(q, categoryId, browse);
+    const products = noToys(await fromDatabase(q, categoryId, browse), ctx);
     const out = {
       products, live, limited: allowed === "limit",
       ...(allowed === "limit" ? { limit_reason: userLimit ? "user" : "daily", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : {}),
