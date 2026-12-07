@@ -1,0 +1,24 @@
+# Fills the car category pages once (search the car sites for each main car category).
+name: Warm car categories
+on:
+  workflow_dispatch:
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Search each car category
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          echo '{"query":"select id, name_en from categories where id in (select category_subtree((select id from categories where name_en = '\''Vehicles'\'' and parent_id is null order by id limit 1))) order by parent_id nulls first, sort limit 16"}' > q.json
+          curl -sS -X POST "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @q.json > cats.json
+          jq -c '.[]' cats.json | while read -r c; do
+            id=$(echo "$c" | jq -r .id); name=$(echo "$c" | jq -r .name_en)
+            body=$(jq -nc --arg q "$name" --argjson id "$id" --arg d "warm$RANDOM$RANDOM" '{q:$q, category_id:$id, kind:"category", live:true, debug:true, device:$d}')
+            curl -sS -m 120 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
+              -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
+              -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
+              -H "Content-Type: application/json" -d "$body" -o out.json
+            echo "$name: $(jq -c '{live, limited, n: (.products|length), sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | .title[0:45]][0:6]}' out.json)"
+          done

@@ -295,9 +295,11 @@ const TOY_WORDS = new RegExp([
   "hot ?wheels", "lego", "ليجو", "majorette", "bburago", "maisto", "miniature", "مصغر[ةه]?", "ميدالي[ةه]", "keychain", "key chain",
   "(سيار[ةه]|عربي[ةه]|\\bcar)\\s*(لل)?[اأ]طفال", "\\bkids?\\b", "for children", "ride[- ]on", "puzzle", "بازل", "cake topper",
   "t-?shirt", "تي ?شيرت", "poster", "بوستر", "sticker", "ستيكر", "بلاي ?دو",
+  "[اأ]طفال", "للاطفال", "children", "toddler", "\\bages? \\d", "building block", "meccano", "puzzle", "كتاب", "\\bbook\\b",
+  "online shopping egypt",
 ].join("|"), "i");
 
-interface SearchCtx { cars: boolean; parts: boolean; root: string }
+interface SearchCtx { cars: boolean; parts: boolean; root: string; names: string[] }
 
 async function searchContext(q: string, categoryId: number | null): Promise<SearchCtx> {
   const names = await categoryNames(categoryId);
@@ -305,7 +307,25 @@ async function searchContext(q: string, categoryId: number | null): Promise<Sear
   const toyQuery = TOY_WORDS.test(q) || root === "Kids & Baby";
   const cars = !toyQuery && (root === "Vehicles" || (!categoryId && CAR_WORDS.test(q)));
   const parts = cars && (names.some((n) => /Parts/i.test(n)) || PART_WORDS.test(q));
-  return { cars, parts, root };
+  return { cars, parts, root, names };
+}
+
+/** What to look for when someone opens a car category (its English name alone finds books and toys). */
+function carBrowseQuery(names: string[]): string {
+  const leaf = (names[0] ?? "").toLowerCase();
+  const fixed: Record<string, string> = {
+    "vehicles": "سيارات مستعملة للبيع",
+    "cars for sale": "سيارات مستعملة للبيع",
+    "cars for rent": "سيارات للإيجار",
+    "motorcycles": "موتوسيكل للبيع",
+    "trucks & trailers": "نقل تريلا للبيع",
+    "spare parts": "قطع غيار سيارات",
+    "motorcycle parts": "قطع غيار موتوسيكلات",
+  };
+  if (fixed[leaf]) return fixed[leaf];
+  if (names.some((n) => /motorcycle/i.test(n))) return `motorcycle ${leaf} spare parts`;
+  if (names.some((n) => /parts/i.test(n))) return `car ${leaf.replace(/ parts$/, "")} spare parts`;
+  return `${leaf} سيارات`;
 }
 
 /** Drops toy cars, models and the like from car searches. */
@@ -888,15 +908,17 @@ Deno.serve(async (req) => {
     // search only when the user taps "search online stores".
     const wantLive = body.live === true;
     let live = false;
-    let allowed = wantLive ? await canUseOutsideApi(q, cacheHours) : "cached";
+    const ctx = await searchContext(q, categoryId);
+    // Car category pages search the car sites with a proper phrase, not the category's English name.
+    const sq = browse && ctx.cars ? carBrowseQuery(ctx.names) : q;
+    let allowed = wantLive ? await canUseOutsideApi(sq, cacheHours) : "cached";
     let userLimit = false;
     if (allowed === "ok" && !(await userMaySearch(req, body))) {
       allowed = "limit";
       userLimit = true;
     }
-    const ctx = await searchContext(q, categoryId);
     if (allowed === "ok") {
-      const found = await fromSerpApi(q, categoryId, ctx);
+      const found = await fromSerpApi(sq, categoryId, ctx);
       if (found.length) {
         const { error } = await supabase.from("external_products")
           .upsert(found.map((p) => ({ ...p, updated_at: new Date().toISOString() })),
@@ -907,7 +929,7 @@ Deno.serve(async (req) => {
         }
         // Only remember searches that found something, so empty ones can be retried.
         await supabase.from("external_search_cache")
-          .upsert({ query: q, fetched_at: new Date().toISOString(), results: found.length });
+          .upsert({ query: sq, fetched_at: new Date().toISOString(), results: found.length });
       }
       live = true;
     }

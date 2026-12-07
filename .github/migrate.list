@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-tests/car_products.sql
+030_clean_car_categories.sql
