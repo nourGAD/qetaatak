@@ -496,17 +496,19 @@ class _ListingScreenState extends State<ListingScreen> {
                       label: Text(context.tr('chatSeller')),
                     ),
                   ),
-                  if (hasPhone) ...[
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 2,
-                      child: OutlinedButton.icon(
-                        onPressed: _whatsapp,
-                        style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF128C7E)),
-                        icon: const Icon(Icons.chat),
-                        label: Text(context.tr('whatsapp')),
-                      ),
+                  // WhatsApp is always offered; without a number it says so.
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: OutlinedButton.icon(
+                      onPressed: hasPhone ? _whatsapp : () => showSnack(context, context.tr('noPhone')),
+                      style: OutlinedButton.styleFrom(
+                          foregroundColor: hasPhone ? const Color(0xFF128C7E) : Colors.grey.shade600),
+                      icon: const Icon(Icons.chat),
+                      label: Text(context.tr('whatsapp')),
                     ),
+                  ),
+                  if (hasPhone) ...[
                     const SizedBox(width: 8),
                     IconButton.outlined(onPressed: _call, icon: const Icon(Icons.call)),
                   ],

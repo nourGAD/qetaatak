@@ -329,6 +329,10 @@ class Repo {
     return (s == null || s.isEmpty) ? null : s;
   }
 
+  static Future<void> setMyPhone(String phone) async {
+    await db.rpc('set_my_phone', params: {'p_phone': phone});
+  }
+
   static Future<void> updateProfile({String? name, String? phone, String? city}) async {
     await db.from('profiles').update({'name': name, 'city': city}).eq('id', myId!);
     await db.rpc('set_my_phone', params: {'p_phone': phone ?? ''});
@@ -461,6 +465,7 @@ class Repo {
     if (t.contains('bump_wait')) return 'bumpWait';
     if (t.contains('group_full')) return 'groupFull';
     if (t.contains('phone_limit')) return 'phoneLimit';
+    if (t.contains('phone_required')) return 'phoneRequired';
     if (t.contains('row-level security') && t.contains('messages')) return 'blockedCantSend';
     return 'error';
   }

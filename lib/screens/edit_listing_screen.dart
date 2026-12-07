@@ -35,6 +35,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
   final _yearFrom = TextEditingController();
   final _yearTo = TextEditingController();
   final _area = TextEditingController();
+  final _phone = TextEditingController();
+  String _savedPhone = '';
   Map<String, dynamic> _attrs = {};
   int? _categoryId, _makeId, _modelId;
   String _condition = 'used';
@@ -65,6 +67,10 @@ class _EditListingScreenState extends State<EditListingScreen> {
   Future<void> _init() async {
     try {
       await Repo.loadLookups();
+      // The seller's number (needed for WhatsApp / call from the ad).
+      final me = await Repo.myProfile();
+      _savedPhone = me?.phone?.trim() ?? '';
+      _phone.text = _savedPhone;
       if (_isEdit) {
         final l = await Repo.fetchListing(widget.listingId!);
         _title.text = l.title;
@@ -99,7 +105,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
   @override
   void dispose() {
     _hintTimer?.cancel();
-    for (final c in [_title, _desc, _price, _oldPrice, _yearFrom, _yearTo, _area]) {
+    for (final c in [_title, _desc, _price, _oldPrice, _yearFrom, _yearTo, _area, _phone]) {
       c.dispose();
     }
     super.dispose();
@@ -271,6 +277,11 @@ class _EditListingScreenState extends State<EditListingScreen> {
 
     setState(() => _saving = true);
     try {
+      final phone = _phone.text.trim();
+      if (phone != _savedPhone) {
+        await Repo.setMyPhone(phone);
+        _savedPhone = phone;
+      }
       final id = await Repo.saveListing(
         id: widget.listingId,
         data: {
@@ -621,6 +632,21 @@ class _EditListingScreenState extends State<EditListingScreen> {
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        maxLength: 16,
+                        decoration: InputDecoration(
+                          labelText: context.tr('phone'),
+                          hintText: '01xxxxxxxxx',
+                          helperText: context.tr('phoneForAd'),
+                          helperMaxLines: 2,
+                          prefixIcon: const Icon(Icons.phone_android),
+                          counterText: '',
+                        ),
+                        validator: (v) => validPhone(v) ? null : context.tr('phoneRequired'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
                         controller: _area,
                         maxLength: 60,
                         decoration: InputDecoration(
@@ -773,4 +799,12 @@ class _Thumb extends StatelessWidget {
           ),
         ),
       );
+}
+
+
+/// Egyptian mobile (01xxxxxxxxx, +20…) or an international number starting with +.
+bool validPhone(String? v) {
+  final p = (v ?? '').replaceAll(RegExp(r'[\s\-()]'), '');
+  if (RegExp(r'^(\+?20|0020)?0?1[0125]\d{8}$').hasMatch(p)) return true;
+  return RegExp(r'^(\+|00)[1-9]\d{7,14}$').hasMatch(p);
 }

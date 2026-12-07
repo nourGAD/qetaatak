@@ -779,7 +779,7 @@ const Map<String, Map<String, String>> _strings = {
   'suggestUpdateConfirm': {'ar': 'هتظهر رسالة "فيه نسخة جديدة" للي معاهم نسخة أقدم. تمام؟', 'en': 'Older versions will see a "new version" message. OK?'},
   'stopForce': {'ar': 'إلغاء الإجبار', 'en': 'Stop forcing'},
   'stopForceConfirm': {'ar': 'إلغاء التحديث الإجباري؟', 'en': 'Stop the forced update?'},
-  'noPhone': {'ar': 'البايع مش حاطط رقم، كلّمه على الشات', 'en': 'The seller has no phone number, use chat'},
+  'noPhone': {'ar': 'المشترك ده مش مسجّل رقمه، كلّمه على الشات', 'en': 'This member hasn\'t added a phone number, use chat'},
   'phoneLimit': {'ar': 'تقدر تشوف أرقام 5 بايعين مختلفين بس في اليوم. كلّم البايع على الشات أو جرّب بكرة.', 'en': 'You can see the numbers of 5 different sellers a day. Use chat or try again tomorrow.'},
   'pendingTitle': {'ar': 'إعلانك اتبعت للمراجعة ✅', 'en': 'Your ad was sent for review ✅'},
   'pendingBody': {'ar': 'عشان نحافظ على الأمان، أول إعلانات البايعين الجداد بتتراجع قبل ما تنزل، وده غالباً بياخد ساعات قليلة. هيجيلك إشعار أول ما ينزل، وبعد كذا إعلان هتنشر على طول من غير مراجعة.', 'en': 'To keep everyone safe, the first ads of new sellers are reviewed before they go live, usually within a few hours. You will be notified when it is live, and after a few ads you will publish directly.'},
@@ -794,6 +794,8 @@ const Map<String, Map<String, String>> _strings = {
   'orEmail': {'ar': 'أو بالإيميل', 'en': 'or with email'},
   'googleFailed': {'ar': 'الدخول بجوجل مانجحش، جرّب تاني أو ادخل بالإيميل', 'en': 'Google sign-in failed, try again or use email'},
   'refreshFromSites': {'ar': 'حدّث من المواقع', 'en': 'Refresh from the sites'},
+  'phoneRequired': {'ar': 'اكتب رقم موبايل صحيح (مطلوب عشان المشترين يكلموك واتساب)', 'en': 'Enter a valid mobile number (needed so buyers can WhatsApp you)'},
+  'phoneForAd': {'ar': 'مش بيظهر على الإعلان، بيفتح بس لما مشتري يدوس واتساب أو اتصال', 'en': 'Not shown on the ad; opens only when a buyer taps WhatsApp or call'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},
