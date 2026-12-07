@@ -315,8 +315,8 @@ async function searchContext(q: string, categoryId: number | null): Promise<Sear
 function carBrowseQuery(names: string[]): string {
   const leaf = (names[0] ?? "").toLowerCase();
   const fixed: Record<string, string> = {
-    "vehicles": "سيارات مستعملة للبيع",
-    "cars for sale": "سيارات مستعملة للبيع",
+    "vehicles": "سيارات للبيع في مصر",
+    "cars for sale": "عربيات مستعملة للبيع في مصر",
     "cars for rent": "سيارات للإيجار",
     "motorcycles": "موتوسيكل للبيع",
     "trucks & trailers": "نقل تريلا للبيع",
