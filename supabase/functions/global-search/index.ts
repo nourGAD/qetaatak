@@ -778,7 +778,7 @@ Deno.serve(async (req) => {
       for (const one of qs) counts[one] = (await searchDeals(one, true, true)).products.length;
       return Response.json({ counts, serp: lastSerpInfo }, { headers: cors });
     }
-    // Daily refresh (pg_cron) of common job searches so the Jobs tab is always full. Protected by NOTIFY_SECRET.
+    // Weekly refresh (pg_cron, Saturday) of common job searches so the Jobs tab is always full. Protected by NOTIFY_SECRET.
     if (body.kind === "jobs_warm") {
       const secret = Deno.env.get("NOTIFY_SECRET") ?? "";
       if (!secret || req.headers.get("x-notify-secret") !== secret) {

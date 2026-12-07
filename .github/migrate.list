@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-tests/warm_jobs.sql
+027_jobs_weekly.sql
