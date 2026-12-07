@@ -586,8 +586,14 @@ async function searchDeals(q: string, wantLive: boolean, force = false) {
       await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: found.length });
     }
   }
-  const { data, error } = await supabase.from("external_products").select("*").eq("query", key)
+  // Saved offers (free): this search, or any saved offer whose title has the words.
+  // Nothing matches → the latest offers, so the page is never empty.
+  const safe = q.replace(/[,()%*\\"]/g, " ").trim();
+  const base = () => supabase.from("external_products").select("*").like("query", "deals:%")
     .order("updated_at", { ascending: false }).limit(60);
+  let { data, error } = await base().or(`query.eq."${key.replace(/"/g, " ")}",title.ilike."%${safe}%"`);
+  if (error) throw error;
+  if (!data?.length) ({ data, error } = await base());
   if (error) throw error;
   return { products: (data ?? []).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) })), limited: allowed === "limit" };
 }
@@ -694,7 +700,13 @@ async function searchJobs(q: string, wantLive: boolean, userOk: () => Promise<bo
     const safe = q.replace(/[,()%*\\"]/g, " ");
     req = req.or(`query.eq."${safe}",title.ilike."%${safe}%",company.ilike."%${safe}%"`);
   }
-  const { data, error } = await req;
+  let { data, error } = await req;
+  // Nothing saved for these words → the latest jobs, so the page is never empty.
+  if (!error && !data?.length && q !== "jobs") {
+    ({ data, error } = await supabase.from("external_jobs")
+      .select("id, url, title, company, location, via, posted, job_type, logo, updated_at")
+      .order("updated_at", { ascending: false }).limit(150));
+  }
   if (error) throw error;
   return { jobs: data ?? [], live, limited: allowed === "limit" };
 }
@@ -802,7 +814,7 @@ Deno.serve(async (req) => {
     }
     if (body.kind === "deals") {
       const dq = normalise(String(body.q ?? "")) || "عروض";
-      let live = body.live !== false;
+      let live = body.live === true;
       let userLimit = false;
       if (live && (await canUseOutsideApi(`deals:${dq}`, 72)) === "ok" && !(await userMaySearch(req, body))) {
         live = false;
@@ -813,7 +825,7 @@ Deno.serve(async (req) => {
       return Response.json(body.debug ? { ...res, serp: lastSerpInfo } : res, { headers: cors });
     }
     if (body.kind === "jobs") {
-      const out = await searchJobs(normalise(String(body.q ?? "")) || "jobs", body.live !== false,
+      const out = await searchJobs(normalise(String(body.q ?? "")) || "jobs", body.live === true,
         () => userMaySearch(req, body));
       return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });
     }
@@ -824,7 +836,7 @@ Deno.serve(async (req) => {
 
     // live=false → only return saved results (costs nothing). The app asks for a live
     // search only when the user taps "search online stores".
-    const wantLive = body.live !== false;
+    const wantLive = body.live === true;
     let live = false;
     let allowed = wantLive ? await canUseOutsideApi(q, cacheHours) : "cached";
     let userLimit = false;
