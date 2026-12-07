@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -31,6 +34,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
+    _authSub?.cancel();
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -81,7 +85,16 @@ class _AuthScreenState extends State<AuthScreen> {
         return;
       }
       final google = GoogleSignIn(serverClientId: AppConfig.googleWebClientId, scopes: const ['email', 'profile']);
-      final account = await google.signIn();
+      GoogleSignInAccount? account;
+      try {
+        account = await google.signIn();
+      } on PlatformException catch (e, st) {
+        // The phone's Google sign-in refused (e.g. code 10: this build's signing key isn't registered).
+        // Fall back to Google's page in the browser, which comes back to the app logged in.
+        ErrorReports.report('google sign-in (native, using browser instead): $e', st);
+        await _googleInBrowser();
+        return;
+      }
       if (account == null) return; // user cancelled
       final auth = await account.authentication;
       if (auth.idToken == null) throw 'No ID token';
@@ -98,6 +111,21 @@ class _AuthScreenState extends State<AuthScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// Google's own page in the browser; it returns to com.qetaatak://login-callback and the
+  /// auth listener below closes this screen once the session arrives.
+  Future<void> _googleInBrowser() async {
+    _authSub ??= db.auth.onAuthStateChange.listen((e) {
+      if (e.event == AuthChangeEvent.signedIn && mounted) Navigator.pop(context, true);
+    });
+    await db.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: 'com.qetaatak://login-callback',
+      authScreenLaunchMode: LaunchMode.externalApplication,
+    );
+  }
+
+  StreamSubscription<AuthState>? _authSub;
 
   @override
   Widget build(BuildContext context) {

@@ -35,6 +35,13 @@
                 <data android:scheme="https" android:host="qatatak.web.app" android:pathPrefix="/l/" />
                 <data android:scheme="https" android:host="qatatak.web.app" android:pathPrefix="/s/" />
             </intent-filter>
+            <!-- Google sign-in in the browser comes back here (Supabase OAuth redirect) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.qetaatak" android:host="login-callback" />
+            </intent-filter>
         </activity>
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
