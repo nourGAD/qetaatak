@@ -15,6 +15,7 @@ class Contacts {
   static const facebook = 'https://www.facebook.com/qatatak';
   static const website = 'https://qatatak.web.app';
   static const youtube = 'https://youtube.com/@qatatak';
+  static const tiktok = 'https://www.tiktok.com/@qetaatak';
 
   static Future<void> whatsapp(String number, [String text = '']) => launchUrl(
         Uri.parse('https://wa.me/$number${text.isEmpty ? '' : '?text=${Uri.encodeComponent(text)}'}'),
@@ -216,6 +217,7 @@ class SocialRow extends StatelessWidget {
     return Row(children: [
       btn('Facebook', Icons.facebook, const Color(0xFF1877F2), Contacts.facebook),
       btn('YouTube', Icons.smart_display, const Color(0xFFFF0000), Contacts.youtube),
+      btn('TikTok', Icons.music_note, const Color(0xFF111111), Contacts.tiktok),
       btn(context.tr('website'), Icons.language, const Color(0xFF001C52), Contacts.website),
     ]);
   }

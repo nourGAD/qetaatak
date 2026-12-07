@@ -785,8 +785,9 @@ Deno.serve(async (req) => {
         return Response.json({ error: "forbidden" }, { status: 403, headers: cors });
       }
       const qs: string[] = Array.isArray(body.queries) && body.queries.length
-        ? body.queries.map((x: unknown) => normalise(String(x))).filter(Boolean).slice(0, 8)
-        : ["jobs", "وظائف", "محاسب", "مبيعات", "خدمة عملاء", "مهندس"];
+        ? body.queries.map((x: unknown) => normalise(String(x))).filter(Boolean).slice(0, 14)
+        : ["jobs", "وظائف", "محاسب", "مبيعات", "خدمة عملاء", "مهندس", "مهندس زراعي", "مدرس", "طبيب",
+           "فني كهرباء", "مهندس ميكانيكا", "مهندس بترول"];
       const counts: Record<string, number> = {};
       for (const one of qs) {
         const found = await fetchJobs(one);

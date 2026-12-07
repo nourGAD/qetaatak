@@ -379,6 +379,11 @@ const Map<String, Map<String, String>> _strings = {
   'jq_teacher': {'ar': 'مدرس', 'en': 'Teacher'},
   'jq_nurse': {'ar': 'تمريض', 'en': 'Nurse'},
   'jq_remote': {'ar': 'شغل من البيت', 'en': 'Remote'},
+  'jq_agri_eng': {'ar': 'مهندس زراعي', 'en': 'Agricultural engineer'},
+  'jq_mech_eng': {'ar': 'مهندس ميكانيكا', 'en': 'Mechanical engineer'},
+  'jq_petro_eng': {'ar': 'مهندس بترول', 'en': 'Petroleum engineer'},
+  'jq_electrician': {'ar': 'فني كهرباء', 'en': 'Electrician'},
+  'jq_doctor': {'ar': 'طبيب', 'en': 'Doctor'},
 
   // Admin
   'adminListings': {'ar': 'الإعلانات', 'en': 'Listings'},

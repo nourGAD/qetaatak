@@ -24,6 +24,7 @@ class _JobsScreenState extends State<JobsScreen> {
   bool _loading = false, _searched = false, _limited = false;
 
   static const _quick = ['jq_accountant', 'jq_sales', 'jq_customer_service', 'jq_driver', 'jq_engineer',
+    'jq_agri_eng', 'jq_mech_eng', 'jq_petro_eng', 'jq_electrician', 'jq_doctor',
     'jq_developer', 'jq_designer', 'jq_teacher', 'jq_nurse', 'jq_remote'];
 
   @override
