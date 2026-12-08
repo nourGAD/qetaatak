@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-031_farm_fresh_categories.sql
+tests/clean_farm.sql

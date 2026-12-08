@@ -303,7 +303,7 @@ const TOY_WORDS = new RegExp([
 // ---- Categories searched in their own sites, with a proper phrase (their English name finds books and toys).
 interface Special { q?: string; sites?: string[]; amazon?: boolean; strict?: boolean }
 const ANIMAL_SITES = ["dubizzle.com.eg", "eg.opensooq.com"];
-const FARM_SITES = ["dubizzle.com.eg", "eg.opensooq.com", "jumia.com.eg", "noon.com"];
+const FARM_SITES = ["dubizzle.com.eg", "eg.opensooq.com"]; // noon brought garlic peelers for "farm equipment"
 const FRESH_SITES = ["carrefouregypt.com", "hyperone.com.eg", "breadfast.com", "spinneys-egypt.com"];
 const ANIMAL: Special = { sites: ANIMAL_SITES, amazon: false, strict: true };
 const SPECIAL: Record<string, Special> = {
