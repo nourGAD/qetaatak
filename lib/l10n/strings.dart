@@ -168,7 +168,7 @@ const Map<String, Map<String, String>> _strings = {
   'loginToContact': {'ar': 'سجّل دخول عشان تكلّم البايع وتشوف رقمه', 'en': 'Log in to contact the seller and see their number'},
 
   // Alerts ("notify me")
-  'notifyMe': {'ar': 'نبّهني لما تنزل', 'en': 'Notify me when posted'},
+  'notifyMe': {'ar': 'نبّهني لما ينزل', 'en': 'Notify me when posted'},
   'notifyMeHint': {'ar': 'مش لاقي اللي بتدوّر عليه؟ هنبعتلك إيميل أول ما حد ينزّله', 'en': "Can't find it? We'll email you as soon as someone posts it"},
   'alertSaved': {'ar': 'تمام! هنبعتلك إيميل أول ما تنزل قطعة زي دي', 'en': "Done! We'll email you when a matching part is posted"},
   'myAlerts': {'ar': 'تنبيهاتي', 'en': 'My alerts'},
@@ -796,6 +796,10 @@ const Map<String, Map<String, String>> _strings = {
   'refreshFromSites': {'ar': 'حدّث من المواقع', 'en': 'Refresh from the sites'},
   'phoneRequired': {'ar': 'اكتب رقم موبايل صحيح (مطلوب عشان المشترين يكلموك واتساب)', 'en': 'Enter a valid mobile number (needed so buyers can WhatsApp you)'},
   'phoneForAd': {'ar': 'مش بيظهر على الإعلان، بيفتح بس لما مشتري يدوس واتساب أو اتصال', 'en': 'Not shown on the ad; opens only when a buyer taps WhatsApp or call'},
+  'showMore': {'ar': 'اعرض أكتر', 'en': 'Show more'},
+  'webLessons': {'ar': 'شرح ويوتيوب وكورسات من النت', 'en': 'Videos & courses from the web'},
+  'searchWebLessons': {'ar': 'دوّر على النت', 'en': 'Search the web'},
+  'webLessonsEmpty': {'ar': 'اكتب المادة أو الكورس فوق (مثلاً: فيزياء تالتة ثانوي، إكسيل) ودوس "دوّر على النت".', 'en': 'Type a subject or course above (e.g. physics, Excel) and tap "Search the web".'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

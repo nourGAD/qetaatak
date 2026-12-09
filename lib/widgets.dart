@@ -10,9 +10,39 @@ import 'theme.dart';
 String listingPrice(BuildContext context, num price) =>
     price <= 0 ? context.tr('priceOnRequest') : formatPrice(context, price);
 
-String formatPrice(BuildContext context, num price) {
-  final f = NumberFormat.decimalPattern(context.isAr ? 'ar_EG' : 'en');
-  return '${f.format(price)} ${context.tr('currency')}';
+/// Western digits in both languages: the Arabic-Indic separator got cut off ("15... ج.م") on some phones.
+String formatNumber(num price) => NumberFormat.decimalPattern('en').format(price);
+
+String formatPrice(BuildContext context, num price) =>
+    '${formatNumber(price)}\u00A0${context.tr('currency')}';
+
+/// A price that shrinks to fit instead of being cut: the number big, the currency small beside it.
+class PriceText extends StatelessWidget {
+  final num price;
+  final double size;
+  final Color color;
+  const PriceText(this.price, {super.key, this.size = 15, this.color = AppColors.primary});
+
+  @override
+  Widget build(BuildContext context) {
+    if (price <= 0) {
+      return Text(context.tr('priceOnRequest'),
+          maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: size * .85, color: color));
+    }
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: formatNumber(price), style: TextStyle(fontWeight: FontWeight.w900, fontSize: size)),
+          TextSpan(text: ' ${context.tr('currency')}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: size * .65)),
+        ]),
+        maxLines: 1,
+        style: TextStyle(color: color),
+      ),
+    );
+  }
 }
 
 class NetImage extends StatelessWidget {
@@ -25,7 +55,7 @@ class NetImage extends StatelessWidget {
     final placeholder = Container(
       color: Colors.grey.shade200,
       alignment: Alignment.center,
-      child: Icon(Icons.settings_outlined, color: Colors.grey.shade400, size: 36),
+      child: Icon(Icons.image_outlined, color: Colors.grey.shade400, size: 36),
     );
     if (url == null) return placeholder;
     return CachedNetworkImage(
@@ -124,24 +154,13 @@ class ListingCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [
-                    Flexible(
-                      child: Text(listingPrice(context, l.price),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
-                    ),
-                    if (l.discount != null) ...[
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(formatPrice(context, l.oldPrice!),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 11, color: Colors.grey.shade500, decoration: TextDecoration.lineThrough)),
-                      ),
-                    ],
-                  ]),
+                  PriceText(l.price),
+                  if (l.discount != null)
+                    Text(formatPrice(context, l.oldPrice!),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11, color: Colors.grey.shade500, decoration: TextDecoration.lineThrough)),
                   Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                   if (car.isNotEmpty)

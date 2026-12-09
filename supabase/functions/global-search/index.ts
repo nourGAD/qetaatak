@@ -129,12 +129,12 @@ async function serp(params: Record<string, string>) {
   return await serpApi(params);
 }
 
-async function serper(kind: "search" | "images" | "shopping", q: string) {
+async function serper(kind: "search" | "images" | "shopping" | "videos", q: string) {
   try {
     const res = await fetch(`https://google.serper.dev/${kind}`, {
       method: "POST",
       headers: { "X-API-KEY": SERPER_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ q, gl: "eg", hl: kind === "shopping" ? "ar" : "en", num: 10 }),
+      body: JSON.stringify({ q, gl: "eg", hl: kind === "shopping" || kind === "videos" ? "ar" : "en", num: 10 }),
       signal: AbortSignal.timeout(15000),
     });
     const json = await res.json().catch(() => ({}));
@@ -236,6 +236,14 @@ const SITES: Record<string, string> = {
   "mumzworld.com": "Mumzworld",
   "contactcars.com": "ContactCars",
   "yallamotor.com": "YallaMotor",
+  "shein.com": "SHEIN",
+  "jamalon.com": "Jamalon",
+  "etenders.gov.eg": "بوابة التعاقدات العامة",
+  "globaltenders.com": "GlobalTenders",
+  "udemy.com": "Udemy",
+  "coursera.org": "Coursera",
+  "edraak.org": "إدراك Edraak",
+  "almentor.net": "almentor",
 };
 
 /** Which stores to look in, by the top category of the search (each store = 1 search). */
@@ -261,13 +269,17 @@ const ONLY_SITES: Record<string, string[]> = {
 const MAX_SITES = Number(Deno.env.get("MAX_SITES") ?? "7");
 
 /** Names (English) of a category and its parents, leaf first. */
+/** Arabic names of categories already looked up (same order as categoryNames). */
+const arabicNames = new Map<string, string>();
+
 async function categoryNames(categoryId: number | null): Promise<string[]> {
   const names: string[] = [];
   let id = categoryId;
   for (let i = 0; id && i < 5; i++) {
-    const { data } = await supabase.from("categories").select("parent_id, name_en").eq("id", id).maybeSingle();
+    const { data } = await supabase.from("categories").select("parent_id, name_en, name_ar").eq("id", id).maybeSingle();
     if (!data) break;
     names.push(data.name_en ?? "");
+    if (data.name_en && data.name_ar) arabicNames.set(data.name_en, data.name_ar);
     id = data.parent_id;
   }
   return names;
@@ -333,6 +345,54 @@ const SPECIAL: Record<string, Special> = {
   "Fish & Seafood": { q: "سمك طازج" },
   "Dairy & Cheese": { q: "جبن وألبان" },
   "Eggs": { q: "بيض" },
+
+  // Main categories: only the shops that sell that kind of thing.
+  "Mobiles & Electronics": { sites: ["btech.com", "2b.com.eg", "mobileshop.eg", "dubaiphone.net", "noon.com", "jumia.com.eg"], strict: true },
+  "Home Appliances": { sites: ["btech.com", "2b.com.eg", "raneen.com", "cairosales.com", "noon.com", "jumia.com.eg"], strict: true },
+  "Furniture & Home": { sites: ["homzmart.com", "ikea.com/eg", "raneen.com", "dubizzle.com.eg", "eg.opensooq.com"], amazon: false, strict: true },
+  "Fashion": { sites: ["namshi.com", "maxfashion.com/eg", "m.shein.com/ar", "noon.com", "jumia.com.eg"], amazon: false, strict: true },
+  "Watches & Jewelry": { sites: ["namshi.com", "noon.com", "jumia.com.eg"], strict: true },
+  "Beauty & Personal Care": { sites: ["el-ezaby.com", "namshi.com", "noon.com", "jumia.com.eg"], strict: true },
+  "Health & Medical": { sites: ["el-ezaby.com", "noon.com", "jumia.com.eg"], strict: true },
+  "Kids & Baby": { sites: ["mumzworld.com", "noon.com", "jumia.com.eg"] },
+  "Sports & Fitness": { sites: ["noon.com", "jumia.com.eg", "dubizzle.com.eg"], strict: true },
+  "Pets": { sites: ANIMAL_SITES, amazon: false, strict: true },
+  "Pet Supplies": { q: "مستلزمات قطط وكلاب", sites: ["noon.com", "jumia.com.eg"], amazon: true },
+  "Birds": { q: "طيور زينة للبيع" },
+  "Real Estate": { sites: ["aqarmap.com.eg", "propertyfinder.eg", "dubizzle.com.eg", "eg.opensooq.com"], amazon: false, strict: true },
+  "Services": { sites: ANIMAL_SITES, amazon: false, strict: true },
+  "Building & Finishing": { sites: ["dubizzle.com.eg", "eg.opensooq.com", "jumia.com.eg", "noon.com"], amazon: false, strict: true },
+  "Construction Materials": { sites: ANIMAL_SITES, amazon: false, strict: true },
+  "Electrical Supplies": { sites: ["jumia.com.eg", "noon.com", "dubizzle.com.eg", "eg.opensooq.com"], strict: true },
+  "Industrial Machinery": { sites: ANIMAL_SITES, amazon: false, strict: true },
+  "Raw Materials": { sites: ANIMAL_SITES, amazon: false, strict: true },
+  "Tools & Equipment": { sites: ["jumia.com.eg", "noon.com", "dubizzle.com.eg", "eg.opensooq.com"], strict: true },
+  "Business & Industrial": { sites: ANIMAL_SITES, amazon: false, strict: true },
+  "Crochet & Handmade": { sites: ANIMAL_SITES, amazon: false },
+  "Books & Hobbies": { sites: ["jamalon.com", "noon.com", "jumia.com.eg", "dubizzle.com.eg"] },
+  "Gifts & Occasions": { sites: ["noon.com", "jumia.com.eg", "dubizzle.com.eg"] },
+  "Tenders": { sites: ["etenders.gov.eg", "globaltenders.com"], amazon: false },
+  // Nothing to buy online for these: people's ads only.
+  "Homemade Food": { sites: [], amazon: false },
+  "Free Stuff": { sites: [], amazon: false },
+  "Jobs": { sites: [], amazon: false },
+  "Partnerships": { sites: [], amazon: false },
+
+  // Leaves whose Arabic name alone is too vague.
+  "Men": { q: "ملابس رجالي" },
+  "Women": { q: "ملابس حريمي" },
+  "Original Brands": { q: "ملابس ماركات أصلية" },
+  "Shoes": { q: "أحذية رجالي وحريمي" },
+  "Leather Goods": { q: "محافظ وأحزمة وشنط جلد طبيعي" },
+  "Bags": { q: "شنط حريمي ورجالي" },
+  "Bicycles": { q: "عجلة دراجة للبيع" },
+  "Toys": { q: "ألعاب أطفال" },
+  "Accessories": { q: "إكسسوارات حريمي" },
+  "Watches": { q: "ساعات يد رجالي وحريمي" },
+  "Cameras": { q: "كاميرا ديجيتال" },
+  "Decor & Lighting": { q: "ديكور منزلي ونجف" },
+  "Contractors & Builders": { q: "مقاول تشطيبات وبناء" },
+  "Craftsmen": { q: "سباك كهربائي نجار نقاش" },
 };
 const ANIMAL_WORDS = /(?<![؀-ۿ])(خروف|خرفان|عجل|عجول|جاموس[ةه]?|بقر[ةه]?|ماعز|معز[ةه]?|جمل|[اأإ]ضحي[ةه]|[اأ]ضاحي|مواشي|نعاج|خيول)(?![؀-ۿ])|\b(sheep|goats?|cattle|cows?|camels?)\b/i;
 
@@ -340,9 +400,12 @@ const ANIMAL_WORDS = /(?<![؀-ۿ])(خروف|خرفان|عجل|عجول|جامو�
 function specialFor(names: string[], q: string, hasCategory: boolean): Special | null {
   const path = names.length ? names : (!hasCategory && ANIMAL_WORDS.test(q) ? ["Livestock"] : []);
   const found = path.map((n) => SPECIAL[n]).filter((x): x is Special => !!x);
-  if (!found.length) return null;
+  // A category page looks for its own phrase, or its Arabic name (the English one finds books and toys).
+  const leaf = path[0];
+  const own = leaf ? (SPECIAL[leaf]?.q ?? arabicNames.get(leaf)) : undefined;
+  if (!found.length) return own ? { q: own } : null;
   const pick = <K extends keyof Special>(k: K) => found.find((f) => f[k] !== undefined)?.[k];
-  return { q: pick("q"), sites: pick("sites"), amazon: pick("amazon"), strict: pick("strict") };
+  return { q: own, sites: pick("sites"), amazon: pick("amazon"), strict: pick("strict") };
 }
 
 interface SearchCtx { cars: boolean; parts: boolean; root: string; names: string[]; special: Special | null }
@@ -516,9 +579,10 @@ async function pagePhoto(link: string): Promise<string | null> {
  * A product page's price, from what stores put in the page for Google:
  * JSON-LD "offers.price", or meta product:price:amount / og:price:amount / itemprop="price".
  */
-async function pagePrice(link: string): Promise<number | null> {
+/** Reads a product page's price; `out.image` gets the store's own picture (og:image). */
+async function pagePrice(link: string, out: { image?: string | null } = {}): Promise<number | null> {
   // These block page reads from servers, so don't waste time on them.
-  if (/google\.|amazon\.|jumia\.|noon\.com/.test(link)) return null;
+  if (/google\.|amazon\.|jumia\.|noon\.com|shein\.com/.test(link)) return null;
   try {
     const res = await fetch(link, {
       signal: AbortSignal.timeout(5000),
@@ -538,6 +602,9 @@ async function pagePrice(link: string): Promise<number | null> {
       html += dec.decode(value, { stream: true });
     }
     reader.cancel().catch(() => {});
+    const img = html.match(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]*content=["'](https:\/\/[^"']+)["']/i) ??
+      html.match(/<meta[^>]+content=["'](https:\/\/[^"']+)["'][^>]*property=["']og:image["']/i);
+    out.image = img ? img[1].replace(/&amp;/g, "&") : null;
     const ok = (v: unknown) => {
       const n = Number(String(v ?? "").replace(/[^\d.]/g, ""));
       return n >= 5 && n < 50_000_000 ? Math.round(n) : null;
@@ -569,20 +636,28 @@ async function pagePrice(link: string): Promise<number | null> {
 
 /** Fills missing prices by reading the product pages (free: no paid search), a few at a time. */
 async function fillPrices(products: Product[]): Promise<Product[]> {
+  // Read pages missing a price, or showing Google's thumbnail instead of the store's picture.
   const missing = products
-    .filter((p) => p.price == null && !/google\.|amazon\.|jumia\.|noon\.com/.test(p.product_url))
+    .filter((p) => (p.price == null || /gstatic\.com|googleusercontent/.test(p.image_url ?? "")) &&
+      !/google\.|amazon\.|jumia\.|noon\.com/.test(p.product_url))
     .slice(0, Number(Deno.env.get("PRICE_READS") ?? "30"));
-  let found = 0;
+  let found = 0, images = 0;
   for (let i = 0; i < missing.length; i += 8) {
     await Promise.all(missing.slice(i, i + 8).map(async (p) => {
-      const v = await pagePrice(p.product_url);
-      if (v) {
+      const out: { image?: string | null } = {};
+      const v = await pagePrice(p.product_url, out);
+      const img = out.image;
+      if (v && p.price == null) {
         p.price = v;
         found++;
       }
+      if (img) {
+        p.image_url = img;
+        images++;
+      }
     }));
   }
-  lastSerpInfo.prices = { tried: missing.length, found };
+  lastSerpInfo.prices = { tried: missing.length, found, images };
   return products;
 }
 
@@ -688,6 +763,8 @@ async function fromSerpApi(q: string, categoryId: number | null, ctx?: SearchCtx
     SERPER_KEY && (Deno.env.get("SHOPPING") ?? "off") === "on" ? fromShopping(q, categoryId) : Promise.resolve([]),
   ]);
   const all = ctx ? noToys(lists.flat(), ctx) : lists.flat();
+  // SHEIN shows Gulf prices (SAR/AED), not pounds.
+  for (const p of all) if (/shein\.com/.test(p.product_url)) p.price = null;
   lastSerpInfo.count = all.length;
   return all;
 }
@@ -718,6 +795,44 @@ async function searchDeals(q: string, wantLive: boolean, force = false) {
   if (!data?.length) ({ data, error } = await base());
   if (error) throw error;
   return { products: (data ?? []).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) })), limited: allowed === "limit" };
+}
+
+// ---------------------------------------------------------------- lessons
+
+const COURSE_SITES = ["udemy.com/course", "coursera.org/learn", "edraak.org", "almentor.net"];
+
+/** YouTube explanations + courses for a subject ("فيزياء تالتة ثانوي", "excel"). Saved like offers. */
+async function searchLessons(q: string, wantLive: boolean) {
+  const key = `lessons:${q}`;
+  const allowed = wantLive ? await canUseOutsideApi(key, 168) : "cached";
+  if (allowed === "ok") {
+    const [videos, ...courses] = await Promise.all([
+      serper("videos", /شرح|درس|كورس|course|tutorial/i.test(q) ? q : `شرح ${q}`),
+      ...COURSE_SITES.map((site) => fromGoogleImages(q, site, null, true)),
+    ]);
+    // deno-lint-ignore no-explicit-any
+    const vids: Product[] = ((videos?.videos ?? []) as any[])
+      .filter((v) => v.link && v.title && /youtube\.com|youtu\.be/.test(v.link))
+      .slice(0, 12)
+      .map((v) => ({
+        provider: "serpapi", source: `YouTube${v.channel ? " · " + String(v.channel).slice(0, 30) : ""}`,
+        title: String(v.title), price: null, currency: "EGP", image_url: v.imageUrl ?? null,
+        product_url: String(v.link), rating: null, reviews_count: null, category_id: null, query: key,
+      }));
+    const found = [...vids, ...courses.flat().map((p) => ({ ...p, price: null, query: key }))];
+    if (found.length) {
+      await supabase.from("external_products").upsert(found, { onConflict: "provider,product_url" });
+      await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: found.length });
+    }
+  }
+  const safe = q.replace(/[,()%*\\"]/g, " ").trim();
+  const base = () => supabase.from("external_products").select("*").like("query", "lessons:%")
+    .order("updated_at", { ascending: false }).limit(40);
+  let { data, error } = await base().or(`query.eq."${key.replace(/"/g, " ")}",title.ilike."%${safe}%"`);
+  if (error) throw error;
+  if (!data?.length && !wantLive) ({ data, error } = await base());
+  if (error) throw error;
+  return { products: data ?? [], limited: allowed === "limit" };
 }
 
 // ---------------------------------------------------------------- jobs
@@ -946,6 +1061,18 @@ Deno.serve(async (req) => {
       const res = userLimit ? { ...out, limited: true, limit_reason: "user", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : out;
       return Response.json(body.debug ? { ...res, serp: lastSerpInfo } : res, { headers: cors });
     }
+    if (body.kind === "lessons") {
+      const lq = normalise(String(body.q ?? "")) || "شرح دروس";
+      let live = body.live === true;
+      let userLimit = false;
+      if (live && !(await userMaySearch(req, body))) {
+        live = false;
+        userLimit = true;
+      }
+      const out = await searchLessons(lq, live);
+      const res = userLimit ? { ...out, limited: true, limit_reason: "user", user_limit: lastLimit } : out;
+      return Response.json(body.debug ? { ...res, serp: lastSerpInfo } : res, { headers: cors });
+    }
     if (body.kind === "jobs") {
       const out = await searchJobs(normalise(String(body.q ?? "")) || "jobs", body.live === true,
         () => userMaySearch(req, body));
@@ -963,7 +1090,9 @@ Deno.serve(async (req) => {
     const ctx = await searchContext(q, categoryId);
     // Car category pages search the car sites with a proper phrase, not the category's English name.
     const sq = !browse ? q : ctx.cars ? carBrowseQuery(ctx.names) : ctx.special?.q ?? q;
-    let allowed = wantLive ? await canUseOutsideApi(sq, cacheHours) : "cached";
+    // Sections with nothing to buy online (homemade food, jobs...) never spend a search.
+    const noStores = !ctx.cars && ctx.special?.sites?.length === 0;
+    let allowed = wantLive && !noStores ? await canUseOutsideApi(sq, cacheHours) : "cached";
     let userLimit = false;
     if (allowed === "ok" && !(await userMaySearch(req, body))) {
       allowed = "limit";

@@ -986,6 +986,15 @@ class Repo {
     return ((data['products'] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
   }
 
+  /// YouTube explanations and online courses for a subject (saved results; live=true searches again).
+  static Future<({List<ExternalProduct> items, bool limited})> webLessons(String query, {bool live = false}) async {
+    final res = await db.functions
+        .invoke('global-search', body: {'q': query, 'kind': 'lessons', 'live': live, 'device': Analytics.deviceId});
+    final data = (res.data as Map).cast<String, dynamic>();
+    final items = ((data['products'] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
+    return (items: items, limited: data['limited'] == true);
+  }
+
   // ---------- Study groups ----------
   static Future<int> groupCount(int listingId) async =>
       ((await db.rpc('group_count', params: {'p_listing_id': listingId})) as num).toInt();

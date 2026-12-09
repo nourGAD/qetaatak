@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../details.dart';
 import '../l10n/strings.dart';
@@ -24,6 +25,8 @@ class _LessonsScreenState extends State<LessonsScreen> {
   String? _level, _mode;
   List<Listing> _items = const [];
   bool _loading = true;
+  List<ExternalProduct> _web = const [];
+  bool _webLoading = false;
 
   // Subcategories shown as kinds, in this order.
   static const _kinds = ['Private Lessons', 'Study Groups', 'Teacher Wanted', 'Online Courses', 'Courses', 'Languages'];
@@ -63,6 +66,21 @@ class _LessonsScreenState extends State<LessonsScreen> {
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+    _loadWeb();
+  }
+
+  /// Videos and courses from the internet: saved ones right away, a fresh search only on tap.
+  Future<void> _loadWeb({bool live = false}) async {
+    setState(() => _webLoading = true);
+    try {
+      final r = await Repo.webLessons(_q.text.trim(), live: live);
+      if (!mounted) return;
+      setState(() => _web = r.items);
+      if (live && r.limited) showSnack(context, context.tr('storesLimit'));
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _webLoading = false);
     }
   }
 
@@ -152,6 +170,8 @@ class _LessonsScreenState extends State<LessonsScreen> {
                   _load();
                 }),
             ]),
+            const SizedBox(height: 10),
+            _WebLessons(items: _web, loading: _webLoading, onSearch: () => _loadWeb(live: true)),
             const SizedBox(height: 10),
             if (_loading)
               const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
@@ -257,5 +277,76 @@ class _Meta extends StatelessWidget {
         Icon(icon, size: 14, color: Colors.grey.shade600),
         const SizedBox(width: 3),
         Text(text, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+      ]);
+}
+
+
+/// YouTube explanations and online courses (Udemy, Coursera, Edraak, almentor), opened outside the app.
+class _WebLessons extends StatelessWidget {
+  final List<ExternalProduct> items;
+  final bool loading;
+  final VoidCallback onSearch;
+  const _WebLessons({required this.items, required this.loading, required this.onSearch});
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.play_circle_outline, color: Colors.red),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(context.tr('webLessons'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+          TextButton.icon(
+            onPressed: loading ? null : onSearch,
+            icon: loading
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.travel_explore, size: 18),
+            label: Text(context.tr('searchWebLessons')),
+          ),
+        ]),
+        if (items.isEmpty && !loading)
+          Text(context.tr('webLessonsEmpty'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600))
+        else
+          SizedBox(
+            height: 190,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) {
+                final p = items[i];
+                final video = p.source.startsWith('YouTube');
+                return SizedBox(
+                  width: 200,
+                  child: Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => launchUrl(Uri.parse(p.productUrl), mode: LaunchMode.externalApplication),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        AspectRatio(
+                          aspectRatio: 16 / 9,
+                          child: Stack(fit: StackFit.expand, children: [
+                            NetImage(p.imageUrl),
+                            if (video)
+                              const Center(child: Icon(Icons.play_circle_fill, color: Colors.white, size: 40)),
+                          ]),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+                          child: Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                          child: Text(p.source, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: video ? Colors.red.shade700 : Colors.blueGrey)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
       ]);
 }

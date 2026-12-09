@@ -251,22 +251,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Text(context.tr('categories'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
               ),
-              // Main categories → category page
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                sliver: SliverGrid.count(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 4,
-                  childAspectRatio: 0.78,
-                  children: [
-                    for (final c in Repo.topCategories)
-                      CategoryTile(
-                        category: c,
-                        onTap: () => Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c))),
-                      ),
-                  ],
+              // Main categories: two rows that scroll sideways, so ads start right below.
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 196,
+                  child: GridView.count(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 4,
+                    crossAxisSpacing: 4,
+                    childAspectRatio: 1.25,
+                    children: [
+                      for (final c in Repo.topCategories)
+                        CategoryTile(
+                          category: c,
+                          onTap: () => Navigator.of(context)
+                              .push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c))),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               if (_featured.isNotEmpty) ...[

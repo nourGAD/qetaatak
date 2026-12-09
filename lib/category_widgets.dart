@@ -102,6 +102,9 @@ IconData categoryIcon(Category c) {
     'fruit' => Icons.eco_outlined,
     'meat' => Icons.kebab_dining_outlined,
     'egg' => Icons.egg_outlined,
+    'gavel' => Icons.gavel,
+    'leather' => Icons.wallet_outlined,
+    'bag' => Icons.shopping_bag_outlined,
     'food' => Icons.restaurant_menu,
     'cake' => Icons.cake_outlined,
     'bakery' => Icons.bakery_dining_outlined,
@@ -283,13 +286,14 @@ class StarRating extends StatelessWidget {
 /// Card for a store product: opens the store page in the browser.
 class StoreProductCard extends StatelessWidget {
   final ExternalProduct product;
-  const StoreProductCard({super.key, required this.product});
+  final double? width;
+  const StoreProductCard({super.key, required this.product, this.width = 160});
 
   @override
   Widget build(BuildContext context) {
     final p = product;
     return SizedBox(
-      width: 160,
+      width: width,
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -307,8 +311,7 @@ class StoreProductCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (p.price != null)
-                  Text(formatPrice(context, p.price!),
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary))
+                  PriceText(p.price!)
                 else
                   Text(context.tr('seePriceInStore'),
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.primary)),
@@ -336,8 +339,8 @@ class StoreProductCard extends StatelessWidget {
   }
 }
 
-/// Horizontal strip of store products, sorted by the user's choice.
-class StoreProductsStrip extends StatelessWidget {
+/// Store products in a two-column grid (6 first, then "show more"), sorted by the user's choice.
+class StoreProductsStrip extends StatefulWidget {
   final List<ExternalProduct> products;
   final String sort; // newest | price_asc | price_desc | rating
   const StoreProductsStrip({super.key, required this.products, required this.sort});
@@ -366,8 +369,16 @@ class StoreProductsStrip extends StatelessWidget {
   }
 
   @override
+  State<StoreProductsStrip> createState() => _StoreProductsStripState();
+}
+
+class _StoreProductsStripState extends State<StoreProductsStrip> {
+  bool _all = false;
+
+  @override
   Widget build(BuildContext context) {
-    final items = sorted(products, sort);
+    final items = StoreProductsStrip.sorted(widget.products, widget.sort);
+    final shown = _all ? items : items.take(6).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
@@ -385,16 +396,27 @@ class StoreProductsStrip extends StatelessWidget {
           ),
         ]),
       ),
-      SizedBox(
-        height: 290,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 10),
-          itemBuilder: (_, i) => StoreProductCard(product: items[i]),
+      GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 220,
+          mainAxisExtent: 290,
+          mainAxisSpacing: 4,
+          crossAxisSpacing: 4,
         ),
+        itemCount: shown.length,
+        itemBuilder: (_, i) => StoreProductCard(product: shown[i], width: null),
       ),
+      if (items.length > shown.length)
+        Center(
+          child: TextButton.icon(
+            onPressed: () => setState(() => _all = true),
+            icon: const Icon(Icons.expand_more),
+            label: Text('${context.tr('showMore')} (${items.length - shown.length})'),
+          ),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         child: Text(context.tr('storesNote'), style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),

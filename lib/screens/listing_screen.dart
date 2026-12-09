@@ -307,8 +307,7 @@ class _ListingScreenState extends State<ListingScreen> {
               Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 Expanded(
                   child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(listingPrice(context, l.price),
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                    PriceText(l.price, size: 24),
                     if (l.discount != null) ...[
                       Text(formatPrice(context, l.oldPrice!),
                           style: TextStyle(
