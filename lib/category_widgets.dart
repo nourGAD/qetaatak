@@ -104,7 +104,6 @@ IconData categoryIcon(Category c) {
     'egg' => Icons.egg_outlined,
     'gavel' => Icons.gavel,
     'leather' => Icons.wallet_outlined,
-    'bag' => Icons.shopping_bag_outlined,
     'food' => Icons.restaurant_menu,
     'cake' => Icons.cake_outlined,
     'bakery' => Icons.bakery_dining_outlined,
