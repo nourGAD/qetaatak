@@ -3,6 +3,9 @@ name: Site check
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -54,5 +57,8 @@ jobs:
           await b.close();
           EOF
           mkdir -p shots && node shot.mjs
-      - uses: actions/upload-artifact@v4
-        with: { name: shots, path: shots }
+      - name: Save screenshots to the site-shots branch
+        run: |
+          cd shots && git init -q -b site-shots && git add . \
+            && git -c user.name=site-check -c user.email=actions@users.noreply.github.com commit -qm shots \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" site-shots
