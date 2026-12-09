@@ -117,7 +117,7 @@ class _SellerScreenState extends State<SellerScreen> {
               ),
       );
     }
-    final since = p.createdAt == null ? null : DateFormat.yMMMM(context.isAr ? 'ar' : 'en').format(p.createdAt!);
+    final since = p.createdAt == null ? null : westernDigits(DateFormat.yMMMM(context.isAr ? 'ar' : 'en').format(p.createdAt!));
 
     return Scaffold(
       appBar: AppBar(

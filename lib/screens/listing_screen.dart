@@ -340,7 +340,7 @@ class _ListingScreenState extends State<ListingScreen> {
                     [governorateName(context, l.governorate), l.area ?? ''].where((s) => s.isNotEmpty).join(' · '),
                   ),
                 _Info(Icons.calendar_today_outlined,
-                    '${context.tr('postedOn')} ${MaterialLocalizations.of(context).formatShortDate(l.createdAt.toLocal())}'),
+                    '${context.tr('postedOn')} ${westernDigits(MaterialLocalizations.of(context).formatShortDate(l.createdAt.toLocal()))}'),
                 _Info(Icons.visibility_outlined, context.tr('viewsN', args: {'n': '${l.views}'})),
                 if (l.isFeatured) _Info(Icons.star_rounded, context.tr('featured')),
               ]),

@@ -72,7 +72,7 @@ class _StoreScreenState extends State<StoreScreen> {
   Widget build(BuildContext context) {
     final p = widget.profile;
     final active = p.isStore;
-    final until = p.storeUntil == null ? null : DateFormat.yMMMd(context.isAr ? 'ar' : 'en').format(p.storeUntil!.toLocal());
+    final until = p.storeUntil == null ? null : westernDigits(DateFormat.yMMMd(context.isAr ? 'ar' : 'en').format(p.storeUntil!.toLocal()));
 
     return Scaffold(
       appBar: AppBar(title: Text(context.tr(active ? 'myStore' : 'becomeStore'))),

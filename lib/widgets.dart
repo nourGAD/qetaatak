@@ -10,6 +10,10 @@ import 'theme.dart';
 String listingPrice(BuildContext context, num price) =>
     price <= 0 ? context.tr('priceOnRequest') : formatPrice(context, price);
 
+/// Dates and times with the same digits as prices and counts (٦ → 6).
+String westernDigits(String s) =>
+    s.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x0660}');
+
 /// Western digits in both languages: the Arabic-Indic separator got cut off ("15... ج.م") on some phones.
 String formatNumber(num price) => NumberFormat.decimalPattern('en').format(price);
 
@@ -193,7 +197,7 @@ const listingGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
   crossAxisCount: 2,
   mainAxisSpacing: 12,
   crossAxisSpacing: 12,
-  childAspectRatio: 0.62,
+  childAspectRatio: 0.66, // no empty strip under the card text
 );
 
 /// Grey placeholder shaped like a listing card, shown while ads load (feels faster than a spinner).
