@@ -371,7 +371,11 @@ const SPECIAL: Record<string, Special> = {
   "Crochet & Handmade": { sites: ANIMAL_SITES, amazon: false },
   "Books & Hobbies": { sites: ["jamalon.com", "noon.com", "jumia.com.eg", "dubizzle.com.eg"] },
   "Gifts & Occasions": { sites: ["noon.com", "jumia.com.eg", "dubizzle.com.eg"] },
-  "Tenders": { sites: ["etenders.gov.eg", "globaltenders.com"], amazon: false },
+  "Tenders": { q: "مناقصات في مصر", sites: ["etenders.gov.eg", "globaltenders.com", "dubizzle.com.eg"], amazon: false, strict: true },
+  "Government Tenders": { q: "مناقصات حكومية في مصر" },
+  "Company Tenders": { q: "مناقصات شركات في مصر" },
+  "Auctions": { q: "مزاد علني في مصر" },
+  "Requests for Quotes": { q: "طلب عروض أسعار توريد مصر" },
   // Nothing to buy online for these: people's ads only.
   "Homemade Food": { sites: [], amazon: false },
   "Free Stuff": { sites: [], amazon: false },
@@ -439,12 +443,16 @@ function carBrowseQuery(names: string[]): string {
 }
 
 // Hatla2ee and others also list cars in the Gulf.
-const ABROAD = /\b(saudi|ksa|kuwait|dubai|uae|emirates|jordan|amman|oman|qatar|bahrain|riyadh|jeddah)\b|السعودي|الكويت|دبي|الإمارات|الامارات|الأردن|الاردن|سلطنة عمان|البحرين|الرياض|جدة/i;
+const ABROAD = /\b(saudi|ksa|kuwait|dubai|uae|emirates|jordan|amman|oman|qatar|bahrain|riyadh|jeddah|lebanon|beirut|iraq|morocco|algeria|tunisia|libya)\b|السعودي|الكويت|دبي|الإمارات|الامارات|الأردن|الاردن|سلطنة عمان|في عمان|البحرين|الرياض|جدة|لبنان|بيروت|العراق|المغرب|الجزائر|تونس|ليبيا|ريال|درهم|دينار/i;
 
-/** Drops toy cars, models and the like (and cars abroad) from car searches. */
+// Titles that are just a file name or an id ("966f6593-86af-….jpg").
+const JUNK_TITLE = /^[\da-f]{8}-[\da-f]{4}|\.(jpe?g|png|webp|gif)(\?|$)/i;
+
+/** Drops toys, Gulf/abroad pages and junk titles from section searches. */
 function noToys<T extends { title: string }>(items: T[], ctx: SearchCtx): T[] {
-  if (ctx.cars) return items.filter((p) => !TOY_WORDS.test(p.title) && !ABROAD.test(p.title));
-  return ctx.special?.strict ? items.filter((p) => !TOY_WORDS.test(p.title)) : items;
+  items = items.filter((p) => !JUNK_TITLE.test(p.title));
+  if (ctx.cars || ctx.special?.strict) return items.filter((p) => !TOY_WORDS.test(p.title) && !ABROAD.test(p.title));
+  return items.filter((p) => !ABROAD.test(p.title));
 }
 
 const CAR_SITES = ["hatla2ee.com", "contactcars.com", "dubizzle.com.eg", "eg.opensooq.com", "egypt.yallamotor.com"];
