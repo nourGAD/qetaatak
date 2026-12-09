@@ -12,6 +12,7 @@ cp store/feature-graphic-1024x500.png web/og.png
 cp branding/web/favicon.png web/favicon.png
 cp branding/web/icons/*.png web/icons/
 cp branding/web/privacy.html web/privacy.html
+cp branding/web/terms.html web/terms.html
 echo "web patched"
 # PWA install text
 sed -i 's/"description": "[^"]*"/"description": "قطعتك — اشتري وبيع أي حاجة في مصر وقارن أسعار المتاجر"/' web/manifest.json

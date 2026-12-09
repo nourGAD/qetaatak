@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../config.dart';
@@ -29,6 +30,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   late bool _signup = widget.startWithSignup;
+  bool _agreed = false; // terms + privacy (Egypt's data protection law 151/2020)
   bool _busy = false;
   bool _obscure = true;
 
@@ -43,6 +45,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
+    if (_signup && !_agreed) {
+      showSnack(context, context.tr('mustAgree'));
+      return;
+    }
     setState(() => _busy = true);
     try {
       if (_signup) {
@@ -52,6 +58,7 @@ class _AuthScreenState extends State<AuthScreen> {
           // Name is optional: use the start of the email until they set one.
           data: {
             'full_name': _name.text.trim().isNotEmpty ? _name.text.trim() : _email.text.trim().split('@').first,
+            'terms_accepted_at': DateTime.now().toUtc().toIso8601String(),
           },
         );
         if (res.session == null) {
@@ -169,7 +176,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   icon: const Icon(Icons.g_mobiledata, size: 34),
                   label: Text(context.tr('continueGoogle'), style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 4),
+                const _TermsLine(prefixKey: 'googleAgree'),
+                const SizedBox(height: 8),
                 Row(children: [
                   const Expanded(child: Divider()),
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(context.tr('orEmail'))),
@@ -227,6 +236,14 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: Text(context.tr('forgotPassword')),
                   ),
                 ),
+              if (_signup)
+                CheckboxListTile(
+                  value: _agreed,
+                  onChanged: (v) => setState(() => _agreed = v ?? false),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const _TermsLine(prefixKey: 'iAgree', start: true),
+                ),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: _busy ? null : _submit,
@@ -278,6 +295,35 @@ class _Benefits extends StatelessWidget {
             ]),
           ),
       ]),
+    );
+  }
+}
+
+
+/// "I agree to the Terms and the Privacy policy" with both opening on the website.
+class _TermsLine extends StatelessWidget {
+  final String prefixKey;
+  final bool start;
+  const _TermsLine({required this.prefixKey, this.start = false});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget link(String key, String page) => InkWell(
+          onTap: () => launchUrl(Uri.parse('https://qatatak.web.app/$page'), mode: LaunchMode.externalApplication),
+          child: Text(context.tr(key),
+              style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w700,
+                  decoration: TextDecoration.underline)),
+        );
+    return Wrap(
+      alignment: start ? WrapAlignment.start : WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        Text(context.tr(prefixKey), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        link('terms', 'terms.html'),
+        Text(context.tr('and'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        link('privacyPolicy', 'privacy.html'),
+      ],
     );
   }
 }

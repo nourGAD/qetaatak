@@ -800,6 +800,11 @@ const Map<String, Map<String, String>> _strings = {
   'webLessons': {'ar': 'شرح ويوتيوب وكورسات من النت', 'en': 'Videos & courses from the web'},
   'searchWebLessons': {'ar': 'دوّر على النت', 'en': 'Search the web'},
   'webLessonsEmpty': {'ar': 'اكتب المادة أو الكورس فوق (مثلاً: فيزياء تالتة ثانوي، إكسيل) ودوس "دوّر على النت".', 'en': 'Type a subject or course above (e.g. physics, Excel) and tap "Search the web".'},
+  'mustAgree': {'ar': 'لازم توافق على الشروط وسياسة الخصوصية الأول', 'en': 'Please accept the Terms and Privacy policy first'},
+  'googleAgree': {'ar': 'لما تكمّل بجوجل إنت موافق على', 'en': 'By continuing with Google you accept the'},
+  'iAgree': {'ar': 'موافق على', 'en': 'I accept the'},
+  'terms': {'ar': 'شروط الاستخدام', 'en': 'Terms of use'},
+  'and': {'ar': 'و', 'en': 'and'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

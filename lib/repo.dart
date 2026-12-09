@@ -78,6 +78,20 @@ class Repo {
 
   // ---------- Listings ----------
   static Future<List<Listing>> fetchListings(ListingFilter f, {int page = 0}) async {
+    final list = await _fetchListings(f, page: page);
+    // Nothing found for typed words → try close spellings (typos), once, on the first page.
+    final text = f.query?.trim() ?? '';
+    if (list.isNotEmpty || page > 0 || text.length < 3) return list;
+    try {
+      final ids = ((await db.rpc('fuzzy_listing_ids', params: {'p_q': text})) as List).map((e) => e as int).toList();
+      if (ids.isEmpty) return list;
+      return await _fetchListings(f, page: page, fuzzyIds: ids);
+    } catch (_) {
+      return list;
+    }
+  }
+
+  static Future<List<Listing>> _fetchListings(ListingFilter f, {int page = 0, List<int>? fuzzyIds}) async {
     // Seller columns are needed for "verified only" (inner join) and for sorting by rating.
     final needSeller = f.verifiedOnly || f.sort == 'rating';
     final select = needSeller
@@ -87,11 +101,23 @@ class Repo {
     if (f.verifiedOnly) q = q.eq('seller.verified', true);
 
     final text = f.query?.trim();
-    if (text != null && text.isNotEmpty) {
+    if (text != null && text.isNotEmpty && fuzzyIds != null) {
+      q = q.inFilter('id', fuzzyIds);
+    } else if (text != null && text.isNotEmpty) {
       // Arabic-friendly: "ثلاجه" = "ثلاجة", "اي" = "أي" (same rules as ar_norm in the database).
       // Every word must appear somewhere in the title or description.
+      // Each word may also match its other spellings ("ايفون" = "iphone", "تلاجه" = "ثلاجه").
+      // (PostgREST takes one "or" per request, so only the first word with other spellings uses it.)
+      var usedOr = false;
       for (final w in arNorm(text).replaceAll(RegExp(r'[,()%*\\.:"]'), ' ').split(RegExp(r'\s+'))) {
-        if (w.isNotEmpty) q = q.ilike('search_text', '%$w%');
+        if (w.isEmpty) continue;
+        final alts = synonymsOf(w);
+        if (alts.length > 1 && !usedOr) {
+          usedOr = true;
+          q = q.or(alts.map((a) => 'search_text.ilike.*${a.replaceAll(' ', '*')}*').join(','));
+        } else {
+          q = q.ilike('search_text', '%$w%');
+        }
       }
     }
     if (f.categoryId != null) q = q.inFilter('category_id', subtreeIds(f.categoryId!));
@@ -1026,4 +1052,34 @@ String arNorm(String t) {
     b.write(i >= 0 ? to[i] : ch);
   }
   return b.toString();
+}
+
+
+/// Words people write in different ways (normalized like [arNorm]). Each group is searched together.
+const _synonymGroups = [
+  ['ايفون', 'iphone', 'ابل', 'apple'],
+  ['سامسونج', 'سامسونغ', 'samsung', 'جالكسي', 'galaxy'],
+  ['شاومي', 'xiaomi', 'ريدمي', 'redmi'],
+  ['هواوي', 'huawei'],
+  ['اوبو', 'oppo'],
+  ['ريلمي', 'realme'],
+  ['موبايل', 'تليفون', 'هاتف', 'جوال', 'phone', 'mobile'],
+  ['لابتوب', 'لاب توب', 'laptop', 'نوت بوك', 'notebook'],
+  ['كمبيوتر', 'pc', 'computer'],
+  ['تلاجه', 'ثلاجه', 'fridge', 'refrigerator'],
+  ['غساله', 'washing'],
+  ['تكييف', 'تكيف', 'مكيف', 'air conditioner'],
+  ['شاشه', 'تلفزيون', 'تليفزيون', 'تلفيزيون', 'tv'],
+  ['بلايستيشن', 'بلاي ستيشن', 'playstation', 'ps5', 'ps4'],
+  ['عربيه', 'سياره', 'car'],
+  ['موتوسيكل', 'موتسيكل', 'موتور', 'motorcycle'],
+  ['شقه', 'شقق', 'apartment'],
+  ['كنبه', 'كنب', 'انتريه', 'sofa'],
+];
+
+List<String> synonymsOf(String word) {
+  for (final g in _synonymGroups) {
+    if (g.contains(word)) return g;
+  }
+  return [word];
 }

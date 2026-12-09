@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-032_more_sections_clean.sql
+033_fuzzy_search.sql
