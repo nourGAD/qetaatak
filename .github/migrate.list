@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-033_fuzzy_search.sql
+tests/count_listings.sql
