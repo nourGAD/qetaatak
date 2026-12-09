@@ -16,12 +16,14 @@ ThemeData buildTheme(Locale locale) {
     surface: AppColors.surface,
     brightness: Brightness.light,
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+  // Cairo everywhere (also tab labels, chips and buttons that don't read the text theme).
+  final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: GoogleFonts.cairo().fontFamily);
   // Cairo reads well in both Arabic and Latin scripts.
   final text = GoogleFonts.cairoTextTheme(base.textTheme).apply(bodyColor: AppColors.ink, displayColor: AppColors.ink);
 
   return base.copyWith(
     textTheme: text,
+    primaryTextTheme: GoogleFonts.cairoTextTheme(base.primaryTextTheme),
     scaffoldBackgroundColor: AppColors.surface,
     appBarTheme: AppBarTheme(
       backgroundColor: AppColors.surface,

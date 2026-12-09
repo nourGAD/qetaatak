@@ -62,6 +62,14 @@ jobs:
           JSON
           cat build/web/.well-known/assetlinks.json
 
+      # Kept so "Share pages" can refresh the ad previews without rebuilding the app.
+      - uses: actions/upload-artifact@v4
+        with: { name: web-build, path: build/web, retention-days: 30, include-hidden-files: true }
+
+      # A page per ad with its own title/photo, so links shared on WhatsApp show a preview.
+      - name: Share pages
+        run: python3 tool/share_pages.py build/web
+
       - uses: FirebaseExtended/action-hosting-deploy@v0
         if: env.FIREBASE_SERVICE_ACCOUNT != ''
         with:

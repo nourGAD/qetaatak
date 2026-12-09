@@ -1,0 +1,35 @@
+# Refreshes the per-ad preview pages (/l/<id>) every 3 hours using the last website build,
+# so new ads show their photo and title when the link is shared on WhatsApp/Facebook.
+name: Share pages
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */3 * * *'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Last website build
+        run: |
+          id=$(gh run list -R "$GITHUB_REPOSITORY" -w deploy-web.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$id" -R "$GITHUB_REPOSITORY" -n web-build -D build/web
+          rm -rf build/web/l
+      - name: Share pages
+        run: python3 tool/share_pages.py build/web
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID || 'qatatak' }}
+          channelId: live
