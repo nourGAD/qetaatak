@@ -189,11 +189,11 @@ class ListingCard extends StatelessWidget {
   }
 }
 
-const listingGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
-  crossAxisCount: 2,
+const listingGridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+  maxCrossAxisExtent: 260,
   mainAxisSpacing: 12,
   crossAxisSpacing: 12,
-  childAspectRatio: 0.62,
+  childAspectRatio: 0.72,
 );
 
 /// Grey placeholder shaped like a listing card, shown while ads load (feels faster than a spinner).
