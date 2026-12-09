@@ -805,6 +805,7 @@ const Map<String, Map<String, String>> _strings = {
   'iAgree': {'ar': 'موافق على', 'en': 'I accept the'},
   'terms': {'ar': 'شروط الاستخدام', 'en': 'Terms of use'},
   'and': {'ar': 'و', 'en': 'and'},
+  'scamWarning': {'ar': 'تنبيه أمان: متحوّلش أي فلوس (فودافون كاش، انستاباي، عربون) ومتفتحش لينكات قبل ما تعاين وتستلم بإيدك.', 'en': 'Safety tip: never send money (wallets, InstaPay, deposits) or open links before you see and receive the item in person.'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

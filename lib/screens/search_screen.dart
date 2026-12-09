@@ -261,9 +261,9 @@ class SearchScreenState extends State<SearchScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     sliver: SliverGrid.builder(
                       gridDelegate: listingGridDelegate,
-                      itemCount: _items.length + (_loading ? 2 : 0),
+                      itemCount: _items.length + (_loading ? (_items.isEmpty ? 4 : 2) : 0),
                       itemBuilder: (_, i) {
-                        if (i >= _items.length) return const Center(child: CircularProgressIndicator());
+                        if (i >= _items.length) return const SkeletonCard();
                         final l = _items[i];
                         return ListingCard(
                           listing: l,

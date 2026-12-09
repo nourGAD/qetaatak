@@ -244,7 +244,24 @@ class _ChatScreenState extends State<ChatScreen> {
                 _draftApplied = true;
                 if (msgs.isEmpty && widget.draft != null) _text.text = widget.draft!;
               }
-              return ListView.builder(
+              // Asking for money transfers or sending outside links before meeting = common scam.
+              final risky = msgs.any((m) => _riskyText.hasMatch(m.body));
+              return Column(children: [
+                if (risky)
+                  Container(
+                    width: double.infinity,
+                    color: const Color(0xFFFFF3BF),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Row(children: [
+                      const Icon(Icons.gpp_maybe_outlined, color: Color(0xFFE67700)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(context.tr('scamWarning'),
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.4)),
+                      ),
+                    ]),
+                  ),
+                Expanded(child: ListView.builder(
                 reverse: true,
                 padding: const EdgeInsets.all(12),
                 itemCount: msgs.length,
@@ -291,7 +308,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   );
                 },
-              );
+              )),
+              ]);
             },
           ),
         ),
@@ -381,3 +399,10 @@ class _SafetyNote extends StatelessWidget {
         ),
       );
 }
+
+/// Money transfer before seeing the item, or links that leave the app.
+final _riskyText = RegExp(
+    r'فودافون ?كاش|vodafone ?cash|[اإ]نستا ?باي|insta ?pay|اتصالات ?كاش|اورانج ?كاش|محفظ[هة]|حوّ?للي|حوّ?لي |تحويل|عربون|'
+    r'western ?union|ويسترن|https?://|www\.|bit\.ly|wa\.me|t\.me/',
+    caseSensitive: false);
+

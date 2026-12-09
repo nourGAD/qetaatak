@@ -368,6 +368,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   hasScrollBody: false,
                   child: EmptyState(icon: Icons.inventory_2_outlined, text: context.tr('noListings')),
                 )
+              else if (_items.isEmpty && _loading)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: listingGridDelegate,
+                    itemCount: 4,
+                    itemBuilder: (_, __) => const SkeletonCard(),
+                  ),
+                )
               else
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -377,7 +386,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     itemBuilder: (_, i) => ListingCard(listing: _items[i], onTap: () => _open(_items[i])),
                   ),
                 ),
-              if (_loading)
+              if (_loading && _items.isNotEmpty)
                 const SliverToBoxAdapter(
                   child: Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
                 ),

@@ -196,6 +196,50 @@ const listingGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
   childAspectRatio: 0.62,
 );
 
+/// Grey placeholder shaped like a listing card, shown while ads load (feels faster than a spinner).
+class SkeletonCard extends StatefulWidget {
+  const SkeletonCard({super.key});
+  @override
+  State<SkeletonCard> createState() => _SkeletonCardState();
+}
+
+class _SkeletonCardState extends State<SkeletonCard> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: Tween(begin: 0.45, end: 1.0).animate(_c),
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AspectRatio(aspectRatio: 1.15, child: Container(color: Colors.grey.shade200)),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _bar(70, 14),
+                const SizedBox(height: 8),
+                _bar(double.infinity, 11),
+                const SizedBox(height: 6),
+                _bar(90, 10),
+              ]),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _bar(double w, double h) => Container(
+        width: w,
+        height: h,
+        decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(6)),
+      );
+}
+
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String text;

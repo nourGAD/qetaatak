@@ -270,15 +270,15 @@ class _CategoryScreenState extends State<CategoryScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               sliver: SliverGrid.builder(
                 gridDelegate: listingGridDelegate,
-                itemCount: _items.length,
-                itemBuilder: (_, i) => ListingCard(
+                itemCount: _items.length + (_loading && _items.isEmpty ? 4 : 0),
+                itemBuilder: (_, i) => i >= _items.length ? const SkeletonCard() : ListingCard(
                   listing: _items[i],
                   onTap: () => Navigator.of(context)
                       .push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: _items[i].id))),
                 ),
               ),
             ),
-          if (_loading)
+          if (_loading && _items.isNotEmpty)
             const SliverToBoxAdapter(
               child: Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
             ),
