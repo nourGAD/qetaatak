@@ -18,6 +18,10 @@ jobs:
       PROJECT_REF: bzwowgnodhctdygdbrip
     steps:
       - uses: actions/checkout@v4
+      - name: Check search function and regression tests
+        run: |
+          npx -y deno@2 check supabase/functions/global-search/index.ts
+          npx -y deno@2 test supabase/functions/global-search/search_rules_test.ts
 
       - name: Push-notification key for the functions
         if: env.SUPABASE_ACCESS_TOKEN != ''

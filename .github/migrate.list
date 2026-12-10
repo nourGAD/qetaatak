@@ -1,2 +1,1 @@
-# One file per line, run in order (all are safe to re-run)
-tests/health.sql
+034_search_categories.sql

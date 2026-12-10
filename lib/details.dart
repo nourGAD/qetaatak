@@ -19,7 +19,7 @@ class Details {
   static bool isGroup(int? categoryId) => Repo.category(categoryId)?.nameEn == 'Study Groups';
   static bool isTeacherWanted(int? categoryId) => Repo.category(categoryId)?.nameEn == 'Teacher Wanted';
 
-  static const levels = ['lv_kg', 'lv_primary', 'lv_prep', 'lv_secondary', 'lv_university', 'lv_adults'];
+  static const levels = ['lv_kg', 'lv_primary', 'lv_prep', 'lv_secondary', 'lv_azhar', 'lv_vocational', 'lv_university', 'lv_adults'];
   static const modes = ['md_online', 'md_center', 'md_home'];
   static const subjects = [
     'عربي', 'إنجليزي', 'فرنساوي', 'ألماني', 'رياضيات', 'فيزياء', 'كيمياء', 'أحياء', 'دراسات', 'تاريخ', 'جغرافيا',

@@ -18,3 +18,4 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - run: npx -y deno@2 test supabase/functions/global-search/search_rules_test.ts

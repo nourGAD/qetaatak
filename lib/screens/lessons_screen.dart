@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../external_links.dart';
 
 import '../details.dart';
 import '../l10n/strings.dart';
@@ -27,6 +27,8 @@ class _LessonsScreenState extends State<LessonsScreen> {
   bool _loading = true;
   List<ExternalProduct> _web = const [];
   bool _webLoading = false;
+  int _generation = 0, _webGeneration = 0;
+  String? _webType;
 
   // Subcategories shown as kinds, in this order.
   static const _kinds = ['Private Lessons', 'Study Groups', 'Teacher Wanted', 'Online Courses', 'Courses', 'Languages'];
@@ -52,35 +54,43 @@ class _LessonsScreenState extends State<LessonsScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (!mounted) return;
+    final gen = ++_generation;
+    final webGen = ++_webGeneration;
+    final q = _q.text.trim();
+    final kind = _kind, level = _level, mode = _mode;
+    setState(() { _loading = true; _items = const []; _web = const []; _webLoading = false; });
     try {
       await Repo.loadLookups();
+      if (!mounted || gen != _generation) return;
       _root ??= Repo.topCategories.where((c) => c.nameEn == 'Education & Courses').firstOrNull;
       if (_root == null) return;
-      final q = _q.text.trim();
-      var list = await Repo.fetchListings(ListingFilter(categoryId: _kind ?? _root!.id, query: q.isEmpty ? null : q));
+      var list = await Repo.fetchListings(ListingFilter(categoryId: kind ?? _root!.id, query: q.isEmpty ? null : q));
       list = list
-          .where((l) => (_level == null || l.attrs['level'] == _level) && (_mode == null || l.attrs['mode'] == _mode))
+          .where((l) => (level == null || l.attrs['level'] == level) && (mode == null || l.attrs['mode'] == mode))
           .toList();
-      if (mounted) setState(() => _items = list);
+      if (mounted && gen == _generation) setState(() => _items = list);
     } catch (_) {
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && gen == _generation) setState(() => _loading = false);
     }
-    _loadWeb();
+    if (mounted && gen == _generation && webGen == _webGeneration) await _loadWeb();
   }
 
   /// Videos and courses from the internet: saved ones right away, a fresh search only on tap.
   Future<void> _loadWeb({bool live = false}) async {
-    setState(() => _webLoading = true);
+    if (!mounted) return;
+    final gen = ++_webGeneration;
+    final query = [ _q.text.trim(), if (_level != null) context.tr(_level!) ].where((v) => v.isNotEmpty).join(" ");
+    setState(() { _webLoading = true; _web = const []; });
     try {
-      final r = await Repo.webLessons(_q.text.trim(), live: live);
-      if (!mounted) return;
+      final r = await Repo.webLessons(query, live: live);
+      if (!mounted || gen != _webGeneration) return;
       setState(() => _web = r.items);
       if (live && r.limited) showSnack(context, context.tr('storesLimit'));
     } catch (_) {
     } finally {
-      if (mounted) setState(() => _webLoading = false);
+      if (mounted && gen == _webGeneration) setState(() => _webLoading = false);
     }
   }
 
@@ -103,7 +113,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
     );
     if (pick == null || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EditListingScreen(initialCategoryId: pick.id)));
-    _load();
+    if (mounted) _load();
   }
 
   static String _key(String nameEn) => switch (nameEn) {
@@ -171,7 +181,12 @@ class _LessonsScreenState extends State<LessonsScreen> {
                 }),
             ]),
             const SizedBox(height: 10),
-            _WebLessons(items: _web, loading: _webLoading, onSearch: () => _loadWeb(live: true)),
+            _Row(children: [
+              Pill(label: context.tr('all'), selected: _webType == null, onTap: () => setState(() => _webType = null)),
+              Pill(label: context.tr('lessonVideos'), selected: _webType == 'video', onTap: () => setState(() => _webType = 'video')),
+              Pill(label: context.tr('lessonCourses'), selected: _webType == 'course', onTap: () => setState(() => _webType = 'course')),
+            ]),
+            _WebLessons(items: _web.where((p) => _webType == null || (p.source.startsWith('YouTube') == (_webType == 'video'))).toList(), loading: _webLoading, onSearch: () => _loadWeb(live: true)),
             const SizedBox(height: 10),
             if (_loading)
               const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
@@ -321,7 +336,7 @@ class _WebLessons extends StatelessWidget {
                   child: Card(
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: () => launchUrl(Uri.parse(p.productUrl), mode: LaunchMode.externalApplication),
+                      onTap: () => openExternalLink(context, p.productUrl),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         AspectRatio(
                           aspectRatio: 16 / 9,

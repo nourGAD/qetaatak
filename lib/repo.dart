@@ -608,8 +608,15 @@ class Repo {
   static Future<void> unregisterDevice(String token) => db.rpc('unregister_device', params: {'p_token': token});
 
   // ---------- Admin (the database checks is_admin on every call) ----------
-  static Future<Map<String, dynamic>> adminStats() async =>
-      ((await db.rpc('admin_stats')) as Map).cast<String, dynamic>();
+  static Future<Map<String, dynamic>> adminStats() async {
+    final stats = ((await db.rpc('admin_stats')) as Map).cast<String, dynamic>();
+    try {
+      final quality = ((await db.rpc('admin_search_quality')) as Map).cast<String, dynamic>();
+      return {...stats, ...quality};
+    } catch (_) {
+      return stats;
+    }
+  }
 
   static Future<List<Map<String, dynamic>>> adminRequests() async =>
       ((await db.rpc('admin_requests')) as List).cast<Map<String, dynamic>>();

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'external_links.dart';
 
 import 'l10n/strings.dart';
 import 'compare_sheet.dart';
@@ -296,7 +296,7 @@ class StoreProductCard extends StatelessWidget {
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => launchUrl(Uri.parse(p.productUrl), mode: LaunchMode.externalApplication),
+          onTap: () => openExternalLink(context, p.productUrl),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             AspectRatio(
               aspectRatio: 1.1,

@@ -16,6 +16,7 @@
 //   CACHE_HOURS   (optional, default 72)
 // Deploy with "Verify JWT" OFF (the app calls it with the publishable key).
 
+import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks } from "./search_rules.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const supabase = createClient(
@@ -56,23 +57,21 @@ type Product = {
 
 const SELECT = "id, provider, source, title, price, currency, image_url, product_url, rating, reviews_count, category_id";
 
-async function fromDatabase(q: string, categoryId: number | null, browse: boolean, branchOnly = false) {
-  const safe = q.replace(/[,()%*\\"]/g, " ");
-  const text = `query.eq."${safe}",title.ilike."%${safe}%"`;
-  let req = supabase.from("external_products").select(SELECT).order("updated_at", { ascending: false }).limit(60);
+async function fromDatabase(q: string, categoryId: number | null, browse: boolean) {
+  const safe = q.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim().replace(/\s+/g, " ");
+  if (!browse && !safe) return [];
+  let req = supabase.from("external_products").select(SELECT)
+    .order("updated_at", { ascending: false }).limit(60);
   if (categoryId) {
-    const { data: ids } = await supabase.rpc("category_subtree", { p_id: categoryId });
-    const branch = `category_id.in.(${(ids ?? [categoryId]).join(",")})`;
-    // Browsing a category: anything found for it before, or matching its name.
-    // Searching inside a category: must match the text.
-    // Car category pages: only what was found for the category (the name "engine" or "interior" matches fridges and paint).
-    req = browse ? (branchOnly ? req.or(branch) : req.or(`${text},${branch}`)) : req.or(text);
-  } else {
-    req = req.or(text);
+    const { data: ids, error } = await supabase.rpc("category_subtree", { p_id: categoryId });
+    if (error) throw error;
+    req = req.in("category_id", ids?.length ? ids : [categoryId]);
   }
+  if (!browse) req = req.or(`and(or(query.is.null,and(query.not.like.lessons:*,query.not.like.deals:*)),or(query.eq."${safe}",title.ilike."%${safe}%"))`);
   const { data, error } = await req;
   if (error) throw error;
-  return (data ?? []).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) }));
+  return uniqueLinks((data ?? []).filter(p => safeExternalUrl(p.product_url)))
+    .map(p => ({ ...p, product_url: withAffiliate(p.product_url) }));
 }
 
 /**
@@ -244,6 +243,9 @@ const SITES: Record<string, string> = {
   "coursera.org": "Coursera",
   "edraak.org": "إدراك Edraak",
   "almentor.net": "almentor",
+  "maharatech.gov.eg": "Mahara-Tech",
+  "khanacademy.org": "Khan Academy",
+  "sigma-computer.com": "Sigma Computer",
 };
 
 /** Which stores to look in, by the top category of the search (each store = 1 search). */
@@ -348,6 +350,7 @@ const SPECIAL: Record<string, Special> = {
 
   // Main categories: only the shops that sell that kind of thing.
   "Mobiles & Electronics": { sites: ["btech.com", "2b.com.eg", "mobileshop.eg", "dubaiphone.net", "noon.com", "jumia.com.eg"], strict: true },
+  "Laptops & Computers": { sites: ["sigma-computer.com", "2b.com.eg", "btech.com", "noon.com", "jumia.com.eg"], strict: true },
   "Home Appliances": { sites: ["btech.com", "2b.com.eg", "raneen.com", "cairosales.com", "noon.com", "jumia.com.eg"], strict: true },
   "Furniture & Home": { sites: ["homzmart.com", "ikea.com/eg", "raneen.com", "dubizzle.com.eg", "eg.opensooq.com"], amazon: false, strict: true },
   "Fashion": { sites: ["namshi.com", "maxfashion.com/eg", "m.shein.com/ar", "noon.com", "jumia.com.eg"], amazon: false, strict: true },
@@ -367,6 +370,14 @@ const SPECIAL: Record<string, Special> = {
   "Industrial Machinery": { sites: ANIMAL_SITES, amazon: false, strict: true },
   "Raw Materials": { sites: ANIMAL_SITES, amazon: false, strict: true },
   "Tools & Equipment": { sites: ["jumia.com.eg", "noon.com", "dubizzle.com.eg", "eg.opensooq.com"], strict: true },
+  "Solar Energy": { q: "ألواح طاقة شمسية انفرتر", sites: ["dubizzle.com.eg", "eg.opensooq.com", "jumia.com.eg"], amazon: false, strict: true },
+  "Industrial Automation": { q: "PLC معدات تحكم صناعي" },
+  "Restaurant Equipment": { q: "معدات مطاعم وفنادق للبيع" },
+  "Packaging": { q: "ماكينات تعبئة وتغليف" },
+  "Printing Equipment": { q: "ماكينات طباعة صناعية" },
+  "Warehouse Equipment": { q: "معدات مخازن ورافعات" },
+  "Security & Networking": { q: "كاميرات مراقبة وأجهزة شبكات", sites: ["sigma-computer.com", "2b.com.eg", "jumia.com.eg", "noon.com"], strict: true },
+  "Robotics & Electronics": { q: "اردوينو روبوتات إلكترونيات", sites: ["jumia.com.eg", "noon.com", "sigma-computer.com"], strict: true },
   "Business & Industrial": { sites: ANIMAL_SITES, amazon: false, strict: true },
   "Crochet & Handmade": { sites: ANIMAL_SITES, amazon: false },
   "Books & Hobbies": { sites: ["jamalon.com", "noon.com", "jumia.com.eg", "dubizzle.com.eg"] },
@@ -451,7 +462,7 @@ const JUNK_TITLE = /^[\da-f]{8}-[\da-f]{4}|\.(jpe?g|png|webp|gif)(\?|$)/i;
 /** Drops toys, Gulf/abroad pages and junk titles from section searches. */
 function noToys<T extends { title: string }>(items: T[], ctx: SearchCtx): T[] {
   items = items.filter((p) => !JUNK_TITLE.test(p.title));
-  if (ctx.cars || ctx.special?.strict) return items.filter((p) => !TOY_WORDS.test(p.title) && !ABROAD.test(p.title));
+  if (ctx.cars) return items.filter((p) => !TOY_WORDS.test(p.title) && !ABROAD.test(p.title));
   return items.filter((p) => !ABROAD.test(p.title));
 }
 
@@ -462,7 +473,7 @@ async function sitesFor(categoryId: number | null, ctx?: SearchCtx): Promise<str
   const env = Deno.env.get("GOOGLE_SITES");
   if (env) return env.split(",").map((d) => d.trim()).filter(Boolean);
   if (ctx?.cars) return ctx.parts ? PART_SITES : CAR_SITES;
-  if (ctx?.special?.sites) return ctx.special.sites;
+  if (ctx?.special?.sites) return ctx.special.sites.slice(0, MAX_SITES);
   const root = ctx?.root ?? await rootCategoryName(categoryId);
   if (ONLY_SITES[root]) return ONLY_SITES[root].slice(0, MAX_SITES);
   return [...BASE_SITES, ...(EXTRA_SITES[root] ?? (categoryId ? [] : EXTRA_SITES[""]))].slice(0, MAX_SITES);
@@ -518,10 +529,10 @@ async function fromGoogleSite(q: string, site: string, categoryId: number | null
       // Google may hide the target behind a google.com/goto link: it still opens the
       // store page, and the store is read from the displayed address.
       const link = realLink(r) ?? (r.link as string | undefined);
-      if (!link || !r.title) return null;
+      if (!link || !safeExternalUrl(link) || !r.title) return null;
       const shown = String(r.displayed_link ?? "").split(" ")[0];
       const source = siteName(link) ?? (shown ? siteName(shown.startsWith("http") ? shown : `https://${shown}`) : null);
-      if (!source) return null;
+      if (!source || (!matchesSite(link, site) && !matchesSite(link, "google.com") && !matchesSite(link, "google.com.eg"))) return null;
       // deno-lint-ignore no-explicit-any
       const rich = (r as any).rich_snippet ?? {};
       const ext = rich.top?.detected_extensions ?? rich.bottom?.detected_extensions ?? {};
@@ -550,9 +561,10 @@ function isProductPage(source: string, link: string): boolean {
 
 /** Reads the product photo (og:image) from the store page. Best effort, 4 s max. */
 async function pagePhoto(link: string): Promise<string | null> {
-  if (/google\./.test(link)) return null;
+  if (!safeExternalUrl(link) || !siteName(link) || /google\./.test(link)) return null;
   try {
     const res = await fetch(link, {
+      redirect: "error",
       signal: AbortSignal.timeout(4000),
       headers: {
         "user-agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
@@ -590,9 +602,10 @@ async function pagePhoto(link: string): Promise<string | null> {
 /** Reads a product page's price; `out.image` gets the store's own picture (og:image). */
 async function pagePrice(link: string, out: { image?: string | null } = {}): Promise<number | null> {
   // These block page reads from servers, so don't waste time on them.
-  if (/google\.|amazon\.|jumia\.|noon\.com|shein\.com/.test(link)) return null;
+  if (!safeExternalUrl(link) || !siteName(link) || /google\.|amazon\.|jumia\.|noon\.com|shein\.com/.test(link)) return null;
   try {
     const res = await fetch(link, {
+      redirect: "error",
       signal: AbortSignal.timeout(5000),
       headers: {
         "user-agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
@@ -670,7 +683,8 @@ async function fillPrices(products: Product[]): Promise<Product[]> {
 }
 
 async function resolveLink(link: string): Promise<string> {
-  if (!/google\.[a-z.]+\/(goto|url)/.test(link)) return link;
+  if (!matchesSite(link, "google.com") && !matchesSite(link, "google.com.eg")) return link;
+  if (!/\/(goto|url)/.test(new URL(link).pathname)) return link;
   try {
     const res = await fetch(link, { redirect: "manual", signal: AbortSignal.timeout(4000) });
     const loc = res.headers.get("location");
@@ -687,7 +701,7 @@ async function resolveLink(link: string): Promise<string> {
 async function refine(products: Product[]): Promise<Product[]> {
   const out = await Promise.all(products.slice(0, 24).map(async (p) => {
     p.product_url = withAffiliate(await resolveLink(p.product_url));
-    if (!isProductPage(p.source, p.product_url)) return null;
+    if (!safeExternalUrl(p.product_url) || !siteName(p.product_url) || !isProductPage(p.source, p.product_url)) return null;
     if (!p.image_url) p.image_url = await pagePhoto(p.product_url);
     return p;
   }));
@@ -708,10 +722,10 @@ async function fromGoogleImages(q: string, site: string, categoryId: number | nu
   const seen = new Set<string>();
   return imgs.map((r): Product | null => {
     const link = r.link as string | undefined;
-    if (!link || !r.title || seen.has(link)) return null;
+    if (!link || !safeExternalUrl(link) || !r.title || seen.has(link)) return null;
     seen.add(link);
     const source = siteName(link);
-    if (!source || (!anyPage && !isProductPage(source, link))) return null;
+    if (!matchesSite(link, site) || !source || (!anyPage && !isProductPage(source, link))) return null;
     const title = String(r.title).replace(/\s*[|\-–]\s*(noon|Jumia|dubizzle|OLX|B\.?TECH|2B).*$/i, "").trim();
     return {
       provider: "serpapi", source, title, price: findPrice(String(r.title)), currency: "EGP",
@@ -743,7 +757,7 @@ async function fromShopping(q: string, categoryId: number | null): Promise<Produ
   const seen = new Set<string>();
   const out = items.map((r): Product | null => {
     const link = r.link as string | undefined;
-    if (!link || !r.title || seen.has(link)) return null;
+    if (!link || !safeExternalUrl(link) || !r.title || seen.has(link)) return null;
     seen.add(link);
     const source = siteName(link) ?? (r.source ? String(r.source).slice(0, 40) : null);
     if (!source) return null;
@@ -768,7 +782,7 @@ async function fromSerpApi(q: string, categoryId: number | null, ctx?: SearchCtx
   const lists = await Promise.all([
     amazon ? fromAmazon(q, categoryId) : Promise.resolve([]),
     sources.includes("google") ? fromGoogle(q, categoryId, ctx) : Promise.resolve([]),
-    SERPER_KEY && (Deno.env.get("SHOPPING") ?? "off") === "on" ? fromShopping(q, categoryId) : Promise.resolve([]),
+    !categoryId && SERPER_KEY && (Deno.env.get("SHOPPING") ?? "off") === "on" ? fromShopping(q, categoryId) : Promise.resolve([]),
   ]);
   const all = ctx ? noToys(lists.flat(), ctx) : lists.flat();
   // SHEIN shows Gulf prices (SAR/AED), not pounds.
@@ -788,26 +802,27 @@ async function searchDeals(q: string, wantLive: boolean, force = false) {
     const lists = await Promise.all(sites.map((site) => fromGoogleImages(q, site, null, true)));
     const found = (await fillPrices(lists.flat())).map((p) => ({ ...p, query: key }));
     if (found.length) {
-      await supabase.from("external_products").upsert(found, { onConflict: "provider,product_url" });
+      await supabase.from("external_products").upsert(uniqueLinks(found).map(p => ({ ...p, provider: `serpapi:${key}`, updated_at: new Date().toISOString() })), { onConflict: "provider,product_url" });
       // Only remember searches that found something, so empty ones can be retried.
       await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: found.length });
     }
   }
   // Saved offers (free): this search, or any saved offer whose title has the words.
   // Nothing matches → the latest offers, so the page is never empty.
-  const safe = q.replace(/[,()%*\\"]/g, " ").trim();
+  const safe = q.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim().replace(/\s+/g, " ");
+  if (!safe) return { products: [], limited: allowed === "limit" };
   const base = () => supabase.from("external_products").select("*").like("query", "deals:%")
     .order("updated_at", { ascending: false }).limit(60);
   let { data, error } = await base().or(`query.eq."${key.replace(/"/g, " ")}",title.ilike."%${safe}%"`);
   if (error) throw error;
-  if (!data?.length) ({ data, error } = await base());
+  if (!data?.length && q === "عروض") ({ data, error } = await base());
   if (error) throw error;
-  return { products: (data ?? []).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) })), limited: allowed === "limit" };
+  return { products: uniqueLinks((data ?? []).filter(p => safeExternalUrl(p.product_url))).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) })), limited: allowed === "limit" };
 }
 
 // ---------------------------------------------------------------- lessons
 
-const COURSE_SITES = ["udemy.com/course", "coursera.org/learn", "edraak.org", "almentor.net"];
+const COURSE_SITES = ["udemy.com/course", "coursera.org/learn", "edraak.org", "almentor.net", "maharatech.gov.eg", "khanacademy.org"];
 
 /** YouTube explanations + courses for a subject ("فيزياء تالتة ثانوي", "excel"). Saved like offers. */
 async function searchLessons(q: string, wantLive: boolean) {
@@ -820,7 +835,7 @@ async function searchLessons(q: string, wantLive: boolean) {
     ]);
     // deno-lint-ignore no-explicit-any
     const vids: Product[] = ((videos?.videos ?? []) as any[])
-      .filter((v) => v.link && v.title && /youtube\.com|youtu\.be/.test(v.link))
+      .filter((v) => v.link && v.title && youtubeVideo(v.link))
       .slice(0, 12)
       .map((v) => ({
         provider: "serpapi", source: `YouTube${v.channel ? " · " + String(v.channel).slice(0, 30) : ""}`,
@@ -829,18 +844,19 @@ async function searchLessons(q: string, wantLive: boolean) {
       }));
     const found = [...vids, ...courses.flat().map((p) => ({ ...p, price: null, query: key }))];
     if (found.length) {
-      await supabase.from("external_products").upsert(found, { onConflict: "provider,product_url" });
+      await supabase.from("external_products").upsert(uniqueLinks(found).map(p => ({ ...p, provider: `serpapi:${key}`, updated_at: new Date().toISOString() })), { onConflict: "provider,product_url" });
       await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: found.length });
     }
   }
-  const safe = q.replace(/[,()%*\\"]/g, " ").trim();
+  const safe = q.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim().replace(/\s+/g, " ");
+  if (!safe) return { products: [], limited: allowed === "limit" };
   const base = () => supabase.from("external_products").select("*").like("query", "lessons:%")
     .order("updated_at", { ascending: false }).limit(40);
   let { data, error } = await base().or(`query.eq."${key.replace(/"/g, " ")}",title.ilike."%${safe}%"`);
   if (error) throw error;
-  if (!data?.length && !wantLive) ({ data, error } = await base());
+  if (!data?.length && q === "شرح دروس" && !wantLive) ({ data, error } = await base());
   if (error) throw error;
-  return { products: data ?? [], limited: allowed === "limit" };
+  return { products: uniqueLinks((data ?? []).filter(p => p.source.startsWith("YouTube") ? youtubeVideo(p.product_url) : COURSE_SITES.some(site => matchesSite(p.product_url, site) && new URL(p.product_url).pathname.split("/").filter(Boolean).length > 1))), limited: allowed === "limit" };
 }
 
 // ---------------------------------------------------------------- jobs
@@ -945,29 +961,23 @@ async function searchJobs(q: string, wantLive: boolean, userOk: () => Promise<bo
     const safe = q.replace(/[,()%*\\"]/g, " ");
     req = req.or(`query.eq."${safe}",title.ilike."%${safe}%",company.ilike."%${safe}%"`);
   }
-  let { data, error } = await req;
-  // Nothing saved for these words → the latest jobs, so the page is never empty.
-  if (!error && !data?.length && q !== "jobs") {
-    ({ data, error } = await supabase.from("external_jobs")
-      .select("id, url, title, company, location, via, posted, job_type, logo, updated_at")
-      .order("updated_at", { ascending: false }).limit(150));
-  }
+  const { data, error } = await req;
   if (error) throw error;
-  return { jobs: data ?? [], live, limited: allowed === "limit" };
+  return { jobs: (data ?? []).filter(j => safeExternalUrl(j.url)), live, limited: allowed === "limit" };
 }
 
 /** "ok" = call the outside API; "cached" = fresh results already saved; "limit" = daily cap reached. */
 async function canUseOutsideApi(q: string, cacheHours: number): Promise<"ok" | "cached" | "limit" | "off"> {
   if (!SERPAPI_KEY && !SERPER_KEY) return "off";
   const { data: cached } = await supabase.from("external_search_cache")
-    .select("fetched_at").eq("query", q).maybeSingle();
-  if (cached && Date.now() - new Date(cached.fetched_at).getTime() < cacheHours * 3600_000) {
+    .select("fetched_at,results").eq("query", q).maybeSingle();
+  if (cached && Date.now() - new Date(cached.fetched_at).getTime() < (cached.results === 0 ? 1 : cacheHours) * 3600_000) {
     return "cached"; // fresh enough
   }
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-  const { count } = await supabase.from("external_search_cache")
+  const { count, error } = await supabase.from("external_search_cache")
     .select("query", { count: "exact", head: true }).gte("fetched_at", since);
-  return (count ?? 0) < DAILY_LIMIT ? "ok" : "limit";
+  return !error && count !== null && count < DAILY_LIMIT ? "ok" : "limit";
 }
 
 /** The caller's IP as seen by Supabase's edge (a client can't fake cf-connecting-ip). */
@@ -988,7 +998,7 @@ async function take(key: string, limit: number): Promise<boolean> {
   const { data, error } = await supabase.rpc("take_search_quota", { p_key: key, p_limit: limit });
   if (error) {
     console.error("quota check failed", error.message);
-    return true; // don't block people because of our own error
+    return false; // Fail closed for paid searches.
   }
   return data === true;
 }
@@ -1020,7 +1030,10 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const q = normalise(String(body.q ?? ""));
-    const categoryId = body.category_id ? Number(body.category_id) : null;
+    const categoryId = body.category_id == null ? null : Number(body.category_id);
+    if (categoryId !== null && (!Number.isSafeInteger(categoryId) || categoryId <= 0)) {
+      return Response.json({ products: [], error: "invalid category" }, { status: 400, headers: cors });
+    }
     // Weekly refresh (pg_cron) of the quick offer searches so the Offers tab is never empty.
     // Outside the daily user limit; protected by NOTIFY_SECRET.
     if (body.kind === "deals_warm") {
@@ -1067,24 +1080,24 @@ Deno.serve(async (req) => {
       }
       const out = await searchDeals(dq, live);
       const res = userLimit ? { ...out, limited: true, limit_reason: "user", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : out;
-      return Response.json(body.debug ? { ...res, serp: lastSerpInfo } : res, { headers: cors });
+      return Response.json(res, { headers: cors });
     }
     if (body.kind === "lessons") {
       const lq = normalise(String(body.q ?? "")) || "شرح دروس";
       let live = body.live === true;
       let userLimit = false;
-      if (live && !(await userMaySearch(req, body))) {
+      if (live && (await canUseOutsideApi(`lessons:${lq}`, 168)) === "ok" && !(await userMaySearch(req, body))) {
         live = false;
         userLimit = true;
       }
       const out = await searchLessons(lq, live);
       const res = userLimit ? { ...out, limited: true, limit_reason: "user", user_limit: lastLimit } : out;
-      return Response.json(body.debug ? { ...res, serp: lastSerpInfo } : res, { headers: cors });
+      return Response.json(res, { headers: cors });
     }
     if (body.kind === "jobs") {
       const out = await searchJobs(normalise(String(body.q ?? "")) || "jobs", body.live === true,
         () => userMaySearch(req, body));
-      return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });
+      return Response.json(out, { headers: cors });
     }
     // Category pages search the category's name: results stay valid for a month.
     const browse = body.kind === "category";
@@ -1097,40 +1110,39 @@ Deno.serve(async (req) => {
     let live = false;
     const ctx = await searchContext(q, categoryId);
     // Car category pages search the car sites with a proper phrase, not the category's English name.
+    if (categoryId && !ctx.names.length) return Response.json({ products: [], live: false }, { headers: cors });
     const sq = !browse ? q : ctx.cars ? carBrowseQuery(ctx.names) : ctx.special?.q ?? q;
+    const key = cacheKey(sq, categoryId, browse);
+    const outsideQuery = !browse && categoryId ? `${sq} ${ctx.cars ? carBrowseQuery(ctx.names) : ctx.special?.q ?? ctx.names[0]}` : sq;
     // Sections with nothing to buy online (homemade food, jobs...) never spend a search.
     const noStores = !ctx.cars && ctx.special?.sites?.length === 0;
-    let allowed = wantLive && !noStores ? await canUseOutsideApi(sq, cacheHours) : "cached";
+    let allowed = wantLive && !noStores ? await canUseOutsideApi(key, cacheHours) : "cached";
     let userLimit = false;
     if (allowed === "ok" && !(await userMaySearch(req, body))) {
       allowed = "limit";
       userLimit = true;
     }
     if (allowed === "ok") {
-      const found = await fromSerpApi(sq, categoryId, ctx);
+      const found = await fromSerpApi(outsideQuery, categoryId, ctx);
       if (found.length) {
         const { error } = await supabase.from("external_products")
-          .upsert(found.map((p) => ({ ...p, updated_at: new Date().toISOString() })),
+          .upsert(uniqueLinks(found).map((p) => ({ ...p, provider: `serpapi:${key}`, query: q, updated_at: new Date().toISOString() })),
             { onConflict: "provider,product_url" });
-        if (error) {
-          console.error("upsert failed", error);
-          lastSerpInfo.upsert_error = error.message;
-        }
-        // Only remember searches that found something, so empty ones can be retried.
-        await supabase.from("external_search_cache")
-          .upsert({ query: sq, fetched_at: new Date().toISOString(), results: found.length });
+        if (error) throw error;
       }
+      await supabase.from("external_search_cache")
+        .upsert({ query: key, fetched_at: new Date().toISOString(), results: uniqueLinks(found).length });
       live = true;
     }
 
-    const products = noToys(await fromDatabase(q, categoryId, browse, ctx.cars || !!ctx.special), ctx);
+    const products = noToys(await fromDatabase(q, categoryId, browse), ctx);
     const out = {
       products, live, limited: allowed === "limit",
       ...(allowed === "limit" ? { limit_reason: userLimit ? "user" : "daily", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : {}),
     };
-    return Response.json(body.debug ? { ...out, serp: lastSerpInfo } : out, { headers: cors });
+    return Response.json(out, { headers: cors });
   } catch (e) {
     console.error(e);
-    return Response.json({ products: [], error: String(e) }, { status: 500, headers: cors });
+    return Response.json({ products: [], error: "search unavailable" }, { status: 500, headers: cors });
   }
 });

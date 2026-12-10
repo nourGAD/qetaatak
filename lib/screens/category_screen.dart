@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../category_widgets.dart';
+import '../config.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -75,16 +76,17 @@ class _CategoryScreenState extends State<CategoryScreen> {
     setState(() => _loading = true);
     try {
       final batch = await Repo.fetchListings(
-        ListingFilter(categoryId: widget.category.id, query: _text.isEmpty ? null : _text, sort: _sort),
+        ListingFilter(categoryId: widget.category.id, query: _searchedText.isEmpty ? null : _searchedText, sort: _sort),
         page: _page,
       );
-      if (gen != _generation) return;
-      _items.addAll(batch);
+      if (!mounted || gen != _generation) return;
+      final seen = _items.map((l) => l.id).toSet();
+      _items.addAll(batch.where((l) => seen.add(l.id)));
       _page++;
-      _done = batch.length < 20;
+      _done = batch.length < AppConfig.pageSize;
     } catch (_) {
-      _done = true;
-      if (mounted) showSnack(context, context.tr('error'));
+      if (!mounted || gen != _generation) return;
+      showSnack(context, context.tr('error'));
     } finally {
       if (mounted && gen == _generation) setState(() => _loading = false);
     }
@@ -97,7 +99,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => EditListingScreen(initialCategoryId: leaf ? widget.category.id : null),
     ));
-    _reload();
+    if (mounted) _reload();
   }
 
   @override

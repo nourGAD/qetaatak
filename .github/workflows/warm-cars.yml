@@ -39,6 +39,7 @@ jobs:
               -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
               -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
               -H "Content-Type: application/json" -d "$body" -o out.json
+            jq -e '(.products | type == "array") and (has("error") | not)' out.json >/dev/null || exit 1
             echo "$name: $(jq -c '{live, limited, n: (.products|length), sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | .title[0:45]][0:6]}' out.json)"
           done
       - name: Lessons
@@ -49,5 +50,7 @@ jobs:
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Content-Type: application/json" -d "$body" -o out.json
+          jq -e '(.products | type == "array") and (has("error") | not)' out.json >/dev/null
+          jq -r '.products[] | [.source, .product_url] | @tsv' out.json
           echo "LESSONS: $(jq -c '{limited, n: (.products|length), sources: ([.products[].source] | group_by(.) | map({(.[0]): length}) | add), sample: [.products[] | .title[0:45]][0:8]}' out.json)"
 
