@@ -29,8 +29,10 @@ jobs:
           const shot = (n) => p.screenshot({ path: `shots/portfolio/${n}.png` });
           await p.goto(S + '/', { waitUntil: 'commit' }); await wait(11000);
           await shot('q-home');
-          // Second category tile (mobiles) in the sideways list.
-          await tap(259, 265, 7000); await shot('q-category');
+          // Mobiles category tile, then back home and the rides shortcut.
+          await tap(258, 443, 8000); await shot('q-category');
+          await p.goto(S + '/', { waitUntil: 'commit' }); await wait(11000);
+          await tap(225, 333, 7000); await shot('q-rides');
           await p.goto(S + '/', { waitUntil: 'commit' }); await wait(11000);
           // Bottom bar: search tab.
           await tap(273, 800, 3000); await shot('q-search');
