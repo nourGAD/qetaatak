@@ -63,7 +63,8 @@ class _DevelopmentServicesBannerState extends State<DevelopmentServicesBanner> {
     return Card(
       color: _navy,
       clipBehavior: Clip.antiAlias,
-      child: Column(children: [
+      // Only as tall as its content (else the empty part below the banner isn't tappable).
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
         MouseRegion(
           onEnter: (_) => _touching = true,
           onExit: (_) => _touching = false,

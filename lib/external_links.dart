@@ -10,7 +10,9 @@ Uri? safeExternalUri(String value) {
       uri.userInfo.isNotEmpty || uri.hasPort ||
       !RegExp(r'^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$').hasMatch(uri.host) ||
       RegExp(r'^\d+\.').hasMatch(uri.host) ||
-      RegExp(r'\.(local|internal|localhost)$').hasMatch(uri.host)) return null;
+      RegExp(r'\.(local|internal|localhost)$').hasMatch(uri.host)) {
+    return null;
+  }
   return uri;
 }
 
