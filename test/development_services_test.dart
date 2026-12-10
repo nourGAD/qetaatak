@@ -38,6 +38,8 @@ void main() {
     expect(find.text('م. عبدالرحمن — منسق المشاريع'), findsOneWidget);
     expect(find.text('+20 104 005 6434'), findsOneWidget);
     expect(find.text('+20 109 996 7350'), findsOneWidget);
+    // The project screens slide on a timer: close the page so no timer is left running.
+    await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
   });
 }

@@ -25,7 +25,7 @@ class _DevelopmentServicesBannerState extends State<DevelopmentServicesBanner> {
     ('devServicesCv', 'devServicesCvSub', Icons.description, 'cv-modern.webp'),
     ('devServicesSahtein', 'devServicesSahteinSub', Icons.restaurant, 'sahtein-icon.webp'),
     ('devServicesSamar', 'devServicesSamarSub', Icons.local_pharmacy, 'samar-home.webp'),
-    ('appName', 'tagline', Icons.storefront, 'qetaatak-1.webp'),
+    ('appName', 'tagline', Icons.storefront, 'q-home.webp'),
     ('devServicesMop', 'devServicesMopSub', Icons.engineering, 'mop-ran.webp'),
     ('devServicesRbs', 'devServicesRbsSub', Icons.settings, 'rbs-quick.webp'),
   ];
@@ -100,7 +100,7 @@ class _DevelopmentServicesBannerState extends State<DevelopmentServicesBanner> {
         if (widget.animated)
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             IconButton(tooltip: context.tr('devServicesPrev'), color: Colors.white, onPressed: () => setState(() { _direction = -1; _index = (_index - 1 + _slides.length) % _slides.length; }), icon: const Icon(Icons.chevron_left)),
-            Text('${_index + 1} / ${_slides.length}', style: const TextStyle(color: Colors.white70)),
+            Text('${_index + 1} / ${_slides.length}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white70)),
             IconButton(tooltip: context.tr('devServicesNext'), color: Colors.white, onPressed: () => setState(() { _direction = 1; _index = (_index + 1) % _slides.length; }), icon: const Icon(Icons.chevron_right)),
             IconButton(tooltip: context.tr(_paused ? 'devServicesPlay' : 'devServicesPause'), color: Colors.white, onPressed: () => setState(() => _paused = !_paused), icon: Icon(_paused ? Icons.play_arrow : Icons.pause)),
           ]),
@@ -121,20 +121,6 @@ class DevelopmentServicesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final work = [
-      ('qetaatak-1.webp', 'appName'),
-      ('qetaatak-2.webp', 'appName'),
-      ('qetaatak-3.webp', 'appName'),
-      ('cv-template.webp', 'devServicesCv'),
-      ('cv-modern.webp', 'devServicesCvPreview'),
-      ('cv-ar.webp', 'devServicesCvPreview'),
-      ('pdf-icon.webp', 'devServicesPdfLogo'),
-      ('sahtein-icon.webp', 'devServicesSahteinLogo'),
-      ('samar-home.webp', 'devServicesSamar'),
-      ('samar-products.webp', 'devServicesSamar'),
-      ('mop-ran.webp', 'devServicesMop'),
-      ('rbs-quick.webp', 'devServicesRbs'),
-    ];
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('devServicesCta'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -160,21 +146,170 @@ class DevelopmentServicesScreen extends StatelessWidget {
           ),
         Text(context.tr('devServicesWork'), style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
-        for (final (image, label) in work)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Card(child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Image.asset('assets/brand/portfolio/$image', height: 220, fit: BoxFit.contain, semanticLabel: context.tr(label)),
-              ),
-              Padding(padding: const EdgeInsets.all(8), child: Text(context.tr(label))),
-            ])),
-          ),
+        for (final p in _projects) Padding(padding: const EdgeInsets.only(bottom: 14), child: _ProjectCard(project: p)),
         OutlinedButton.icon(
           onPressed: () => _open(context, Uri.parse(_portfolio)),
           icon: const Icon(Icons.language),
           label: Text(context.tr('devServicesPortfolio')),
+        ),
+      ]),
+    );
+  }
+}
+
+
+/// One project in "نماذج من شغلنا": its screens slide by themselves.
+/// kind: 'phone' (app screens), 'doc' (documents), 'wide' (web tools), 'icon' (only a logo so far).
+typedef _Project = ({String title, String sub, IconData icon, String kind, List<String> images});
+
+const List<_Project> _projects = [
+  (title: 'appName', sub: 'tagline', icon: Icons.storefront, kind: 'phone',
+      images: ['q-home.webp', 'q-category.webp', 'q-ad.webp', 'q-search.webp']),
+  (title: 'devServicesCv', sub: 'devServicesCvSub', icon: Icons.description, kind: 'doc',
+      images: ['cv-template.webp', 'cv-modern.webp', 'cv-ar.webp']),
+  (title: 'devServicesSamar', sub: 'devServicesSamarSub', icon: Icons.local_pharmacy, kind: 'phone',
+      images: ['samar-home.webp', 'samar-products.webp']),
+  (title: 'devServicesMop', sub: 'devServicesMopSub', icon: Icons.engineering, kind: 'wide', images: ['mop-ran.webp']),
+  (title: 'devServicesRbs', sub: 'devServicesRbsSub', icon: Icons.settings, kind: 'wide', images: ['rbs-quick.webp']),
+  (title: 'devServicesPdf', sub: 'devServicesPdfSub', icon: Icons.picture_as_pdf, kind: 'icon', images: ['pdf-icon.webp']),
+  (title: 'devServicesSahtein', sub: 'devServicesSahteinSub', icon: Icons.restaurant, kind: 'icon',
+      images: ['sahtein-icon.webp']),
+];
+
+class _ProjectCard extends StatefulWidget {
+  final _Project project;
+  const _ProjectCard({required this.project});
+  @override
+  State<_ProjectCard> createState() => _ProjectCardState();
+}
+
+class _ProjectCardState extends State<_ProjectCard> {
+  final _pages = PageController();
+  Timer? _timer;
+  int _index = 0;
+
+  List<String> get _images => widget.project.images;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  /// Next screen every 3 seconds (restarts after the user swipes).
+  void _start() {
+    _timer?.cancel();
+    if (_images.length < 2) return;
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted || !_pages.hasClients || MediaQuery.disableAnimationsOf(context) || !TickerMode.of(context)) return;
+      _pages.animateToPage((_index + 1) % _images.length,
+          duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  Widget _screen(String image) {
+    final img = Image.asset('assets/brand/portfolio/$image',
+        fit: BoxFit.contain, semanticLabel: context.tr(widget.project.title));
+    switch (widget.project.kind) {
+      case 'phone': // a phone frame around the app screen
+        return Center(
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1F2933),
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 6))],
+            ),
+            child: ClipRRect(borderRadius: BorderRadius.circular(21), child: img),
+          ),
+        );
+      case 'icon':
+        return Center(child: ClipRRect(borderRadius: BorderRadius.circular(28), child: SizedBox(width: 150, height: 150, child: img)));
+      default: // documents and web tools: a light card with a shadow
+        return Center(
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, 4))],
+            ),
+            child: ClipRRect(borderRadius: BorderRadius.circular(10), child: img),
+          ),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.project;
+    final height = switch (p.kind) { 'phone' => 380.0, 'doc' => 330.0, 'icon' => 190.0, _ => 230.0 };
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(12)),
+              child: Icon(p.icon, color: const Color(0xFFFFB477), size: 22),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.tr(p.title), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text(context.tr(p.sub), style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700)),
+              ]),
+            ),
+          ]),
+        ),
+        Container(
+          height: height,
+          margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFFF1F3F5), Color(0xFFE9ECEF)],
+                begin: Alignment.topCenter, end: Alignment.bottomCenter),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+          child: NotificationListener<ScrollStartNotification>(
+            onNotification: (n) {
+              if (n.dragDetails != null) _start(); // the user swiped: wait again before moving on
+              return false;
+            },
+            child: PageView.builder(
+              controller: _pages,
+              itemCount: _images.length,
+              onPageChanged: (i) => setState(() => _index = i),
+              itemBuilder: (_, i) => _screen(_images[i]),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: _images.length < 2
+              ? const SizedBox(height: 8)
+              : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  for (var i = 0; i < _images.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: i == _index ? 18 : 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: i == _index ? const Color(0xFFE8590C) : Colors.grey.shade400,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                ]),
         ),
       ]),
     );

@@ -136,7 +136,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _post,
         icon: const Icon(Icons.add),
-        label: Text(context.tr('addListing')),
+        label: Text(context.trKind('addListing', Details.kindOf(widget.category.id))),
       ),
       body: RefreshIndicator(
         onRefresh: _reload,
@@ -300,11 +300,11 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 padding: const EdgeInsets.fromLTRB(32, 24, 32, 100),
                 child: EmptyState(
                   icon: Icons.inventory_2_outlined,
-                  text: context.tr('beFirstToPost'),
+                  text: context.trKind('beFirstToPost', Details.kindOf(widget.category.id)),
                   action: FilledButton.tonalIcon(
                     onPressed: _post,
                     icon: const Icon(Icons.add),
-                    label: Text(context.tr('addListing')),
+                    label: Text(context.trKind('addListing', Details.kindOf(widget.category.id))),
                   ),
                 ),
               ),

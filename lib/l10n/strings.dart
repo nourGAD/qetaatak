@@ -948,6 +948,8 @@ const Map<String, Map<String, String>> _strings = {
   'refresh': {'ar': 'تحديث', 'en': 'Refresh'},
   'rideTo_filter': {'ar': 'رايح فين؟', 'en': 'Going to?'},
   'rideFrom_filter': {'ar': 'منين؟', 'en': 'From?'},
+  'beFirstToPost_ride': {'ar': 'لسه مفيش مشاوير هنا. نزّل مشوارك أو اطلب توصيلة!', 'en': 'No rides yet. Post yours or ask for a lift!'},
+  'beFirstToPost_job': {'ar': 'لسه مفيش وظايف هنا. نزّل أول وظيفة!', 'en': 'No jobs yet. Post the first one!'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},
