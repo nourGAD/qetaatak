@@ -276,14 +276,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]),
                 ),
               ),
+              // Everything under 100 / 200 / 500 / 1000, from all sections.
+              const SliverToBoxAdapter(child: UnderPriceRow()),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Text(context.tr('categories'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
               ),
-              // Everything under 100 / 200 / 500 / 1000, from all sections.
-              const SliverToBoxAdapter(child: UnderPriceRow()),
               // Main categories: two rows that scroll sideways, so ads start right below.
               SliverToBoxAdapter(
                 child: SizedBox(
