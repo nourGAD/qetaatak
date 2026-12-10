@@ -460,7 +460,7 @@ function carBrowseQuery(names: string[]): string {
 const ABROAD = /\b(saudi|ksa|kuwait|dubai|uae|emirates|jordan|amman|oman|qatar|bahrain|riyadh|jeddah|lebanon|beirut|iraq|morocco|algeria|tunisia|libya)\b|السعودي|الكويت|دبي|الإمارات|الامارات|الأردن|الاردن|سلطنة عمان|في عمان|البحرين|الرياض|جدة|لبنان|بيروت|العراق|المغرب|الجزائر|تونس|ليبيا|ريال|درهم|دينار/i;
 
 // Pages for other countries (prices in dinars/riyals): talabat.com/jordan, namshi.com/kw-ar, amazon.ae...
-const ABROAD_URL = /\/(jordan|kuwait|uae|qatar|oman|bahrain|ksa|saudi|iraq|lebanon)(\/|$|\?)|\/(ar|en)-(ae|sa|kw|jo|qa|om|bh)(\/|$)|\/(ae|sa|kw|jo|qa|om|bh)-(ar|en)(\/|$)|\.(ae|sa|com\.kw|com\.jo|com\.qa|com\.om|com\.bh)(\/|$)/i;
+const ABROAD_URL = /\/(jordan|kuwait|uae|qatar|oman|bahrain|ksa|saudi|iraq|lebanon)(-(ar|en))?(\/|$|\?)|\/(ar|en)-(ae|sa|kw|jo|qa|om|bh)(\/|$)|\/(ae|sa|kw|jo|qa|om|bh)-(ar|en)(\/|$)|\.(ae|sa|com\.kw|com\.jo|com\.qa|com\.om|com\.bh)(\/|$)/i;
 
 // Titles that are just a file name or an id ("966f6593-86af-….jpg").
 const JUNK_TITLE = /^[\da-f]{8}-[\da-f]{4}|\.(jpe?g|png|webp|gif)(\?|$)/i;
