@@ -19,6 +19,7 @@ import 'edit_listing_screen.dart';
 import 'jobs_screen.dart';
 import 'listing_screen.dart';
 import 'shell.dart';
+import 'under_price_screen.dart';
 
 
 class HomeScreen extends StatefulWidget {
@@ -281,6 +282,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Text(context.tr('categories'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
               ),
+              // Everything under 100 / 200 / 500 / 1000, from all sections.
+              const SliverToBoxAdapter(child: UnderPriceRow()),
               // Main categories: two rows that scroll sideways, so ads start right below.
               SliverToBoxAdapter(
                 child: SizedBox(

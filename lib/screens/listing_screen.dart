@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../category_widgets.dart';
 import '../details.dart';
+import '../ride_apps.dart';
 import '../listing_actions.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
@@ -397,6 +398,9 @@ class _ListingScreenState extends State<ListingScreen> {
                     Expanded(child: Text(context.tr('rideSafety'), style: const TextStyle(fontSize: 12.5, height: 1.4))),
                   ]),
                 ),
+                // No seat? Open a ride app with the same destination.
+                const SizedBox(height: 10),
+                RideAppsPanel(from: l.attrs['from']?.toString(), to: l.attrs['to']?.toString()),
                 // After riding together: rate the person (the seller page has the rating form).
                 if (!mine && myId != null)
                   Align(

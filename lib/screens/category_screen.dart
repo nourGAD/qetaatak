@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../category_widgets.dart';
 import '../config.dart';
 import '../details.dart';
+import '../ride_apps.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -195,6 +196,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
                   ],
                   IconButton(onPressed: _reload, icon: const Icon(Icons.search)),
                 ]),
+              ),
+            ),
+          if (Details.isRide(c.id))
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: RideAppsPanel(from: _rideFrom.text, to: _rideTo.text),
               ),
             ),
           if (children.isNotEmpty)

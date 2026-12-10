@@ -1055,6 +1055,13 @@ class Repo {
     return ((data['products'] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
   }
 
+  /// Saved store items at or under [max] pounds, from every section (no paid search).
+  static Future<List<ExternalProduct>> storeUnder(int max, {int page = 0}) async {
+    final res = await db.functions.invoke('global-search', body: {'kind': 'under', 'max': max, 'page': page});
+    final data = (res.data as Map).cast<String, dynamic>();
+    return ((data['products'] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
+  }
+
   /// YouTube explanations and online courses for a subject (saved results; live=true searches again).
   static Future<({List<ExternalProduct> items, bool limited})> webLessons(String query, {bool live = false}) async {
     final res = await db.functions

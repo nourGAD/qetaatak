@@ -1087,6 +1087,25 @@ Deno.serve(async (req) => {
       const res = userLimit ? { ...out, limited: true, limit_reason: "user", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : out;
       return Response.json(res, { headers: cors });
     }
+    // "بأقل من 100/200/500/1000": saved store items under a price, from every section. No outside search.
+    if (body.kind === "under") {
+      const max = Math.min(Math.max(Number(body.max) || 100, 10), 100000);
+      const page = Math.max(0, Math.min(Number(body.page) || 0, 20));
+      const { data, error } = await supabase.from("external_products").select("*")
+        .gt("price", 0).lte("price", max)
+        .order("updated_at", { ascending: false })
+        .range(page * 40, page * 40 + 39);
+      if (error) throw error;
+      const seen = new Set<string>();
+      const products = (data ?? []).filter((p) => {
+        const k = String(p.title ?? "").trim().toLowerCase().slice(0, 60);
+        if (!k || seen.has(k) || JUNK_TITLE.test(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      return Response.json({ products }, { headers: cors });
+    }
+
     // Admins only: how many outside searches are left with each provider.
     if (body.kind === "balance") {
       const uid = await accountId(req);
