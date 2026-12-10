@@ -31,3 +31,26 @@ export function uniqueLinks<T extends { product_url: string }>(items: T[]): T[] 
   const seen = new Set<string>();
   return items.filter(p => !seen.has(p.product_url) && !!seen.add(p.product_url));
 }
+
+/** Reject known off-topic titles in the newly specialised industrial sections. */
+export function categoryTitleMatches(category: string, title: string): boolean {
+  const rules: Record<string, RegExp> = {
+    "Commercial Solar Systems": /شمس|solar|photovoltaic|\bPV\b/i,
+    "Hotel & Catering Equipment": /معدات مطاعم|معدات فنادق|مطابخ|مطبخ|جريل|قلاي|بوتجاز|فرن|restaurant equipment|catering|commercial kitchen|fryer|grill/i,
+    "Warehouse Equipment": /مخازن|مستودع|كلارك|رافعة|رافعات|فوركلفت|warehouse|forklift|pallet|racking/i,
+    "Printing Equipment": /طابع[هة]|طباعة|printer|printing|press/i,
+    "Packaging": /تعبئ|تغليف|packag|packing|filling/i,
+    "Industrial Automation": /تحكم|صناع|اوتومات|أوتومات|\bPLC\b|\bCNC\b|automation|\bHMI\b/i,
+    "Security & Networking": /مراقب|كاميرات|كاميرا|شبكات|راوتر|سويتش|camera|cctv|network|router|switch|\bNVR\b|\bDVR\b/i,
+    "Robotics & Electronics": /روبوت|اردوينو|أردوينو|إلكتروني|الكتروني|robot|arduino|electronic|raspberry/i,
+  };
+  return rules[category]?.test(title) ?? true;
+}
+
+/** A course/content page, never a certificate, login, generic listing or search. */
+export function coursePage(link: string): boolean {
+  if (!safeExternalUrl(link)) return false;
+  const path = new URL(link).pathname.toLowerCase();
+  if (/(?:^|\/)(?:verify-certificate|certificate|certificates|login|signup|search|browse|catalog|category|categories)(?:\/|$)/.test(path)) return false;
+  return path.split("/").filter(Boolean).length > 1;
+}

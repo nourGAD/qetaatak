@@ -16,7 +16,7 @@
 //   CACHE_HOURS   (optional, default 72)
 // Deploy with "Verify JWT" OFF (the app calls it with the publishable key).
 
-import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks } from "./search_rules.ts";
+import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks, categoryTitleMatches, coursePage } from "./search_rules.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const supabase = createClient(
@@ -463,7 +463,7 @@ const JUNK_TITLE = /^[\da-f]{8}-[\da-f]{4}|\.(jpe?g|png|webp|gif)(\?|$)/i;
 
 /** Drops toys, Gulf/abroad pages and junk titles from section searches. */
 function noToys<T extends { title: string }>(items: T[], ctx: SearchCtx): T[] {
-  items = items.filter((p) => !JUNK_TITLE.test(p.title));
+  items = items.filter((p) => !JUNK_TITLE.test(p.title) && categoryTitleMatches(ctx.names[0] ?? "", p.title));
   if (ctx.cars) return items.filter((p) => !TOY_WORDS.test(p.title) && !ABROAD.test(p.title));
   return items.filter((p) => !ABROAD.test(p.title));
 }
@@ -845,7 +845,7 @@ async function searchLessons(q: string, wantLive: boolean) {
         title: String(v.title), price: null, currency: "EGP", image_url: v.imageUrl ?? null,
         product_url: String(v.link), rating: null, reviews_count: null, category_id: null, query: key,
       }));
-    const found = [...vids, ...courses.flat().filter(p => COURSE_SITES.some(site => matchesSite(p.product_url, site) && new URL(p.product_url).pathname.split("/").filter(Boolean).length > 1)).map((p) => ({ ...p, price: null, query: key }))];
+    const found = [...vids, ...courses.flat().filter(p => COURSE_SITES.some(site => matchesSite(p.product_url, site)) && coursePage(p.product_url)).map((p) => ({ ...p, price: null, query: key }))];
     if (found.length) {
       const { error } = await supabase.from("external_products").upsert(uniqueLinks(found).map(p => ({ ...p, provider: `serpapi:${key}`, updated_at: new Date().toISOString() })), { onConflict: "provider,product_url" });
       if (error) throw error;
@@ -860,7 +860,7 @@ async function searchLessons(q: string, wantLive: boolean) {
   if (error) throw error;
   if (!data?.length && q === "شرح دروس" && !wantLive) ({ data, error } = await base());
   if (error) throw error;
-  return { products: uniqueLinks((data ?? []).filter(p => p.source.startsWith("YouTube") ? youtubeVideo(p.product_url) : COURSE_SITES.some(site => matchesSite(p.product_url, site) && new URL(p.product_url).pathname.split("/").filter(Boolean).length > 1))), limited: allowed === "limit" };
+  return { products: uniqueLinks((data ?? []).filter(p => p.source.startsWith("YouTube") ? youtubeVideo(p.product_url) : (COURSE_SITES.some(site => matchesSite(p.product_url, site)) && coursePage(p.product_url)))), limited: allowed === "limit" };
 }
 
 // ---------------------------------------------------------------- jobs

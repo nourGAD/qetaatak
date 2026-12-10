@@ -1,4 +1,4 @@
-import { cacheKey, matchesSite, safeExternalUrl, uniqueLinks, youtubeVideo } from "./search_rules.ts";
+import { cacheKey, categoryTitleMatches, coursePage, matchesSite, safeExternalUrl, uniqueLinks, youtubeVideo } from "./search_rules.ts";
 const assert = (ok: boolean) => { if (!ok) throw new Error("assertion failed"); };
 Deno.test("cache isolates section and browse mode", () => {
   assert(cacheKey("apple", 1, false) !== cacheKey("apple", 2, false));
@@ -17,3 +17,12 @@ Deno.test("external URLs and direct YouTube video IDs", () => {
   assert(matchesSite("https://www.udemy.com/course/physics/", "udemy.com/course"));
 });
 Deno.test("dedupe URLs", () => assert(uniqueLinks([{product_url:"a"},{product_url:"a"},{product_url:"b"}]).length === 2));
+
+Deno.test("specialised titles and direct course pages", () => {
+  assert(categoryTitleMatches("Hotel & Catering Equipment", "معدات مطابخ المطاعم والفنادق"));
+  assert(!categoryTitleMatches("Hotel & Catering Equipment", "مكتب للإيجار في قلب الشيخ زايد"));
+  assert(!categoryTitleMatches("Commercial Solar Systems", "مولد كهرباء من بطارية السيارة"));
+  assert(categoryTitleMatches("Commercial Solar Systems", "محطة طاقة شمسية"));
+  assert(!coursePage("https://programs.edraak.org/en/learn/verify-certificate/example/"));
+  assert(coursePage("https://www.coursera.org/learn/python"));
+});
