@@ -31,7 +31,7 @@ void main() {
       controller: controller,
       child: const MaterialApp(home: Scaffold(body: DevelopmentServicesBanner())),
     ));
-    await tester.tap(find.byType(DevelopmentServicesBanner));
+    await tester.tap(find.text('خدمات البرمجة وأعمالنا'));
     await tester.pumpAndSettle();
     expect(find.byType(DevelopmentServicesScreen), findsOneWidget);
     expect(find.text('م. نور جاد — المطور'), findsOneWidget);
