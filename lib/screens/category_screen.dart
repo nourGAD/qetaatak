@@ -7,6 +7,7 @@ import '../models.dart';
 import '../repo.dart';
 import '../widgets.dart';
 import 'edit_listing_screen.dart';
+import 'development_services_screen.dart';
 import 'jobs_screen.dart';
 import 'lessons_screen.dart';
 import 'listing_screen.dart';
@@ -178,6 +179,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
                           .push(MaterialPageRoute(builder: (_) => CategoryScreen(category: sub))),
                     ),
                 ],
+              ),
+            ),
+          if (c.nameEn == 'Services' || c.nameEn == 'Design & Programming')
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: DevelopmentServicesBanner(),
               ),
             ),
           if (_isJobs)

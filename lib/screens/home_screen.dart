@@ -12,6 +12,7 @@ import '../banners.dart';
 import 'category_screen.dart';
 import 'garage_screen.dart';
 import 'contact_screen.dart';
+import 'development_services_screen.dart';
 import 'deals_screen.dart';
 import 'lessons_screen.dart';
 import 'edit_listing_screen.dart';
@@ -210,6 +211,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: BannerCarousel(banners: _banners),
                   ),
                 ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                  child: const DevelopmentServicesBanner(),
+                ),
+              ),
               // Shortcuts: post, jobs, games
               SliverToBoxAdapter(
                 child: Padding(
@@ -421,11 +428,11 @@ class _Shortcut extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-            decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(14)),
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+            decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(18)),
             child: Column(children: [
               Icon(icon, color: Colors.white, size: 26),
               const SizedBox(height: 4),

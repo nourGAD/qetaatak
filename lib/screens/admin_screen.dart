@@ -19,7 +19,7 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 9,
+        length: 12,
         initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
@@ -34,10 +34,17 @@ class AdminScreen extends StatelessWidget {
               Tab(text: context.tr('adminBanners')),
               Tab(text: context.tr('coupons')),
               Tab(text: context.tr('adminTools')),
+              Tab(text: context.tr('adminQualityTab')),
+              Tab(text: context.tr('adminActivityTab')),
+              Tab(text: context.tr('adminMarketTab')),
             ]),
           ),
           body: const TabBarView(
-              children: [_Stats(), _Review(), _Requests(), _Reports(), _Listings(), _Users(), _Banners(), _CouponsAdmin(), _Tools()]),
+              children: [_Stats(), _Review(), _Requests(), _Reports(), _Listings(), _Users(), _Banners(), _CouponsAdmin(), _Tools(),
+                _MetricPanel(title: 'adminQualityTab', keys: ['searches_today', 'searchers_today', 'online_searches_today', 'cached_searches', 'empty_searches', 'avg_results']),
+                _MetricPanel(title: 'adminActivityTab', keys: ['devices_today', 'opens_today', 'installs_today', 'installs_7d', 'devices_total', 'active_today', 'active_7d', 'users', 'new_users_7d', 'messages_7d']),
+                _MetricPanel(title: 'adminMarketTab', keys: ['listings_active', 'new_listings_7d', 'listings_sold', 'listings_removed', 'views_7d', 'featured_now', 'stores', 'pending_featured', 'pending_stores', 'listing_reports', 'user_reports']),
+              ]),
         ),
       );
 }
@@ -105,6 +112,34 @@ Future<bool> _confirm(BuildContext context, String text) async =>
     true;
 
 // ---------------------------------------------------------------------------
+
+class _MetricPanel extends StatelessWidget {
+  final String title;
+  final List<String> keys;
+  const _MetricPanel({required this.title, required this.keys});
+
+  @override
+  Widget build(BuildContext context) => _Loader<Map<String, dynamic>>(
+    load: Repo.adminStats,
+    builder: (context, stats, reload) => ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(context.tr(title), style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 16),
+        for (final key in keys)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Card(child: ListTile(
+              leading: const Icon(Icons.analytics_outlined, color: AppColors.primary),
+              title: Text(context.tr('st_$key')),
+              trailing: Text('${stats[key] ?? '—'}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            )),
+          ),
+      ],
+    ),
+  );
+}
 
 class _Stats extends StatelessWidget {
   const _Stats();
