@@ -171,7 +171,8 @@ const List<_Project> _projects = [
       images: ['samar-home.webp', 'samar-products.webp']),
   (title: 'devServicesMop', sub: 'devServicesMopSub', icon: Icons.engineering, kind: 'wide', images: ['mop-ran.webp']),
   (title: 'devServicesRbs', sub: 'devServicesRbsSub', icon: Icons.settings, kind: 'wide', images: ['rbs-quick.webp']),
-  (title: 'devServicesPdf', sub: 'devServicesPdfSub', icon: Icons.picture_as_pdf, kind: 'icon', images: ['pdf-icon.webp']),
+  (title: 'devServicesPdf', sub: 'devServicesPdfSub', icon: Icons.picture_as_pdf, kind: 'phone',
+      images: ['pdf-home.webp', 'pdf-tools.webp']),
   (title: 'devServicesSahtein', sub: 'devServicesSahteinSub', icon: Icons.restaurant, kind: 'icon',
       images: ['sahtein-icon.webp']),
 ];
