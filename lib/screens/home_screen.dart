@@ -214,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-                  child: const DevelopmentServicesBanner(),
+                  child: const DevelopmentServicesBanner(animated: true),
                 ),
               ),
               // Shortcuts: post, jobs, games
