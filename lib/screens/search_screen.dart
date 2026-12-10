@@ -1,3 +1,4 @@
+import '../config.dart';
 import 'package:flutter/material.dart';
 
 import '../category_widgets.dart';
@@ -22,6 +23,7 @@ class SearchScreenState extends State<SearchScreen> {
   final _items = <Listing>[];
   int _page = 0;
   bool _loading = false, _done = false;
+  Object? _error;
   int _generation = 0; // ignores stale responses when the filter changes quickly
   String? _myCity; // for the "in my governorate" shortcut
 
@@ -52,14 +54,17 @@ class SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _reload() async {
-    _generation++;
+    final gen = ++_generation;
     setState(() {
       _items.clear();
       _page = 0;
       _done = false;
-      _loading = false;
+      _loading = true;
+      _error = null;
     });
     await Repo.loadLookups().catchError((_) {});
+    if (!mounted || gen != _generation) return;
+    _loading = false;
     await _loadMore();
   }
 
@@ -69,13 +74,13 @@ class SearchScreenState extends State<SearchScreen> {
     setState(() => _loading = true);
     try {
       final batch = await Repo.fetchListings(_filter, page: _page);
-      if (gen != _generation) return;
-      _items.addAll(batch);
+      if (!mounted || gen != _generation) return;
+      _items.addAll(batch.where((l) => !_items.any((existing) => existing.id == l.id)));
       _page++;
-      _done = batch.length < 20;
-    } catch (_) {
-      if (gen == _generation && mounted) showSnack(context, context.tr('error'));
-      _done = true;
+      _done = batch.length < AppConfig.pageSize;
+      _error = null;
+    } catch (e) {
+      if (gen == _generation && mounted) _error = e;
     } finally {
       if (mounted && gen == _generation) setState(() => _loading = false);
     }
@@ -243,7 +248,12 @@ class SearchScreenState extends State<SearchScreen> {
                       ]),
                     ),
                   ),
-                if (_items.isEmpty && _done)
+                if (_items.isEmpty && _error != null)
+                  SliverFillRemaining(hasScrollBody: false, child: EmptyState(
+                    icon: Icons.wifi_off, text: context.tr('error'),
+                    action: OutlinedButton(onPressed: _reload, child: Text(context.tr('retry'))),
+                  ))
+                else if (_items.isEmpty && _done)
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: EmptyState(
@@ -273,6 +283,8 @@ class SearchScreenState extends State<SearchScreen> {
                       },
                     ),
                   ),
+                if (_items.isNotEmpty && _error != null)
+                  SliverToBoxAdapter(child: Center(child: OutlinedButton(onPressed: _loadMore, child: Text(context.tr('retry'))))),
               ]),
             ),
           ),

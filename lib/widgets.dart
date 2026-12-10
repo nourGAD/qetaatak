@@ -105,8 +105,8 @@ class ListingCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AspectRatio(
-              aspectRatio: 1.15,
+            // The photo takes whatever height is left, so the text never overflows on small phones.
+            Expanded(
               child: Stack(fit: StackFit.expand, children: [
                 NetImage(l.cover),
                 if (l.isFeatured && !l.isSold)
@@ -193,11 +193,11 @@ class ListingCard extends StatelessWidget {
   }
 }
 
-const listingGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
-  crossAxisCount: 2,
+const listingGridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+  maxCrossAxisExtent: 260,
   mainAxisSpacing: 12,
   crossAxisSpacing: 12,
-  childAspectRatio: 0.66, // no empty strip under the card text
+  childAspectRatio: 0.66, // room for price + old price + title + place without overflow on phones
 );
 
 /// Grey placeholder shaped like a listing card, shown while ads load (feels faster than a spinner).

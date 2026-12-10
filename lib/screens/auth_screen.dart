@@ -151,7 +151,12 @@ class _AuthScreenState extends State<AuthScreen> {
         child: Form(
           key: _form,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            padding: EdgeInsets.fromLTRB(
+              ((MediaQuery.sizeOf(context).width - 440) / 2).clamp(24.0, double.infinity).toDouble(),
+              8,
+              ((MediaQuery.sizeOf(context).width - 440) / 2).clamp(24.0, double.infinity).toDouble(),
+              24,
+            ),
             children: [
               Center(
                 child: ClipRRect(

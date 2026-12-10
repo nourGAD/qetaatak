@@ -1,3 +1,4 @@
+import '../config.dart';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
@@ -37,6 +38,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _page = 0;
   bool _loading = false, _done = false;
   Object? _error;
+  int _generation = 0;
+  bool _lookupsLoading = true;
 
   @override
   void initState() {
@@ -54,58 +57,66 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _refresh() async {
+    final gen = ++_generation;
     setState(() {
       _items.clear();
       _page = 0;
       _done = false;
       _error = null;
+      _loading = false;
+      _lookupsLoading = true;
     });
+    final listings = _loadMore();
     try {
       await Repo.loadLookups();
     } catch (e) {
-      _error = e;
+      if (mounted && gen == _generation) _error = e;
     }
-    _loadFeatured();
+    if (!mounted || gen != _generation) return;
+    setState(() => _lookupsLoading = false);
+    _loadFeatured(gen);
     Repo.suggestedForYou().then((l) {
-      if (mounted) setState(() => _forYou = l);
+      if (mounted && gen == _generation) setState(() => _forYou = l);
     }).catchError((_) {});
     Repo.banners().then((b) {
-      if (mounted) setState(() => _banners = b);
+      if (mounted && gen == _generation) setState(() => _banners = b);
     }).catchError((_) {});
     Repo.partsForMyCars().then((l) {
-      if (mounted) setState(() => _myParts = l);
+      if (mounted && gen == _generation) setState(() => _myParts = l);
     }).catchError((_) {});
     Repo.fromFollowed().then((l) {
-      if (mounted) setState(() => _followed = l);
+      if (mounted && gen == _generation) setState(() => _followed = l);
     }).catchError((_) {});
     Repo.recentlyViewed().then((l) {
-      if (mounted) setState(() => _recent = l);
+      if (mounted && gen == _generation) setState(() => _recent = l);
     }).catchError((_) {});
-    await _loadMore();
+    await listings;
   }
 
-  Future<void> _loadFeatured() async {
+  Future<void> _loadFeatured(int gen) async {
     try {
       final f = await Repo.featuredListings();
-      if (mounted) setState(() => _featured = f);
+      if (mounted && gen == _generation) setState(() => _featured = f);
     } catch (_) {
       // Featured listings are optional (e.g. before migration 005 is run).
     }
   }
 
   Future<void> _loadMore() async {
-    if (_loading || _done) return;
+    if (!mounted || _loading || _done) return;
+    final gen = _generation;
     setState(() => _loading = true);
     try {
       final batch = await Repo.fetchListings(ListingFilter(), page: _page);
-      _items.addAll(batch);
+      if (!mounted || gen != _generation) return;
+      _items.addAll(batch.where((l) => !_items.any((existing) => existing.id == l.id)));
       _page++;
-      _done = batch.length < 20;
+      _done = batch.length < AppConfig.pageSize;
       _error = null;
     } catch (e) {
-      _error = e;
+      if (mounted && gen == _generation) _error = e;
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && gen == _generation) setState(() => _loading = false);
     }
   }
 
@@ -255,7 +266,9 @@ class _HomeScreenState extends State<HomeScreen> {
               SliverToBoxAdapter(
                 child: SizedBox(
                   height: 196,
-                  child: GridView.count(
+                  child: _lookupsLoading && Repo.topCategories.isEmpty
+                      ? const Center(child: CircularProgressIndicator())
+                      : GridView.count(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     crossAxisCount: 2,

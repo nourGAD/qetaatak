@@ -27,8 +27,14 @@ class Repo {
   static List<CarMake>? _makes;
   static List<CarModel>? _models;
 
+  static Future<void>? _lookupRequest;
+
   static Future<void> loadLookups() async {
     if (_categories != null) return;
+    await (_lookupRequest ??= _fetchLookups().whenComplete(() { _lookupRequest = null; }));
+  }
+
+  static Future<void> _fetchLookups() async {
     final res = await Future.wait([
       db.from('categories').select().order('sort', ascending: true).order('id', ascending: true),
       db.from('car_makes').select().order('name_en', ascending: true),
@@ -193,9 +199,11 @@ class Repo {
     } else {
       await db.from('listings').update(data).eq('id', id);
       listingId = id;
-      await db.from('listing_images').delete().eq('listing_id', id);
+      // Keep existing image records until all replacement uploads succeed.
     }
 
+    final oldImages = id == null ? <Map<String, dynamic>>[] :
+        await db.from('listing_images').select('id, url').eq('listing_id', listingId);
     final urls = <String>[];
     for (var i = 0; i < photos.length; i++) {
       final p = photos[i];
@@ -215,6 +223,10 @@ class Repo {
       await db.from('listing_images').insert([
         for (var i = 0; i < urls.length; i++) {'listing_id': listingId, 'url': urls[i], 'sort_order': i},
       ]);
+    }
+    // Delete only the previous rows, never the newly inserted rows.
+    if (oldImages.isNotEmpty) {
+      await db.from('listing_images').delete().inFilter('id', oldImages.map((r) => r['id']).toList());
     }
     return listingId;
   }
@@ -418,12 +430,17 @@ class Repo {
         .eq('buyer_id', myId!)
         .maybeSingle();
     if (existing != null) return existing['id'] as int;
-    final row = await db
-        .from('conversations')
-        .insert({'listing_id': l.id, 'buyer_id': myId, 'seller_id': l.sellerId})
-        .select('id')
-        .single();
-    return row['id'] as int;
+    try {
+      final row = await db.from('conversations')
+          .insert({'listing_id': l.id, 'buyer_id': myId, 'seller_id': l.sellerId})
+          .select('id').single();
+      return row['id'] as int;
+    } on PostgrestException catch (e) {
+      if (e.code != '23505') rethrow;
+      final row = await db.from('conversations').select('id')
+          .eq('listing_id', l.id).eq('buyer_id', myId!).single();
+      return row['id'] as int;
+    }
   }
 
   static Future<List<Conversation>> conversations() async {

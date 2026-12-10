@@ -7,7 +7,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'upgrade/qetaatak-v2']
   workflow_dispatch:
 
 permissions:
@@ -130,6 +130,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$GITHUB_REF_NAME" != main ]; then
+            gh release create "v2-preview-${{ github.run_number }}" out/* --target "$GITHUB_SHA" --title "V2 preview build ${{ github.run_number }}" --notes "Testing only; V2 development is incomplete." --prerelease --latest=false
+            exit 0
+          fi
           tag="build-${{ github.run_number }}"
           # GitHub sometimes answers 403 for a moment: try a few times.
           for i in 1 2 3 4; do

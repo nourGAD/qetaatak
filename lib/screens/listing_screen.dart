@@ -206,7 +206,7 @@ class _ListingScreenState extends State<ListingScreen> {
     return Scaffold(
       body: CustomScrollView(slivers: [
         SliverAppBar(
-          expandedHeight: MediaQuery.of(context).size.width * 0.85,
+          expandedHeight: (MediaQuery.sizeOf(context).width * 0.85).clamp(220.0, 420.0).toDouble(),
           pinned: true,
           backgroundColor: Colors.white,
           actions: [
