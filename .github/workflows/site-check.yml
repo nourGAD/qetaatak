@@ -53,6 +53,11 @@ jobs:
             await p.goto(S + path, { waitUntil: 'commit' }); await p.waitForTimeout(8000);
             await p.screenshot({ path: `shots/${name}.png` });
           }
+          // Under-100 page and the rides page (taps on the home screen).
+          await p.goto(S + '/', { waitUntil: 'commit' }); await p.waitForTimeout(11000);
+          await p.mouse.click(332, 460); await p.waitForTimeout(7000); await p.screenshot({ path: 'shots/04-under.png' });
+          await p.goto(S + '/', { waitUntil: 'commit' }); await p.waitForTimeout(11000);
+          await p.mouse.click(225, 333); await p.waitForTimeout(7000); await p.screenshot({ path: 'shots/05-rides.png' });
           console.log('ERRORS', JSON.stringify(errors.slice(0, 15)));
           await b.close();
           EOF
