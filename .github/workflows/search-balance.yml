@@ -1,0 +1,16 @@
+# Shows how many outside searches are left (Serper credits, SerpApi searches). Manual.
+name: Search balance
+on:
+  workflow_dispatch:
+jobs:
+  balance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Providers
+        env:
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+        run: |
+          echo "SERPER: $(curl -s -H "X-API-KEY: $SERPER_API_KEY" https://google.serper.dev/account)"
+          echo "SERPAPI: $(curl -s "https://serpapi.com/account.json?api_key=$SERPAPI_KEY" | jq -c '{plan_name, searches_per_month, plan_searches_left, total_searches_left, this_month_usage}')"
+          echo "NON-ADMIN CALL: $(curl -s -X POST https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search -H 'apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt' -H 'Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt' -H 'Content-Type: application/json' -d '{"kind":"balance"}')"
