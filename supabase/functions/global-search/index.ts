@@ -459,6 +459,9 @@ function carBrowseQuery(names: string[]): string {
 // Hatla2ee and others also list cars in the Gulf.
 const ABROAD = /\b(saudi|ksa|kuwait|dubai|uae|emirates|jordan|amman|oman|qatar|bahrain|riyadh|jeddah|lebanon|beirut|iraq|morocco|algeria|tunisia|libya)\b|السعودي|الكويت|دبي|الإمارات|الامارات|الأردن|الاردن|سلطنة عمان|في عمان|البحرين|الرياض|جدة|لبنان|بيروت|العراق|المغرب|الجزائر|تونس|ليبيا|ريال|درهم|دينار/i;
 
+// Pages for other countries (prices in dinars/riyals): talabat.com/jordan, namshi.com/kw-ar, amazon.ae...
+const ABROAD_URL = /\/(jordan|kuwait|uae|qatar|oman|bahrain|ksa|saudi|iraq|lebanon)(\/|$|\?)|\/(ar|en)-(ae|sa|kw|jo|qa|om|bh)(\/|$)|\/(ae|sa|kw|jo|qa|om|bh)-(ar|en)(\/|$)|\.(ae|sa|com\.kw|com\.jo|com\.qa|com\.om|com\.bh)(\/|$)/i;
+
 // Titles that are just a file name or an id ("966f6593-86af-….jpg").
 const JUNK_TITLE = /^[\da-f]{8}-[\da-f]{4}|\.(jpe?g|png|webp|gif)(\?|$)/i;
 
@@ -1099,7 +1102,9 @@ Deno.serve(async (req) => {
       const seen = new Set<string>();
       const products = (data ?? []).filter((p) => {
         const k = String(p.title ?? "").trim().toLowerCase().slice(0, 60);
-        if (!k || seen.has(k) || JUNK_TITLE.test(k)) return false;
+        // Very low prices are usually another currency; foreign pages too.
+        if (!k || seen.has(k) || JUNK_TITLE.test(k) || ABROAD.test(k) || ABROAD_URL.test(p.product_url ?? "") ||
+            Number(p.price) < 10) return false;
         seen.add(k);
         return true;
       });
