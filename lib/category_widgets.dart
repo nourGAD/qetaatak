@@ -104,6 +104,9 @@ IconData categoryIcon(Category c) {
     'egg' => Icons.egg_outlined,
     'gavel' => Icons.gavel,
     'leather' => Icons.wallet_outlined,
+    'commute' => Icons.directions_car_filled_outlined,
+    'hail' => Icons.hail,
+    'parcel' => Icons.inventory_2_outlined,
     'food' => Icons.restaurant_menu,
     'cake' => Icons.cake_outlined,
     'bakery' => Icons.bakery_dining_outlined,
@@ -511,6 +514,16 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Text(note, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
+        ),
+      // Out of outside searches (or nothing found): open the same search on Google, free, in the browser.
+      if ((_limited || (_liveDone && _products.isEmpty)) && widget.query.trim().isNotEmpty)
+        Center(
+          child: TextButton.icon(
+            onPressed: () => openExternalLink(context,
+                Uri.https('www.google.com', '/search', {'q': '${widget.query.trim()} ${context.tr('googlePriceSuffix')}'}).toString()),
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: Text(context.tr('searchOnGoogle')),
+          ),
         ),
       if (_limited && _guest && myId == null)
         Center(

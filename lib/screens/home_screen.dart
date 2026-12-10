@@ -232,28 +232,40 @@ class _HomeScreenState extends State<HomeScreen> {
                         _refresh();
                       },
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     _Shortcut(
                       icon: Icons.work_outline,
                       label: context.tr('jobs'),
                       colors: const [Color(0xFF13286B), Color(0xFF1C4FB8)],
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const JobsScreen())),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
+                    _Shortcut(
+                      icon: Icons.directions_car_filled_outlined,
+                      label: context.tr('rides'),
+                      colors: const [Color(0xFF2B8A3E), Color(0xFF69DB7C)],
+                      onTap: () {
+                        final c = Repo.topCategories.where((c) => c.nameEn == 'Rides & Carpool').firstOrNull;
+                        if (c != null) {
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c)));
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 6),
                     _Shortcut(
                       icon: Icons.sports_esports_outlined,
                       label: context.tr('games'),
                       colors: const [Color(0xFF862E9C), Color(0xFFDA77F2)],
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen())),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     _Shortcut(
                       icon: Icons.school_outlined,
                       label: context.tr('lessons'),
                       colors: const [Color(0xFF0B7285), Color(0xFF3BC9DB)],
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonsScreen())),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     _Shortcut(
                       icon: Icons.local_offer_outlined,
                       label: context.tr('deals'),
@@ -431,7 +443,7 @@ class _Shortcut extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
             decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(18)),
             child: Column(children: [
               Icon(icon, color: Colors.white, size: 26),
@@ -439,7 +451,7 @@ class _Shortcut extends StatelessWidget {
               Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5)),
             ]),
           ),
         ),

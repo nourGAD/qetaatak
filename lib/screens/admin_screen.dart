@@ -196,6 +196,7 @@ class _Stats extends StatelessWidget {
         builder: (context, data, _) {
           final (s, daily, top, searches) = data;
           return CustomScrollView(slivers: [
+            const SliverToBoxAdapter(child: _SearchBalance()),
             SliverPadding(
               padding: const EdgeInsets.all(12),
               sliver: SliverGrid.builder(
@@ -1580,6 +1581,43 @@ class _Review extends StatelessWidget {
                 );
               },
             ),
+          );
+        },
+      );
+}
+
+
+/// How many outside searches are left (Serper credits, SerpApi searches) and today's use vs the daily limit.
+class _SearchBalance extends StatelessWidget {
+  const _SearchBalance();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+        future: Repo.searchBalance(),
+        builder: (context, snap) {
+          final d = snap.data;
+          String v(Object? x) => x == null ? '—' : '$x';
+          final serper = (d?['serper'] as Map?) ?? const {};
+          final serpapi = (d?['serpapi'] as Map?) ?? const {};
+          final today = (d?['today'] as Map?) ?? const {};
+          return Container(
+            margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+            child: snap.connectionState != ConnectionState.done
+                ? const LinearProgressIndicator(minHeight: 2)
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const Icon(Icons.travel_explore, size: 18, color: AppColors.primary),
+                      const SizedBox(width: 6),
+                      Text(context.tr('searchBalance'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text('Serper: ${v(serper['credits_left'])} credit${serper['error'] != null ? '  (${serper['error']})' : ''}'),
+                    Text('SerpApi: ${v(serpapi['searches_left'])} ${context.tr('searchesLeft')}${serpapi['error'] != null ? '  (${serpapi['error']})' : ''}'),
+                    Text(context.tr('todaySearches', args: {'n': v(today['used']), 'max': v(today['limit'])}),
+                        style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
+                  ]),
           );
         },
       );

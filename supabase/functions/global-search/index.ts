@@ -391,6 +391,7 @@ const SPECIAL: Record<string, Special> = {
   "Requests for Quotes": { q: "طلب عروض أسعار توريد مصر" },
   // Nothing to buy online for these: people's ads only.
   "Homemade Food": { sites: [], amazon: false },
+  "Rides & Carpool": { sites: [], amazon: false },
   "Free Stuff": { sites: [], amazon: false },
   "Jobs": { sites: [], amazon: false },
   "Partnerships": { sites: [], amazon: false },
@@ -1085,6 +1086,39 @@ Deno.serve(async (req) => {
       const out = await searchDeals(dq, live);
       const res = userLimit ? { ...out, limited: true, limit_reason: "user", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : out;
       return Response.json(res, { headers: cors });
+    }
+    // Admins only: how many outside searches are left with each provider.
+    if (body.kind === "balance") {
+      const uid = await accountId(req);
+      const { data: admin } = uid
+        ? await supabase.from("admins").select("user_id").eq("user_id", uid).maybeSingle()
+        : { data: null };
+      if (!admin) return Response.json({ error: "admins only" }, { status: 403, headers: cors });
+      const get = async (url: string, headers: Record<string, string> = {}) => {
+        try {
+          const r = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+          return r.ok ? await r.json() : { error: `HTTP ${r.status}` };
+        } catch (e) {
+          return { error: String(e).slice(0, 120) };
+        }
+      };
+      const [serper, serpapi] = await Promise.all([
+        SERPER_KEY ? get("https://google.serper.dev/account", { "X-API-KEY": SERPER_KEY }) : null,
+        SERPAPI_KEY ? get(`https://serpapi.com/account.json?api_key=${SERPAPI_KEY}`) : null,
+      ]);
+      const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+      const { count } = await supabase.from("external_search_cache")
+        .select("query", { count: "exact", head: true }).gte("fetched_at", since);
+      return Response.json({
+        serper: serper && { credits_left: serper.balance ?? null, error: serper.error ?? null },
+        serpapi: serpapi && {
+          searches_left: serpapi.total_searches_left ?? serpapi.plan_searches_left ?? null,
+          used_this_month: serpapi.this_month_usage ?? null,
+          plan: serpapi.plan_name ?? null,
+          error: serpapi.error ?? null,
+        },
+        today: { used: count ?? 0, limit: DAILY_LIMIT },
+      }, { headers: cors });
     }
     if (body.kind === "lessons") {
       const lq = normalise(String(body.q ?? "")) || "شرح دروس";

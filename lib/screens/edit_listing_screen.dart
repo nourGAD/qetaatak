@@ -218,7 +218,12 @@ class _EditListingScreenState extends State<EditListingScreen> {
       showSnack(context, context.tr('fixFields'));
       return;
     }
-    if (_photos.isEmpty && !Details.isJob(_categoryId) && !Details.isEducation(_categoryId)) {
+    if (Details.isRide(_categoryId) && _title.text.trim().length < 3) {
+      _title.text = context.tr(Details.isRideRequest(_categoryId) ? 'rideNeedTitle' : 'rideOfferTitle',
+          args: {'from': '${_attrs['from'] ?? ''}', 'to': '${_attrs['to'] ?? ''}'});
+    }
+    // Rides, jobs and lessons don't need a photo.
+    if (_photos.isEmpty && !Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId)) {
       showSnack(context, context.tr('needPhoto'));
       return;
     }
@@ -460,9 +465,10 @@ class _EditListingScreenState extends State<EditListingScreen> {
                           labelText: context.tr('itemName'),
                           hintText: context.tr('titleHint'),
                         ),
-                        validator: (v) => (v == null || v.trim().length < 3) ? context.tr('required') : null,
+                        // Rides get a title from their route when left empty.
+                        validator: (v) => (!Details.isRide(_categoryId) && (v == null || v.trim().length < 3)) ? context.tr('required') : null,
                       ),
-                      if (!Details.isJob(_categoryId) && !Details.isEducation(_categoryId)) ...[
+                      if (!Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId)) ...[
                         Text(context.tr('condition'), style: const TextStyle(fontWeight: FontWeight.w700)),
                         const SizedBox(height: 6),
                         SegmentedButton<String>(
@@ -489,10 +495,16 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         decoration: InputDecoration(
                           labelText: context.tr(Details.isJob(_categoryId)
                               ? 'salary'
+                              : Details.isRide(_categoryId)
+                                  ? 'fuelShare'
                               : Details.isEducation(_categoryId)
                                   ? (Details.isTeacherWanted(_categoryId) ? 'budget' : 'lessonPrice')
                                   : 'price'),
-                          helperText: context.tr(Details.isJob(_categoryId) ? 'salaryHint' : 'priceZeroHint'),
+                          helperText: context.tr(Details.isJob(_categoryId)
+                              ? 'salaryHint'
+                              : Details.isRide(_categoryId)
+                                  ? 'fuelShareHint'
+                                  : 'priceZeroHint'),
                           suffixText: context.tr('currency'),
                         ),
                         validator: _required,
@@ -551,7 +563,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   ),
 
                   // ---- 4. Details (car, real estate) ----
-                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId) || Details.isJob(_categoryId) || Details.isFashion(_categoryId) || Details.isEducation(_categoryId))
+                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId) || Details.isJob(_categoryId) || Details.isFashion(_categoryId) || Details.isEducation(_categoryId) || Details.isRide(_categoryId))
                     _Section(
                       step: 4,
                       title: context.tr('details'),

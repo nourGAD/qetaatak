@@ -1045,6 +1045,12 @@ class Repo {
     return (items: items, limited: data['limited'] == true);
   }
 
+  /// Admins: outside search credits left (Serper / SerpApi) and today's use.
+  static Future<Map<String, dynamic>> searchBalance() async {
+    final res = await db.functions.invoke('global-search', body: {'kind': 'balance'});
+    return (res.data as Map).cast<String, dynamic>();
+  }
+
   // ---------- Study groups ----------
   static Future<int> groupCount(int listingId) async =>
       ((await db.rpc('group_count', params: {'p_listing_id': listingId})) as num).toInt();

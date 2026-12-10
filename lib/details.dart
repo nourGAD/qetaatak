@@ -26,6 +26,12 @@ class Details {
     'فلسفة', 'برمجة', 'جرافيك', 'IELTS', 'قرآن', 'موسيقى', 'رسم',
   ];
 
+  /// Rides: going somewhere with free seats, or asking for a lift (stored in attrs too).
+  static bool isRide(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Rides & Carpool');
+  static bool isRideRequest(int? categoryId) => Repo.category(categoryId)?.nameEn == 'Need a Ride';
+  static const repeats = ['once', 'daily', 'weekdays', 'weekly', 'monthly'];
+  static const weekDays = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'];
+
   static bool isFashion(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Fashion');
 
   static const brands = [
@@ -62,6 +68,24 @@ class Details {
       out.add((i, context.tr(key), unit == null ? '$v' : '$v ${context.tr(unit)}'));
     }
 
+    if (a['from'] != null || a['to'] != null) {
+      add(Icons.route_outlined, 'rideRoute',
+          context.tr('rideFromTo', args: {'from': '${a['from'] ?? '؟'}', 'to': '${a['to'] ?? '؟'}'}));
+      if (a['ride_date'] != null) add(Icons.event_outlined, 'rideDate', a['ride_date']);
+      if (a['repeat'] != null) {
+        final days = (a['days'] as List?)?.map((d) => context.tr('day_$d')).join('، ');
+        add(Icons.repeat, 'rideRepeat', '${context.tr('rp_${a['repeat']}')}${days == null || days.isEmpty ? '' : ' ($days)'}');
+      }
+      add(Icons.schedule, 'departTime', a['depart_time']);
+      if (a['returns'] == true) {
+        add(Icons.u_turn_left, 'returnTrip', a['return_time'] ?? context.tr('yes'));
+      } else if (a['returns'] == false) {
+        add(Icons.u_turn_left, 'returnTrip', context.tr('oneWay'));
+      }
+      add(Icons.event_seat_outlined, 'freeSeats', a['ride_seats']);
+      if (a['women_only'] == true) add(Icons.woman_outlined, 'womenOnly', context.tr('yes'));
+      add(Icons.directions_car_outlined, 'rideCar', a['car']);
+    }
     if (a['subject'] != null) add(Icons.menu_book_outlined, 'subject', a['subject']);
     if (a['level'] != null) add(Icons.school_outlined, 'level', context.tr('${a['level']}'));
     if (a['mode'] != null) add(Icons.place_outlined, 'mode', context.tr('${a['mode']}'));
@@ -144,6 +168,117 @@ class _DetailFieldsState extends State<DetailFields> {
         ],
       );
 
+  Widget _text(String key, String label, {String? hint, bool required = false, int max = 60}) => TextFormField(
+        initialValue: a[key]?.toString() ?? '',
+        maxLength: max,
+        decoration: InputDecoration(labelText: context.tr(label), hintText: hint, counterText: ''),
+        validator: required ? (v) => (v == null || v.trim().length < 2) ? context.tr('required') : null : null,
+        onChanged: (v) {
+          if (v.trim().isEmpty) {
+            a.remove(key);
+          } else {
+            a[key] = v.trim();
+          }
+        },
+      );
+
+  Widget _timeField(String key, String label) => PickerField(
+        label: context.tr(label),
+        value: a[key]?.toString(),
+        onTap: () async {
+          final parts = (a[key]?.toString() ?? '08:00').split(':');
+          final t = await showTimePicker(
+            context: context,
+            initialTime: TimeOfDay(hour: int.tryParse(parts[0]) ?? 8, minute: int.tryParse(parts.last) ?? 0),
+          );
+          if (t != null) {
+            setState(() => a[key] = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
+          }
+        },
+        onClear: () => setState(() => a.remove(key)),
+      );
+
+  List<Widget> _rideFields(int? cat, Widget gap) {
+    final repeat = a['repeat'] as String? ?? 'once';
+    a['repeat'] = repeat;
+    final days = ((a['days'] as List?) ?? const []).cast<String>().toList();
+    return [
+      Text(context.tr(Details.isRideRequest(cat) ? 'rideNeedHint' : 'rideOfferHint'),
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+      gap,
+      _text('from', 'rideFrom', hint: 'مثلاً: مدينة نصر، محطة رمسيس', required: true),
+      gap,
+      _text('to', 'rideTo', hint: 'مثلاً: التجمع الخامس، الإسكندرية', required: true),
+      gap,
+      _choice('repeat', 'rideRepeat', Details.repeats, 'rp_'),
+      gap,
+      if (repeat == 'once')
+        PickerField(
+          label: context.tr('rideDate'),
+          value: a['ride_date']?.toString(),
+          onTap: () async {
+            final now = DateTime.now();
+            final d = await showDatePicker(
+                context: context, firstDate: now, lastDate: now.add(const Duration(days: 365)), initialDate: now);
+            if (d != null) {
+              setState(() => a['ride_date'] = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}');
+            }
+          },
+          onClear: () => setState(() => a.remove('ride_date')),
+        ),
+      if (repeat == 'weekly')
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final d in Details.weekDays)
+            FilterChip(
+              label: Text(context.tr('day_$d')),
+              selected: days.contains(d),
+              onSelected: (on) => setState(() {
+                if (on) {
+                  days.add(d);
+                } else {
+                  days.remove(d);
+                }
+                if (days.isEmpty) {
+                  a.remove('days');
+                } else {
+                  a['days'] = days;
+                }
+              }),
+            ),
+        ]),
+      gap,
+      _timeField('depart_time', 'departTime'),
+      gap,
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(context.tr('returnTrip')),
+        value: a['returns'] == true,
+        onChanged: (v) => setState(() {
+          a['returns'] = v;
+          if (!v) a.remove('return_time');
+        }),
+      ),
+      if (a['returns'] == true) ...[_timeField('return_time', 'returnTime'), gap],
+      _num('ride_seats', Details.isRideRequest(cat) ? 'peopleCount' : 'freeSeats'),
+      gap,
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(context.tr('womenOnly')),
+        subtitle: Text(context.tr('womenOnlyHint'), style: const TextStyle(fontSize: 12)),
+        value: a['women_only'] == true,
+        onChanged: (v) => setState(() {
+          if (v) {
+            a['women_only'] = true;
+          } else {
+            a.remove('women_only');
+          }
+        }),
+      ),
+      if (!Details.isRideRequest(cat)) ...[gap, _text('car', 'rideCar', hint: 'مثلاً: هيونداي النترا فضي، فيه تكييف')],
+      gap,
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final cat = widget.categoryId;
@@ -152,13 +287,15 @@ class _DetailFieldsState extends State<DetailFields> {
     final job = Details.isJob(cat);
     final fashion = Details.isFashion(cat);
     final edu = Details.isEducation(cat);
-    if (!realEstate && !car && !job && !fashion && !edu) return const SizedBox.shrink();
+    final ride = Details.isRide(cat);
+    if (!realEstate && !car && !job && !fashion && !edu && !ride) return const SizedBox.shrink();
     final land = Details.isLand(cat);
     const gap = SizedBox(height: 12, width: 12);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(context.tr('details'), style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
+      if (ride) ..._rideFields(cat, gap),
       if (edu) ...[
         Autocomplete<String>(
           initialValue: TextEditingValue(text: a['subject']?.toString() ?? ''),

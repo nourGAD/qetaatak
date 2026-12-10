@@ -373,11 +373,28 @@ class _ListingScreenState extends State<ListingScreen> {
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         Icon(icon, size: 20, color: AppColors.primary),
                         const SizedBox(width: 6),
-                        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                          Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        ]),
+                        // Long values (a ride's route) wrap instead of overflowing.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 90),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                            Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ]),
+                        ),
                       ]),
+                  ]),
+                ),
+              ],
+              if (Details.isRide(l.categoryId)) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: const Color(0xFFEBFBEE), borderRadius: BorderRadius.circular(12)),
+                  child: Row(children: [
+                    const Icon(Icons.shield_outlined, color: Color(0xFF2B8A3E)),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(context.tr('rideSafety'), style: const TextStyle(fontSize: 12.5, height: 1.4))),
                   ]),
                 ),
               ],
