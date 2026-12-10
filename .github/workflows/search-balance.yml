@@ -14,3 +14,6 @@ jobs:
           echo "SERPER: $(curl -s -H "X-API-KEY: $SERPER_API_KEY" https://google.serper.dev/account)"
           echo "SERPAPI: $(curl -s "https://serpapi.com/account.json?api_key=$SERPAPI_KEY" | jq -c '{plan_name, searches_per_month, plan_searches_left, total_searches_left, this_month_usage}')"
           echo "NON-ADMIN CALL: $(curl -s -X POST https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search -H 'apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt' -H 'Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt' -H 'Content-Type: application/json' -d '{"kind":"balance"}')"
+          W=https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/wa-webhook
+          echo "WA GET wrong token: $(curl -s -o /dev/null -w '%{http_code}' "$W?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=1")"
+          echo "WA POST unsigned: $(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{}' $W)"
