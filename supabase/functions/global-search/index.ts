@@ -374,7 +374,9 @@ const SPECIAL: Record<string, Special> = {
   "Industrial Automation": { q: "PLC معدات تحكم صناعي" },
   "Restaurant Equipment": { q: "معدات مطاعم وفنادق للبيع" },
   "Packaging": { q: "ماكينات تعبئة وتغليف" },
-  "Printing Equipment": { q: "ماكينات طباعة صناعية" },
+  "Printing Equipment": { q: "ماكينة طباعة printer", sites: ["dubizzle.com.eg", "eg.opensooq.com", "jumia.com.eg", "noon.com", "2b.com.eg"], amazon: false, strict: true },
+  "Commercial Solar Systems": { q: "محطة طاقة شمسية ألواح وانفرتر", sites: ["dubizzle.com.eg", "eg.opensooq.com", "jumia.com.eg"], amazon: false, strict: true },
+  "Hotel & Catering Equipment": { q: "معدات تجهيز مطاعم وفنادق ومطابخ مركزية", amazon: false },
   "Warehouse Equipment": { q: "معدات مخازن ورافعات" },
   "Security & Networking": { q: "كاميرات مراقبة وأجهزة شبكات", sites: ["sigma-computer.com", "2b.com.eg", "jumia.com.eg", "noon.com"], strict: true },
   "Robotics & Electronics": { q: "اردوينو روبوتات إلكترونيات", sites: ["jumia.com.eg", "noon.com", "sigma-computer.com"], strict: true },
@@ -827,11 +829,12 @@ const COURSE_SITES = ["udemy.com/course", "coursera.org/learn", "edraak.org", "a
 /** YouTube explanations + courses for a subject ("فيزياء تالتة ثانوي", "excel"). Saved like offers. */
 async function searchLessons(q: string, wantLive: boolean) {
   const key = `lessons:${q}`;
-  const allowed = wantLive ? await canUseOutsideApi(key, 168) : "cached";
+  const lookupKey = `lessons:v2:${q}`;
+  const allowed = wantLive ? await canUseOutsideApi(lookupKey, 168) : "cached";
   if (allowed === "ok") {
     const [videos, ...courses] = await Promise.all([
       serper("videos", /شرح|درس|كورس|course|tutorial/i.test(q) ? q : `شرح ${q}`),
-      ...COURSE_SITES.map((site) => fromGoogleImages(q, site, null, true)),
+      ...COURSE_SITES.map((site) => fromGoogleSite(q, site, null)),
     ]);
     // deno-lint-ignore no-explicit-any
     const vids: Product[] = ((videos?.videos ?? []) as any[])
@@ -842,11 +845,12 @@ async function searchLessons(q: string, wantLive: boolean) {
         title: String(v.title), price: null, currency: "EGP", image_url: v.imageUrl ?? null,
         product_url: String(v.link), rating: null, reviews_count: null, category_id: null, query: key,
       }));
-    const found = [...vids, ...courses.flat().map((p) => ({ ...p, price: null, query: key }))];
+    const found = [...vids, ...courses.flat().filter(p => COURSE_SITES.some(site => matchesSite(p.product_url, site) && new URL(p.product_url).pathname.split("/").filter(Boolean).length > 1)).map((p) => ({ ...p, price: null, query: key }))];
     if (found.length) {
-      await supabase.from("external_products").upsert(uniqueLinks(found).map(p => ({ ...p, provider: `serpapi:${key}`, updated_at: new Date().toISOString() })), { onConflict: "provider,product_url" });
-      await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: found.length });
+      const { error } = await supabase.from("external_products").upsert(uniqueLinks(found).map(p => ({ ...p, provider: `serpapi:${key}`, updated_at: new Date().toISOString() })), { onConflict: "provider,product_url" });
+      if (error) throw error;
     }
+    await supabase.from("external_search_cache").upsert({ query: lookupKey, fetched_at: new Date().toISOString(), results: uniqueLinks(found).length });
   }
   const safe = q.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim().replace(/\s+/g, " ");
   if (!safe) return { products: [], limited: allowed === "limit" };
@@ -1086,7 +1090,7 @@ Deno.serve(async (req) => {
       const lq = normalise(String(body.q ?? "")) || "شرح دروس";
       let live = body.live === true;
       let userLimit = false;
-      if (live && (await canUseOutsideApi(`lessons:${lq}`, 168)) === "ok" && !(await userMaySearch(req, body))) {
+      if (live && (await canUseOutsideApi(`lessons:v2:${lq}`, 168)) === "ok" && !(await userMaySearch(req, body))) {
         live = false;
         userLimit = true;
       }

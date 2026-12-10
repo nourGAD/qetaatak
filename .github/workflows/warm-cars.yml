@@ -22,13 +22,21 @@ jobs:
       - name: Search each car category
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          NAMES: ${{ inputs.names }}
+          ROOT: ${{ inputs.root }}
+          LIMIT: ${{ inputs.limit }}
         run: |
-          if [ -n "${{ inputs.names }}" ]; then
-            list=$(echo "${{ inputs.names }}" | jq -R -c 'split(",") | map(gsub("^ +| +$";""))')
-            jq -nc --argjson l "$list" '{query: ("select id, name_en from categories where name_en in (" + ($l | map("'"'"'" + . + "'"'"'") | join(",")) + ") order by id")}' > q.json
-          else
-            echo '{"query":"select id, name_en from categories where id in (select category_subtree((select id from categories where name_en = '\''${{ inputs.root }}'\'' and parent_id is null order by id limit 1))) order by parent_id nulls first, sort limit ${{ inputs.limit }}"}' > q.json
-          fi
+          python3 - <<'PYSQL' > q.json
+          import os, json
+          def sql(v): return "'" + v.replace("'", "''") + "'"
+          names = [x.strip() for x in os.environ["NAMES"].split(",") if x.strip()]
+          if names:
+              query = "select id, name_en from categories where name_en in (" + ",".join(map(sql, names)) + ") order by id"
+          else:
+              limit = max(1, min(30, int(os.environ["LIMIT"])))
+              query = "select id, name_en from categories where id in (select category_subtree((select id from categories where name_en = " + sql(os.environ["ROOT"]) + " and parent_id is null order by id limit 1))) order by parent_id nulls first, sort limit " + str(limit)
+          print(json.dumps({"query": query}))
+          PYSQL
           cat q.json
           curl -sS -X POST "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @q.json > cats.json
@@ -44,8 +52,10 @@ jobs:
           done
       - name: Lessons
         if: inputs.lessons != ''
+        env:
+          LESSON: ${{ inputs.lessons }}
         run: |
-          body=$(jq -nc --arg q "${{ inputs.lessons }}" --arg d "warm$RANDOM" '{q:$q, kind:"lessons", live:true, debug:true, device:$d}')
+          body=$(jq -nc --arg q "$LESSON" --arg d "warm$RANDOM" '{q:$q, kind:"lessons", live:true, debug:true, device:$d}')
           curl -sS -m 120 -X POST "https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search" \
             -H "apikey: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
             -H "Authorization: Bearer sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt" \
