@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
 import '../category_widgets.dart';
+import '../external_links.dart';
 import '../listing_actions.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
@@ -29,6 +30,7 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   Profile? _profile;
+  String? _waNumber; // Qetaatak's WhatsApp for confirming phones (null = not set up yet)
   bool _tips = true;
   bool _uploading = false;
 
@@ -57,6 +59,7 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       final p = await Repo.myProfile();
       final tips = await Repo.dailyTipsOn().catchError((_) => true);
+      _waNumber = await Repo.whatsappNumber();
       if (mounted) {
         setState(() {
           _profile = p;
@@ -94,6 +97,19 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       await Repo.deleteAccount();
       if (mounted) showSnack(context, context.tr('accountDeleted'));
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    }
+  }
+
+  /// Free phone check: the user sends a code on WhatsApp to Qetaatak's number.
+  Future<void> _verifyPhone() async {
+    try {
+      final code = await Repo.startPhoneVerification();
+      if (!mounted) return;
+      final text = Uri.encodeComponent('تأكيد $code');
+      await openExternalLink(context, 'https://wa.me/$_waNumber?text=$text');
+      if (mounted) showSnack(context, context.tr('verifySent'));
     } catch (_) {
       if (mounted) showSnack(context, context.tr('error'));
     }
@@ -280,6 +296,19 @@ class _AccountScreenState extends State<AccountScreen> {
                   }
                 },
         ),
+        if (p != null && p.hasPhone && p.phoneVerified)
+          ListTile(
+            leading: const Icon(Icons.verified_user, color: Color(0xFF087F5B)),
+            title: Text(context.tr('phoneVerified')),
+          )
+        else if (p != null && p.hasPhone && _waNumber != null)
+          ListTile(
+            leading: const Icon(Icons.verified_user_outlined, color: Color(0xFF087F5B)),
+            title: Text(context.tr('verifyPhone')),
+            subtitle: Text(context.tr('verifyPhoneHint')),
+            trailing: IconButton(tooltip: context.tr('refresh'), icon: const Icon(Icons.refresh), onPressed: _load),
+            onTap: _verifyPhone,
+          ),
         ListTile(
           leading: const Icon(Icons.edit_outlined),
           title: Text(context.tr('editProfile')),

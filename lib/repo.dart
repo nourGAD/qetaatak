@@ -16,7 +16,7 @@ const _listingSelect = '*, listing_images(url, sort_order), '
 
 /// Public profile columns (visitors can read these; the phone needs a login).
 const _publicProfile = 'id, name, city, avatar_url, verified, created_at, rating_avg, rating_count, '
-    'is_store, store_name, store_bio, store_until, followers';
+    'is_store, store_name, store_bio, store_until, followers, phone_verified';
 
 /// All data access lives here so screens stay simple.
 class Repo {
@@ -136,6 +136,9 @@ class Repo {
     // Real estate / car details live in the attrs JSON column.
     if (f.purpose != null) q = q.eq('attrs->>purpose', f.purpose!);
     if (f.brand != null) q = q.ilike('attrs->>brand', f.brand!);
+    String like(String v) => '%${v.replaceAll(RegExp(r'[%_,()*]'), ' ').trim()}%';
+    if ((f.rideFrom ?? '').trim().isNotEmpty) q = q.ilike('attrs->>from', like(f.rideFrom!));
+    if ((f.rideTo ?? '').trim().isNotEmpty) q = q.ilike('attrs->>to', like(f.rideTo!));
     if (f.transmission != null) q = q.eq('attrs->>transmission', f.transmission!);
     if (f.fuel != null) q = q.eq('attrs->>fuel', f.fuel!);
     if (f.minRooms != null) q = q.gte('attrs->rooms', f.minRooms!);
@@ -359,6 +362,22 @@ class Repo {
       return null;
     }
   }
+
+  /// Qetaatak's WhatsApp number for verifying phones (null until the admin sets it).
+  static Future<String?> whatsappNumber() async {
+    try {
+      final row = await db.from('app_config').select('value').eq('key', 'whatsapp').maybeSingle();
+      final n = (row?['value'] as Map?)?['number'] as String?;
+      return (n == null || n.isEmpty) ? null : n;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A 6-digit code the user sends on WhatsApp to confirm their number.
+  static Future<String> startPhoneVerification() async => (await db.rpc('start_phone_verification')) as String;
+
+  static Future<void> setWhatsappNumber(String number) => db.rpc('admin_set_whatsapp', params: {'p_number': number});
 
   /// A seller's phone for WhatsApp / call (logged in only, limited per day).
   static Future<String?> sellerPhone(String userId) async {

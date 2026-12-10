@@ -332,7 +332,7 @@ class _ListingScreenState extends State<ListingScreen> {
               Text(l.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                ConditionBadge(l.condition),
+                if (Details.kindOf(l.categoryId) == null || Details.kindOf(l.categoryId) == 'service') ConditionBadge(l.condition),
                 if (l.categoryAr != null) _Info(Icons.category_outlined, context.pick(l.categoryAr, l.categoryEn)),
                 if (l.governorate != null)
                   _Info(
@@ -397,6 +397,17 @@ class _ListingScreenState extends State<ListingScreen> {
                     Expanded(child: Text(context.tr('rideSafety'), style: const TextStyle(fontSize: 12.5, height: 1.4))),
                   ]),
                 ),
+                // After riding together: rate the person (the seller page has the rating form).
+                if (!mine && myId != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => SellerScreen(sellerId: l.sellerId))),
+                      icon: const Icon(Icons.star_outline, color: Color(0xFFF59F00)),
+                      label: Text(context.tr('rateRide')),
+                    ),
+                  ),
               ],
               GroupPanel(listing: l, mine: mine, onJoined: _chat),
               if ((l.description ?? '').isNotEmpty) ...[
@@ -406,7 +417,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 Text(l.description!, style: const TextStyle(height: 1.6)),
               ],
               const SizedBox(height: 16),
-              Text(context.tr('seller'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(context.trKind('seller', Details.kindOf(l.categoryId)), style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Card(
                 margin: EdgeInsets.zero,
@@ -427,6 +438,7 @@ class _ListingScreenState extends State<ListingScreen> {
                     if (l.seller?.isStore ?? false) ...[const SizedBox(width: 6), const StoreBadge()],
                   ]),
                   subtitle: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    if (l.seller?.phoneVerified ?? false) const PhoneVerifiedBadge(),
                     if (l.seller?.ratingAvg != null)
                       StarRating(rating: l.seller!.ratingAvg!, count: l.seller!.ratingCount, size: 12),
                     if (l.seller?.city != null) Text(governorateName(context, l.seller!.city)),
@@ -477,7 +489,7 @@ class _ListingScreenState extends State<ListingScreen> {
                     if (await requireAuth(context)) _load();
                   },
                   icon: const Icon(Icons.lock_outline),
-                  label: Text(context.tr('loginToContact')),
+                  label: Text(context.trKind('loginToContact', Details.kindOf(l.categoryId))),
                 )
               : mine
               ? Row(children: [

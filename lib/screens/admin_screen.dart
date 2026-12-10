@@ -868,6 +868,7 @@ class _ToolsState extends State<_Tools> {
           ),
         ]),
         _card(context.tr('forceUpdate'), Icons.system_update, const [_UpdateSettings()]),
+        _card(context.tr('waVerifyNumber'), Icons.verified_user_outlined, const [_WhatsappSetting()]),
         _card(context.tr('dailyPushes'), Icons.notifications_active_outlined, const [_DailyPushes()]),
         _card(context.tr('blockedWords'), Icons.block, [
           Text(context.tr('blockedWordsHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
@@ -1621,4 +1622,53 @@ class _SearchBalance extends StatelessWidget {
           );
         },
       );
+}
+
+
+/// Qetaatak's WhatsApp number used to confirm users' phones (empty = the button stays hidden).
+class _WhatsappSetting extends StatefulWidget {
+  const _WhatsappSetting();
+  @override
+  State<_WhatsappSetting> createState() => _WhatsappSettingState();
+}
+
+class _WhatsappSettingState extends State<_WhatsappSetting> {
+  final _c = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    Repo.whatsappNumber().then((n) {
+      if (mounted && n != null) _c.text = n;
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(context.tr('waVerifyHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _c,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(hintText: '2010xxxxxxxx'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: () async {
+            try {
+              await Repo.setWhatsappNumber(_c.text.trim());
+              if (context.mounted) showSnack(context, context.tr('saved'));
+            } catch (_) {
+              if (context.mounted) showSnack(context, context.tr('error'));
+            }
+          },
+          child: Text(context.tr('save')),
+        ),
+      ]);
 }

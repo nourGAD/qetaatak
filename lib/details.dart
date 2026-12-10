@@ -32,6 +32,15 @@ class Details {
   static const repeats = ['once', 'daily', 'weekdays', 'weekly', 'monthly'];
   static const weekDays = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'];
 
+  /// Which words the ad form and page use: a ride, a job, a lesson, a service, or a normal sale (null).
+  static String? kindOf(int? categoryId) {
+    if (isRide(categoryId)) return 'ride';
+    if (isJob(categoryId)) return 'job';
+    if (isEducation(categoryId)) return 'lesson';
+    if (Repo.pathOf(categoryId).any((c) => c.nameEn == 'Services')) return 'service';
+    return null;
+  }
+
   static bool isFashion(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Fashion');
 
   static const brands = [

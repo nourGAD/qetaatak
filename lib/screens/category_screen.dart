@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../category_widgets.dart';
 import '../config.dart';
+import '../details.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -53,10 +54,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
   void dispose() {
     _scroll.dispose();
     _query.dispose();
+    _rideFrom.dispose();
+    _rideTo.dispose();
     super.dispose();
   }
 
   String get _text => _query.text.trim();
+  final _rideFrom = TextEditingController(), _rideTo = TextEditingController();
   String _searchedText = ''; // last submitted search (drives the store section)
 
   Future<void> _reload() async {
@@ -77,7 +81,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
     setState(() => _loading = true);
     try {
       final batch = await Repo.fetchListings(
-        ListingFilter(categoryId: widget.category.id, query: _searchedText.isEmpty ? null : _searchedText, sort: _sort),
+        ListingFilter(categoryId: widget.category.id, query: _searchedText.isEmpty ? null : _searchedText, sort: _sort)
+          ..rideFrom = _rideFrom.text.trim()
+          ..rideTo = _rideTo.text.trim(),
         page: _page,
       );
       if (!mounted || gen != _generation) return;
@@ -163,6 +169,34 @@ class _CategoryScreenState extends State<CategoryScreen> {
               ),
             ),
           ),
+          // Rides: from / to filters.
+          if (Details.isRide(c.id))
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(children: [
+                  for (final (ctrl, key, icon) in [
+                    (_rideFrom, 'rideFrom_filter', Icons.trip_origin),
+                    (_rideTo, 'rideTo_filter', Icons.location_on_outlined),
+                  ]) ...[
+                    Expanded(
+                      child: TextField(
+                        controller: ctrl,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: context.tr(key),
+                          prefixIcon: Icon(icon, size: 18, color: const Color(0xFF2B8A3E)),
+                        ),
+                        onSubmitted: (_) => _reload(),
+                      ),
+                    ),
+                    if (key == 'rideFrom_filter') const SizedBox(width: 8),
+                  ],
+                  IconButton(onPressed: _reload, icon: const Icon(Icons.search)),
+                ]),
+              ),
+            ),
           if (children.isNotEmpty)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
@@ -240,7 +274,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
             ),
           ],
           // Store products: the typed text, or the category's English name (store titles are mostly English).
-          if (!_isJobs && !_isEducation)
+          if (!_isJobs && !_isEducation && !Details.isRide(c.id) && !Repo.pathOf(c.id).any((x) => const {'Homemade Food', 'Free Stuff'}.contains(x.nameEn)))
             SliverToBoxAdapter(
               child: StoreSearchSection(
                 query: _searchedText.isEmpty ? c.nameEn : _searchedText,

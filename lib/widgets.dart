@@ -98,6 +98,8 @@ class ListingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = listing;
     final car = [context.pick(l.makeAr, l.makeEn), l.modelName ?? ''].where((s) => s.isNotEmpty).join(' ');
+    // Rides (route in attrs): no "new/used", and a route picture when there's no photo.
+    final ride = l.attrs['from'] != null || l.attrs['to'] != null;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -108,7 +110,7 @@ class ListingCard extends StatelessWidget {
             // The photo takes whatever height is left, so the text never overflows on small phones.
             Expanded(
               child: Stack(fit: StackFit.expand, children: [
-                NetImage(l.cover),
+                if (ride && l.cover == null) _RidePicture(listing: l) else NetImage(l.cover),
                 if (l.isFeatured && !l.isSold)
                   PositionedDirectional(
                     top: 8,
@@ -172,8 +174,13 @@ class ListingCard extends StatelessWidget {
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                   const SizedBox(height: 4),
                   Row(children: [
-                    ConditionBadge(l.condition),
-                    const SizedBox(width: 6),
+                    if (!ride) ...[ConditionBadge(l.condition), const SizedBox(width: 6)],
+                    if (ride && l.attrs['depart_time'] != null) ...[
+                      const Icon(Icons.schedule, size: 13, color: Color(0xFF2B8A3E)),
+                      const SizedBox(width: 2),
+                      Text('${l.attrs['depart_time']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      const SizedBox(width: 6),
+                    ],
                     Expanded(
                       child: Text(
                           [governorateName(context, l.governorate), l.area ?? '']
@@ -241,6 +248,56 @@ class _SkeletonCardState extends State<SkeletonCard> with SingleTickerProviderSt
         width: w,
         height: h,
         decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(6)),
+      );
+}
+
+/// A ride without a photo: green card with from → to.
+class _RidePicture extends StatelessWidget {
+  final Listing listing;
+  const _RidePicture({required this.listing});
+  @override
+  Widget build(BuildContext context) {
+    final a = listing.attrs;
+    Widget place(IconData i, Object? v) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(i, color: Colors.white, size: 16),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text('${v ?? '—'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+          ),
+        ]);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [Color(0xFF2B8A3E), Color(0xFF69DB7C)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight)),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        place(Icons.trip_origin, a['from']),
+        const Padding(
+          padding: EdgeInsetsDirectional.only(start: 6),
+          child: Icon(Icons.more_vert, color: Colors.white70, size: 16),
+        ),
+        place(Icons.location_on, a['to']),
+      ]),
+    );
+  }
+}
+
+/// "رقم متأكد": the seller confirmed their phone on WhatsApp.
+class PhoneVerifiedBadge extends StatelessWidget {
+  const PhoneVerifiedBadge({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(color: const Color(0xFFE6FCF5), borderRadius: BorderRadius.circular(8)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.verified_user, size: 13, color: Color(0xFF087F5B)),
+          const SizedBox(width: 3),
+          Text(context.tr('phoneVerified'),
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF087F5B))),
+        ]),
       );
 }
 

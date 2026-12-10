@@ -94,12 +94,14 @@ class Profile {
   final int ratingCount;
   final int followers;
   final bool hasPhone; // the number itself comes from Repo.sellerPhone
+  final bool phoneVerified; // confirmed on WhatsApp
   final bool trusted; // own profile: ads publish without review
   Profile({
     required this.id,
     this.name,
     this.phone,
     this.hasPhone = false,
+    this.phoneVerified = false,
     this.trusted = false,
     this.city,
     this.avatarUrl,
@@ -127,6 +129,7 @@ class Profile {
         name: m['name'] as String?,
         phone: m['phone'] as String?,
         hasPhone: (m['has_phone'] as bool?) ?? ((m['phone'] as String?)?.isNotEmpty ?? false),
+        phoneVerified: (m['phone_verified'] as bool?) ?? false,
         trusted: (m['trusted'] as bool?) ?? false,
         city: m['city'] as String?,
         avatarUrl: m['avatar_url'] as String?,
@@ -323,6 +326,7 @@ class ListingFilter {
   // Real estate / car details (stored in listings.attrs)
   String? purpose, transmission, fuel; // sale|rent, automatic|manual
   String? brand; // clothes brand
+  String? rideFrom, rideTo; // rides: part of the place names
   int? minRooms, minAreaM2, maxAreaM2, maxKm;
   String sort; // newest | price_asc | price_desc | rating
 
