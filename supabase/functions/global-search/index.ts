@@ -462,6 +462,9 @@ const ABROAD = /\b(saudi|ksa|kuwait|dubai|uae|emirates|jordan|amman|oman|qatar|b
 // Pages for other countries (prices in dinars/riyals): talabat.com/jordan, namshi.com/kw-ar, amazon.ae...
 const ABROAD_URL = /\/(jordan|kuwait|uae|qatar|oman|bahrain|ksa|saudi|iraq|lebanon)(-(ar|en))?(\/|$|\?)|\/(ar|en)-(ae|sa|kw|jo|qa|om|bh)(\/|$)|\/(ae|sa|kw|jo|qa|om|bh)-(ar|en)(\/|$)|\.(ae|sa|com\.kw|com\.jo|com\.qa|com\.om|com\.bh)(\/|$)/i;
 
+// Things that never cost under 1000 pounds: a low price on them is a misread ("17.3 inch" laptop).
+const EXPENSIVE = /لاب ?توب|laptop|notebook|macbook|ايفون|آيفون|iphone|galaxy s\d|جالكسي|موبايل|smartphone|تلفزيون|تليفزيون|شاشة \d|smart tv|\btv\b|ثلاج|غسال|تكييف|مكيف|playstation|ps5|ps4|xbox|ipad|tablet|تابلت|كاميرا كانون|canon eos|سيارة|عربية/i;
+
 // Titles that are just a file name or an id ("966f6593-86af-….jpg").
 const JUNK_TITLE = /^[\da-f]{8}-[\da-f]{4}|\.(jpe?g|png|webp|gif)(\?|$)/i;
 
@@ -1104,7 +1107,7 @@ Deno.serve(async (req) => {
         const k = String(p.title ?? "").trim().toLowerCase().slice(0, 60);
         // Very low prices are usually another currency; foreign pages too.
         if (!k || seen.has(k) || JUNK_TITLE.test(k) || ABROAD.test(k) || ABROAD_URL.test(p.product_url ?? "") ||
-            Number(p.price) < 10) return false;
+            Number(p.price) < 10 || EXPENSIVE.test(k)) return false;
         seen.add(k);
         return true;
       });
