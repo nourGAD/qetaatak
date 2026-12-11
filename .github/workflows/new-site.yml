@@ -27,6 +27,6 @@ jobs:
           cur=$(curl -sS "$API" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.uri_allow_list // ""')
           new=$(printf '%s\n' "$cur" "https://qetaatak.web.app" "https://qetaatak.web.app/**" "https://qetaatak.firebaseapp.com" "https://qetaatak.firebaseapp.com/**" \
                 | tr ',' '\n' | sed '/^$/d' | awk '!seen[$0]++' | paste -sd, -)
-          jq -n --arg u "$new" '{uri_allow_list: $u, site_url: "https://qetaatak.web.app"}' > body.json
+          jq -n --arg u "$new" '{uri_allow_list: $u}' > body.json
           curl -sS -X PATCH "$API" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @body.json \
             | jq -c '{site_url, uri_allow_list}'
