@@ -1,3 +1,4 @@
+import 'travel_screen.dart';
 import '../config.dart';
 import 'package:flutter/material.dart';
 
@@ -277,6 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               // Everything under 100 / 200 / 500 / 1000, from all sections.
+              const SliverToBoxAdapter(child: TripsTravelRow()),
               const SliverToBoxAdapter(child: UnderPriceRow()),
               SliverToBoxAdapter(
                 child: Padding(

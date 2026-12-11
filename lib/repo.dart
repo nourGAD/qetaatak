@@ -52,6 +52,13 @@ class Repo {
       id == null ? null : categories.where((c) => c.id == id).firstOrNull;
 
   /// Main categories (no parent).
+  static Category? categoryByNameEn(String nameEn) {
+    for (final c in categories) {
+      if (c.nameEn == nameEn) return c;
+    }
+    return null;
+  }
+
   static List<Category> get topCategories => categories.where((c) => c.parentId == null).toList();
 
   static List<Category> childrenOf(int id) => categories.where((c) => c.parentId == id).toList();

@@ -392,6 +392,18 @@ const SPECIAL: Record<string, Special> = {
   // Nothing to buy online for these: people's ads only.
   "Homemade Food": { sites: [], amazon: false },
   "Rides & Carpool": { sites: [], amazon: false },
+  // Outings: trip offers and activities (Waffarha deals, GetYourGuide tours, agencies' ads on Dubizzle/OpenSooq).
+  "Trips & Outings": { q: "رحلات مصر عروض", sites: ["waffarha.com", "getyourguide.com", "dubizzle.com.eg", "eg.opensooq.com"], amazon: false, strict: true },
+  "Day Trips": { q: "رحلة يوم واحد" },
+  "Sahel & Sokhna Trips": { q: "رحلة الساحل الشمالي العين السخنة" },
+  "Red Sea & Sinai Trips": { q: "رحلة شرم الشيخ الغردقة دهب" },
+  "Nile Cruises & Upper Egypt": { q: "نايل كروز أسوان الأقصر رحلة" },
+  "Safari & Camping": { q: "سفاري كامبينج رحلة" },
+  "Activities & Fun": { q: "أنشطة ترفيهية كارتينج باراشوت" },
+  "Umrah & Hajj": { q: "رحلات عمرة من مصر", sites: ["dubizzle.com.eg", "eg.opensooq.com"] },
+  "Trips Abroad": { q: "رحلات سياحية خارج مصر" },
+  // Travel tickets: compared on the booking sites from the Travel screen, not by store search.
+  "Travel & Tickets": { sites: [], amazon: false },
   "Free Stuff": { sites: [], amazon: false },
   "Jobs": { sites: [], amazon: false },
   "Partnerships": { sites: [], amazon: false },
