@@ -115,7 +115,9 @@ class _TravelScreenState extends State<TravelScreen> {
                 child: Text(context.isAr ? c.ar : c.en, overflow: TextOverflow.ellipsis),
               ),
           ],
-          onChanged: (c) => c == null ? null : setState(() => onPick(c)),
+          onChanged: (c) {
+            if (c != null) setState(() => onPick(c));
+          },
         ),
       );
 
