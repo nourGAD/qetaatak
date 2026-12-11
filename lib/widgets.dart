@@ -2,7 +2,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'category_widgets.dart';
+import 'details.dart';
 import 'l10n/strings.dart';
+import 'repo.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -100,6 +103,7 @@ class ListingCard extends StatelessWidget {
     final car = [context.pick(l.makeAr, l.makeEn), l.modelName ?? ''].where((s) => s.isNotEmpty).join(' ');
     // Rides (route in attrs): no "new/used", and a route picture when there's no photo.
     final ride = l.attrs['from'] != null || l.attrs['to'] != null;
+    final help = Details.isLocalHelp(l.categoryId); // pet care / help nearby
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -110,7 +114,12 @@ class ListingCard extends StatelessWidget {
             // The photo takes whatever height is left, so the text never overflows on small phones.
             Expanded(
               child: Stack(fit: StackFit.expand, children: [
-                if (ride && l.cover == null) _RidePicture(listing: l) else NetImage(l.cover),
+                if (ride && l.cover == null)
+                  _RidePicture(listing: l)
+                else if (help && l.cover == null)
+                  _HelpPicture(listing: l)
+                else
+                  NetImage(l.cover),
                 if (l.isFeatured && !l.isSold)
                   PositionedDirectional(
                     top: 8,
@@ -174,7 +183,7 @@ class ListingCard extends StatelessWidget {
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                   const SizedBox(height: 4),
                   Row(children: [
-                    if (!ride) ...[ConditionBadge(l.condition), const SizedBox(width: 6)],
+                    if (!ride && !help) ...[ConditionBadge(l.condition), const SizedBox(width: 6)],
                     if (ride && l.attrs['depart_time'] != null) ...[
                       const Icon(Icons.schedule, size: 13, color: Color(0xFF2B8A3E)),
                       const SizedBox(width: 2),
@@ -280,6 +289,38 @@ class _RidePicture extends StatelessWidget {
           child: Icon(Icons.more_vert, color: Colors.white70, size: 16),
         ),
         place(Icons.location_on, a['to']),
+      ]),
+    );
+  }
+}
+
+/// Pet care / help nearby ad with no photo: the section's icon and name on a soft colour.
+class _HelpPicture extends StatelessWidget {
+  final Listing listing;
+  const _HelpPicture({required this.listing});
+  @override
+  Widget build(BuildContext context) {
+    final c = Repo.category(listing.categoryId);
+    final pets = Repo.pathOf(listing.categoryId).any((x) => x.nameEn == 'Pet Care');
+    final request = Details.isHelpRequest(listing.categoryId);
+    final colors = pets
+        ? const [Color(0xFFE8590C), Color(0xFFFFA94D)]
+        : const [Color(0xFF1971C2), Color(0xFF74C0FC)];
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+          gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight)),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(c == null ? Icons.volunteer_activism : categoryIcon(c), color: Colors.white, size: 36),
+        const SizedBox(height: 6),
+        Text(context.tr(request ? 'helpWanted' : 'helpOffered'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+        if (c != null)
+          Text(context.pick(c.nameAr, c.nameEn),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 11)),
       ]),
     );
   }

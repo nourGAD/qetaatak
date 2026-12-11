@@ -233,9 +233,22 @@ class TripsTravelRow extends StatelessWidget {
             ),
           ),
         );
+    void openCat(String nameEn) {
+      final c = Repo.categoryByNameEn(nameEn);
+      if (c != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c)));
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Row(children: [
+      child: Column(children: [
+        Row(children: [
+          tile('helpTile', 'helpTileSub', Icons.handyman, const [Color(0xFF1971C2), Color(0xFF74C0FC)],
+              () => openCat('Help Nearby')),
+          const SizedBox(width: 8),
+          tile('petTile', 'petTileSub', Icons.pets, const [Color(0xFFE8590C), Color(0xFFFFA94D)], () => openCat('Pet Care')),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
         tile('tripsTile', 'tripsTileSub', Icons.beach_access, const [Color(0xFF0B7285), Color(0xFF22B8CF)], () {
           final c = Repo.categoryByNameEn('Trips & Outings');
           if (c != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c)));
@@ -243,6 +256,7 @@ class TripsTravelRow extends StatelessWidget {
         const SizedBox(width: 8),
         tile('travelTile', 'travelTileSub', Icons.flight_takeoff, const [Color(0xFF364FC7), Color(0xFF748FFC)],
             () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TravelScreen()))),
+        ]),
       ]),
     );
   }

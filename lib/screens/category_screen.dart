@@ -49,6 +49,14 @@ class _CategoryScreenState extends State<CategoryScreen> {
       if (mounted) setState(() => _featured = f);
     }).catchError((_) {});
     Repo.trackSearch(null, widget.category.id);
+    if (Details.isLocalHelp(widget.category.id)) {
+      Repo.myProfile().then((p) {
+        if (mounted && p?.city != null && _gov == null) {
+          setState(() => _gov = p!.city);
+          _reload();
+        }
+      }).catchError((_) {});
+    }
   }
 
   @override
@@ -63,6 +71,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   String get _text => _query.text.trim();
   final _rideFrom = TextEditingController(), _rideTo = TextEditingController();
   String _searchedText = ''; // last submitted search (drives the store section)
+  String? _gov; // local-help sections: only ads in this governorate (starts from the user's own)
 
   Future<void> _reload() async {
     _generation++;
@@ -84,7 +93,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
       final batch = await Repo.fetchListings(
         ListingFilter(categoryId: widget.category.id, query: _searchedText.isEmpty ? null : _searchedText, sort: _sort)
           ..rideFrom = _rideFrom.text.trim()
-          ..rideTo = _rideTo.text.trim(),
+          ..rideTo = _rideTo.text.trim()
+          ..governorate = _gov,
         page: _page,
       );
       if (!mounted || gen != _generation) return;
@@ -170,6 +180,32 @@ class _CategoryScreenState extends State<CategoryScreen> {
               ),
             ),
           ),
+          // Pet Care / Help Nearby: people near you.
+          if (Details.isLocalHelp(c.id))
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(children: [
+                  const Icon(Icons.near_me_outlined, size: 18, color: Color(0xFF2B8A3E)),
+                  const SizedBox(width: 6),
+                  Text(context.tr('inMyArea')),
+                  const SizedBox(width: 8),
+                  ActionChip(
+                    label: Text(_gov == null ? context.tr('allEgypt') : governorateName(context, _gov)),
+                    avatar: const Icon(Icons.arrow_drop_down, size: 18),
+                    onPressed: () async {
+                      final g = await pickFromList(context,
+                          title: context.tr('governorate'),
+                          items: [('', context.tr('allEgypt'), context.tr('allEgypt')), ...governorates],
+                          label: (g) => context.pick(g.$2, g.$3));
+                      if (g == null || !mounted) return;
+                      setState(() => _gov = g.$1.isEmpty ? null : g.$1);
+                      _reload();
+                    },
+                  ),
+                ]),
+              ),
+            ),
           // Rides: from / to filters.
           if (Details.isRide(c.id))
             SliverToBoxAdapter(
@@ -282,7 +318,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
             ),
           ],
           // Store products: the typed text, or the category's English name (store titles are mostly English).
-          if (!_isJobs && !_isEducation && !Details.isRide(c.id) && !Repo.pathOf(c.id).any((x) => const {'Homemade Food', 'Free Stuff'}.contains(x.nameEn)))
+          if (!_isJobs && !_isEducation && !Details.isRide(c.id) && !Details.isLocalHelp(c.id) && !Repo.pathOf(c.id).any((x) => const {'Homemade Food', 'Free Stuff'}.contains(x.nameEn)))
             SliverToBoxAdapter(
               child: StoreSearchSection(
                 query: _searchedText.isEmpty ? c.nameEn : _searchedText,

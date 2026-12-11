@@ -162,7 +162,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
 
   double get _progress {
     var done = 0;
-    if (_photos.isNotEmpty || Details.isRide(_categoryId) || Details.isJob(_categoryId) || Details.isEducation(_categoryId)) done++;
+    if (_photos.isNotEmpty || Details.isRide(_categoryId) || Details.isLocalHelp(_categoryId) || Details.isJob(_categoryId) || Details.isEducation(_categoryId)) done++;
     if (_title.text.trim().length >= 3) done++;
     if (_categoryId != null) done++;
     if (_price.text.trim().isNotEmpty) done++;
@@ -226,7 +226,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
           args: {'from': '${_attrs['from'] ?? ''}', 'to': '${_attrs['to'] ?? ''}'});
     }
     // Rides, jobs and lessons don't need a photo.
-    if (_photos.isEmpty && !Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId)) {
+    if (_photos.isEmpty && !Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId) && !Details.isLocalHelp(_categoryId)) {
       showSnack(context, context.trKind('needPhoto', _kind));
       return;
     }
@@ -471,7 +471,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         // Rides get a title from their route when left empty.
                         validator: (v) => (!Details.isRide(_categoryId) && (v == null || v.trim().length < 3)) ? context.tr('required') : null,
                       ),
-                      if (!Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId)) ...[
+                      if (!Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId) && !Details.isLocalHelp(_categoryId)) ...[
                         Text(context.tr('condition'), style: const TextStyle(fontWeight: FontWeight.w700)),
                         const SizedBox(height: 6),
                         SegmentedButton<String>(
@@ -500,6 +500,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
                               ? 'salary'
                               : Details.isRide(_categoryId)
                                   ? 'fuelShare'
+                              : Details.isLocalHelp(_categoryId)
+                                  ? (Details.isHelpRequest(_categoryId) ? 'budget' : 'helpFee')
                               : Details.isEducation(_categoryId)
                                   ? (Details.isTeacherWanted(_categoryId) ? 'budget' : 'lessonPrice')
                                   : 'price'),

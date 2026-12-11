@@ -404,6 +404,9 @@ const SPECIAL: Record<string, Special> = {
   "Trips Abroad": { q: "رحلات سياحية خارج مصر" },
   // Travel tickets: compared on the booking sites from the Travel screen, not by store search.
   "Travel & Tickets": { sites: [], amazon: false },
+  // People nearby helping people: no store search.
+  "Pet Care": { sites: [], amazon: false },
+  "Help Nearby": { sites: [], amazon: false },
   "Free Stuff": { sites: [], amazon: false },
   "Jobs": { sites: [], amazon: false },
   "Partnerships": { sites: [], amazon: false },

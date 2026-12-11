@@ -33,8 +33,15 @@ class Details {
   static const weekDays = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'];
 
   /// Which words the ad form and page use: a ride, a job, a lesson, a service, or a normal sale (null).
+  /// Pet Care and Help Nearby: people in your area offering or asking for help.
+  static bool isLocalHelp(int? categoryId) =>
+      Repo.pathOf(categoryId).any((c) => c.nameEn == 'Pet Care' || c.nameEn == 'Help Nearby');
+  static bool isHelpRequest(int? categoryId) =>
+      const {'Need a Pet Sitter', 'Ask for Help'}.contains(Repo.category(categoryId)?.nameEn);
+
   static String? kindOf(int? categoryId) {
     if (isRide(categoryId)) return 'ride';
+    if (isLocalHelp(categoryId)) return 'help';
     if (isJob(categoryId)) return 'job';
     if (isEducation(categoryId)) return 'lesson';
     if (Repo.pathOf(categoryId).any((c) => c.nameEn == 'Services')) return 'service';
