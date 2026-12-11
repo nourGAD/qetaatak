@@ -1,0 +1,32 @@
+# One-off (run by hand): creates the Firebase Hosting site "qetaatak" (qetaatak.web.app) in the project
+# and lets Google sign-in return to it (adds it to Supabase's allowed redirect URLs, keeping the old ones).
+name: New website address
+on:
+  workflow_dispatch:
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Create hosting site
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          FB="npx -y firebase-tools@13"
+          $FB hosting:sites:create qetaatak --project qatatak --non-interactive || echo "(create failed or site exists)"
+          $FB hosting:sites:list --project qatatak --json | jq -c '[.result.sites[] | {name, defaultUrl}]'
+      - name: Allow sign-in redirects to the new address
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -e
+          API="https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/config/auth"
+          cur=$(curl -sS "$API" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.uri_allow_list // ""')
+          new=$(printf '%s\n' "$cur" "https://qetaatak.web.app" "https://qetaatak.web.app/**" "https://qetaatak.firebaseapp.com" "https://qetaatak.firebaseapp.com/**" \
+                | tr ',' '\n' | sed '/^$/d' | awk '!seen[$0]++' | paste -sd, -)
+          jq -n --arg u "$new" '{uri_allow_list: $u, site_url: "https://qetaatak.web.app"}' > body.json
+          curl -sS -X PATCH "$API" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @body.json \
+            | jq -c '{site_url, uri_allow_list}'
