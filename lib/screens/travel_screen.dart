@@ -132,7 +132,13 @@ class _TravelScreenState extends State<TravelScreen> {
           showSelectedIcon: false,
           segments: [
             for (final (i, (key, icon)) in tabs.indexed)
-              ButtonSegment(value: i, icon: Icon(icon, size: 18), label: Text(context.tr(key), style: const TextStyle(fontSize: 12))),
+              ButtonSegment(
+                value: i,
+                label: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(icon, size: 18),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(context.tr(key), maxLines: 1, style: const TextStyle(fontSize: 12))),
+                ]),
+              ),
           ],
           selected: {_tab},
           onSelectionChanged: (s) => setState(() => _tab = s.first),
