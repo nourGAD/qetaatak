@@ -15,9 +15,21 @@ class Analytics {
   /// The random id of this install ('' until [init] ran).
   static String get deviceId => _device ?? '';
 
+  /// Website only: where the visitor came from (?utm_source=..., or a Facebook ad click).
+  static String? _source() {
+    if (!kIsWeb) return null;
+    final q = Uri.base.queryParameters;
+    final utm = q['utm_source'];
+    if (utm != null && utm.isNotEmpty) return utm;
+    if (q.containsKey('fbclid')) return 'facebook';
+    return null;
+  }
+
   static Future<void> init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      // Our own test robots (site checks, screenshots) set this so they aren't counted.
+      if (prefs.getBool('no_track') == true) return;
       var id = prefs.getString('device_id');
       if (id == null || id.isEmpty) {
         final r = Random.secure();
@@ -34,6 +46,7 @@ class Analytics {
         'p_device': id,
         'p_platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
         'p_version': version,
+        'p_source': _source(),
       });
     } catch (_) {}
   }
