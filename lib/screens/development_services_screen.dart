@@ -173,8 +173,8 @@ const List<_Project> _projects = [
   (title: 'devServicesRbs', sub: 'devServicesRbsSub', icon: Icons.settings, kind: 'wide', images: ['rbs-quick.webp']),
   (title: 'devServicesPdf', sub: 'devServicesPdfSub', icon: Icons.picture_as_pdf, kind: 'phone',
       images: ['pdf-home.webp', 'pdf-tools.webp']),
-  (title: 'devServicesSahtein', sub: 'devServicesSahteinSub', icon: Icons.restaurant, kind: 'icon',
-      images: ['sahtein-icon.webp']),
+  (title: 'devServicesSahtein', sub: 'devServicesSahteinSub', icon: Icons.restaurant, kind: 'phone',
+      images: ['sahtein-log.webp', 'sahtein-ai.webp', 'sahtein-workouts.webp']),
 ];
 
 class _ProjectCard extends StatefulWidget {
