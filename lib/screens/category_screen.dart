@@ -318,7 +318,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
             ),
           ],
           // Store products: the typed text, or the category's English name (store titles are mostly English).
-          if (!_isJobs && !_isEducation && !Details.isRide(c.id) && !Details.isLocalHelp(c.id) && !Repo.pathOf(c.id).any((x) => const {'Homemade Food', 'Free Stuff'}.contains(x.nameEn)))
+          if (!_isJobs && !_isEducation && !Details.isRide(c.id) && !Repo.pathOf(c.id).any((x) => const {'Homemade Food', 'Free Stuff'}.contains(x.nameEn)))
             SliverToBoxAdapter(
               child: StoreSearchSection(
                 query: _searchedText.isEmpty ? c.nameEn : _searchedText,

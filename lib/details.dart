@@ -36,11 +36,16 @@ class Details {
   /// Pet Care and Help Nearby: people in your area offering or asking for help.
   static bool isLocalHelp(int? categoryId) =>
       Repo.pathOf(categoryId).any((c) => c.nameEn == 'Pet Care' || c.nameEn == 'Help Nearby');
+  static bool isPetCare(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Pet Care');
+  static const petTypes = ['cat', 'dog', 'bird', 'fish', 'other'];
+  static const helpWhens = ['urgent', 'date', 'regular', 'flexible'];
+  static const helpPlaces = ['mine', 'yours', 'outside'];
   static bool isHelpRequest(int? categoryId) =>
       const {'Need a Pet Sitter', 'Ask for Help'}.contains(Repo.category(categoryId)?.nameEn);
 
   static String? kindOf(int? categoryId) {
     if (isRide(categoryId)) return 'ride';
+    if (isPetCare(categoryId)) return 'pets';
     if (isLocalHelp(categoryId)) return 'help';
     if (isJob(categoryId)) return 'job';
     if (isEducation(categoryId)) return 'lesson';
@@ -102,6 +107,19 @@ class Details {
       if (a['women_only'] == true) add(Icons.woman_outlined, 'womenOnly', context.tr('yes'));
       add(Icons.directions_car_outlined, 'rideCar', a['car']);
     }
+    if (a['pet_type'] != null) {
+      add(Icons.pets, 'petType', '${context.tr('pt_${a['pet_type']}')}${a['pet_count'] == null ? '' : ' × ${a['pet_count']}'}');
+    }
+    add(Icons.build_outlined, 'helpItem', a['help_item']);
+    if (a['help_when'] != null) add(Icons.schedule, 'helpWhen', context.tr('hw_${a['help_when']}'));
+    if (a['help_date'] != null) {
+      add(Icons.event_outlined, a['help_until'] != null ? 'helpFromTo' : 'helpDate',
+          a['help_until'] != null ? '${a['help_date']} ← ${a['help_until']}' : a['help_date']);
+    }
+    add(Icons.access_time, 'helpTime', a['help_time']);
+    if (a['help_place'] != null) add(Icons.place_outlined, 'helpPlace', context.tr('hpl_${a['help_place']}'));
+    add(Icons.map_outlined, 'helpAreas', a['help_areas']);
+    add(Icons.workspace_premium_outlined, 'helpExp', a['help_exp']);
     if (a['subject'] != null) add(Icons.menu_book_outlined, 'subject', a['subject']);
     if (a['level'] != null) add(Icons.school_outlined, 'level', context.tr('${a['level']}'));
     if (a['mode'] != null) add(Icons.place_outlined, 'mode', context.tr('${a['mode']}'));
@@ -214,6 +232,56 @@ class _DetailFieldsState extends State<DetailFields> {
         onClear: () => setState(() => a.remove(key)),
       );
 
+  Widget _dateField(String key, String label) => PickerField(
+        label: context.tr(label),
+        value: a[key]?.toString(),
+        onTap: () async {
+          final now = DateTime.now();
+          final d = await showDatePicker(
+              context: context, firstDate: now, lastDate: now.add(const Duration(days: 365)), initialDate: now);
+          if (d != null) {
+            setState(() => a[key] = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}');
+          }
+        },
+        onClear: () => setState(() => a.remove(key)),
+      );
+
+  /// Pet care and help nearby: what, when, where — for both an offer and a request.
+  List<Widget> _helpFields(int? cat, Widget gap) {
+    final pets = Details.isPetCare(cat);
+    final request = Details.isHelpRequest(cat);
+    final when = a['help_when'] as String?;
+    return [
+      if (pets) ...[
+        _choice('pet_type', request ? 'petType' : 'petTypesYouTake', Details.petTypes, 'pt_'),
+        gap,
+        if (request) ...[_num('pet_count', 'petCount'), gap],
+      ] else ...[
+        _text('help_item', 'helpItem', hint: context.tr('helpItemHint')),
+        gap,
+      ],
+      if (request) ...[
+        _choice('help_when', 'helpWhen', Details.helpWhens, 'hw_'),
+        gap,
+        if (when == 'date' || pets) ...[
+          _dateField('help_date', pets ? 'helpFrom' : 'helpDate'),
+          gap,
+          if (pets) ...[_dateField('help_until', 'helpUntil'), gap],
+        ],
+        _timeField('help_time', 'helpTime'),
+        gap,
+      ],
+      _choice('help_place', 'helpPlace', Details.helpPlaces, 'hpl_'),
+      gap,
+      if (!request) ...[
+        _text('help_areas', 'helpAreas', hint: context.tr('helpAreasHint'), max: 80),
+        gap,
+        _text('help_exp', 'helpExp', hint: context.tr(pets ? 'helpExpHintPets' : 'helpExpHint'), max: 80),
+        gap,
+      ],
+    ];
+  }
+
   List<Widget> _rideFields(int? cat, Widget gap) {
     final repeat = a['repeat'] as String? ?? 'once';
     a['repeat'] = repeat;
@@ -304,7 +372,8 @@ class _DetailFieldsState extends State<DetailFields> {
     final fashion = Details.isFashion(cat);
     final edu = Details.isEducation(cat);
     final ride = Details.isRide(cat);
-    if (!realEstate && !car && !job && !fashion && !edu && !ride) return const SizedBox.shrink();
+    final help = Details.isLocalHelp(cat);
+    if (!realEstate && !car && !job && !fashion && !edu && !ride && !help) return const SizedBox.shrink();
     final land = Details.isLand(cat);
     const gap = SizedBox(height: 12, width: 12);
 
@@ -312,6 +381,7 @@ class _DetailFieldsState extends State<DetailFields> {
       Text(context.tr('details'), style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
       if (ride) ..._rideFields(cat, gap),
+      if (help) ..._helpFields(cat, gap),
       if (edu) ...[
         Autocomplete<String>(
           initialValue: TextEditingValue(text: a['subject']?.toString() ?? ''),

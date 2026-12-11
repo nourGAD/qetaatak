@@ -386,6 +386,22 @@ class _ListingScreenState extends State<ListingScreen> {
                   ]),
                 ),
               ],
+              if (const {'help', 'pets', 'service'}.contains(Details.kindOf(l.categoryId))) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF4E6), borderRadius: BorderRadius.circular(12)),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.shield_outlined, color: Color(0xFFE67700)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(context.tr('safety_${Details.kindOf(l.categoryId)}'),
+                          style: const TextStyle(fontSize: 12.5, height: 1.5)),
+                    ),
+                  ]),
+                ),
+              ],
               if (Details.isRide(l.categoryId)) ...[
                 const SizedBox(height: 10),
                 Container(

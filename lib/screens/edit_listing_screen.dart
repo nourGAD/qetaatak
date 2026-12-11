@@ -568,7 +568,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   ),
 
                   // ---- 4. Details (car, real estate) ----
-                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId) || Details.isJob(_categoryId) || Details.isFashion(_categoryId) || Details.isEducation(_categoryId) || Details.isRide(_categoryId))
+                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId) || Details.isJob(_categoryId) || Details.isFashion(_categoryId) || Details.isEducation(_categoryId) || Details.isRide(_categoryId) || Details.isLocalHelp(_categoryId))
                     _Section(
                       step: 4,
                       title: context.trKind('details', _kind),
