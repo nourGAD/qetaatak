@@ -209,27 +209,42 @@ class TripsTravelRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget tile(String title, String sub, IconData icon, List<Color> colors, VoidCallback onTap) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Ink(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: colors),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(children: [
-                Icon(icon, color: Colors.white, size: 28),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(context.tr(title), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                    Text(context.tr(sub),
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                  ]),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
+              child: Container(
+                height: 72,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: colors),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              ]),
+                child: Row(children: [
+                  Icon(icon, color: Colors.white, size: 26),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(context.tr(title),
+                              maxLines: 1,
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15, height: 1.3)),
+                        ),
+                        Text(context.tr(sub),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.3)),
+                      ],
+                    ),
+                  ),
+                ]),
+              ),
             ),
           ),
         );

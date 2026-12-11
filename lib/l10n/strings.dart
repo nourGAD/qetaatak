@@ -1012,7 +1012,7 @@ const Map<String, Map<String, String>> _strings = {
   'helpTile': {'ar': 'ساعدني في منطقتي', 'en': 'Help nearby'},
   'helpTileSub': {'ar': 'تصليح، تركيب، جنينة، مشاوير', 'en': 'Repairs, installs, garden, errands'},
   'petTile': {'ar': 'رعاية الحيوانات', 'en': 'Pet care'},
-  'petTileSub': {'ar': 'حد ياخد باله منهم وأنت مسافر', 'en': 'Someone to look after them while you travel'},
+  'petTileSub': {'ar': 'وأنت مسافر أو مشغول', 'en': 'Someone to look after them while you travel'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},
