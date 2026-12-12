@@ -1,0 +1,53 @@
+# Phone screenshots of the live app for the Google Play page (manual). Saved on the site-shots branch (folder store/).
+name: Store screenshots
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Screenshots
+        run: |
+          K=sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt
+          # The newest ad that has a photo.
+          export AD=$(curl -s "https://bzwowgnodhctdygdbrip.supabase.co/rest/v1/listings?select=id,listing_images!inner(id)&status=eq.active&order=created_at.desc&limit=1" -H "apikey: $K" | jq -r '.[0].id')
+          echo "ad $AD"
+          npm i -s playwright@1.49 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          cat > shot.mjs <<'JS'
+          import { chromium } from 'playwright';
+          const S = 'https://qatatak.web.app';
+          const b = await chromium.launch();
+          const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, locale: 'ar-EG', isMobile: true, hasTouch: true });
+          const p = await c.newPage();
+          await p.addInitScript(() => { try { localStorage.setItem('flutter.no_track', 'true'); } catch (e) {} });
+          const wait = (ms) => p.waitForTimeout(ms);
+          const home = async () => { await p.goto(S + '/', { waitUntil: 'commit' }); await wait(11000); };
+          const shot = (n) => p.screenshot({ path: `shots/store/${n}.png` });
+          const tapShot = async (x, y, n, ms = 8000) => { await home(); await p.mouse.click(x, y); await wait(ms); await shot(n); };
+          await home(); await shot('01-home');
+          await tapShot(339, 730, '02-vehicles');
+          await tapShot(258, 730, '03-mobiles');
+          await tapShot(332, 618, '04-under');
+          await tapShot(225, 333, '05-rides');
+          await tapShot(285, 418, '06-help');
+          await tapShot(100, 418, '07-pets');
+          await tapShot(100, 498, '08-travel');
+          await tapShot(285, 498, '09-trips');
+          // Search with store price comparison.
+          await home(); await p.mouse.click(273, 800); await wait(3000);
+          await p.keyboard.type('ايفون 13'); await p.keyboard.press('Enter'); await wait(12000); await shot('10-search');
+          await p.goto(S + '/l/' + process.env.AD, { waitUntil: 'commit' }); await wait(10000); await shot('11-ad');
+          await b.close();
+          JS
+          mkdir -p shots/store && node shot.mjs && ls -la shots/store
+      - name: Save to the site-shots branch
+        run: |
+          cd shots && git init -q -b site-shots && git add . \
+            && git -c user.name=site-check -c user.email=actions@users.noreply.github.com commit -qm store \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" site-shots

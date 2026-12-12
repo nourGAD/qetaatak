@@ -1083,13 +1083,7 @@ const Map<String, Map<String, String>> _strings = {
   'invitesCount': {'ar': 'دعا {n} (كوده {c})', 'en': 'invited {n} (code {c})'},
   'invitedBy': {'ar': 'جه بدعوة من {n}', 'en': 'invited by {n}'},
   'inviteFriendsSub': {'ar': 'كود الدعوة بتاعك: {c} · اشترك بيه {n}', 'en': 'Your invite code: {c} · {n} joined'},
-  'inviteShareText': {'ar': 'صاحبك دعاك لقطعتك 🎁 أسهل طريقة تبيع وتشتري وتطلب أي حاجة في مصر ببلاش.
-نزّله من هنا والدعوة هتتسجّل لوحدها:
-{l}
-(ولو ما اتسجّلتش، كود الدعوة: {c})', 'en': 'Your friend invited you to Qetaatak 🎁 the easiest way to buy, sell and ask for anything in Egypt, free.
-Get it here and the invite is saved automatically:
-{l}
-(If not, the invite code is {c})'},
+  'inviteShareText': {'ar': 'صاحبك دعاك لقطعتك 🎁 أسهل طريقة تبيع وتشتري وتطلب أي حاجة في مصر ببلاش.\nنزّله من هنا والدعوة هتتسجّل لوحدها:\n{l}\n(ولو ما اتسجّلتش، كود الدعوة: {c})', 'en': 'Your friend invited you to Qetaatak 🎁 the easiest way to buy, sell and ask for anything in Egypt, free.\nGet it here and the invite is saved automatically:\n{l}\n(If not, the invite code is {c})'},
   'haveInviteCode': {'ar': 'عندك كود دعوة؟', 'en': 'Have an invite code?'},
   'inviteCodeHint': {'ar': 'اكتب الكود (6 حروف وأرقام)', 'en': 'Enter the code (6 characters)'},
   'inviteApplied': {'ar': 'تمام! اتسجلت بدعوة من {n}', 'en': 'Done! You joined with an invite from {n}'},
