@@ -187,8 +187,40 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       );
 }
 
+const String askPhoneTemplate =
+    'أهلاً {name} 👋\nعشان نقدر نوثّق حسابك ونفعّلك المتجر، محتاجين رقم الواتساب بتاعك.\nادخل: حسابي ← تعديل البيانات ← رقم الموبايل (واتساب) واكتبه، وابعتلنا هنا أول ما تخلص ✅\nالرقم مش بيظهر لحد غير لما إنت تختار.';
+
+/// Admin is verifying someone or opening their store, but they have no phone: offer to ask for their WhatsApp first.
+/// Returns true to go ahead anyway.
+Future<bool> askForPhoneFirst(BuildContext context, String userId, String? name) async {
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(ctx.tr('noPhoneTitle')),
+      content: Text(ctx.tr('noPhoneBody')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('cancel'))),
+        TextButton(onPressed: () => Navigator.pop(ctx, 'anyway'), child: Text(ctx.tr('activateAnyway'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, 'ask'), child: Text(ctx.tr('askForPhone'))),
+      ],
+    ),
+  );
+  if (choice == 'anyway') return true;
+  if (choice == 'ask') {
+    final first = (name ?? '').trim().split(RegExp(r'\s+')).first;
+    try {
+      await Repo.adminSupportSend(userId, askPhoneTemplate.replaceAll('{name}', first));
+      if (context.mounted) showSnack(context, context.tr('phoneAsked'));
+    } catch (e) {
+      if (context.mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    }
+  }
+  return false;
+}
+
 /// Ready-made messages for the admin. {name} and {code} are filled in; the admin can edit before sending.
 const List<(String, String)> supportTemplates = [
+  ('اطلب رقم الواتساب', askPhoneTemplate),
   (
     'شكر على التنزيل',
     'أهلاً {name} 👋\nشكراً إنك نزّلت قطعتك! إحنا فريق قطعتك، ولو احتجت أي حاجة أو عندك أي سؤال، ابعتلنا هنا في أي وقت وهنرد عليك.',

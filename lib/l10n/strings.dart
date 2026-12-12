@@ -1124,6 +1124,11 @@ const Map<String, Map<String, String>> _strings = {
   'welcomeAll': {'ar': 'ابعت رسايل الترحيب للمستخدمين القدام', 'en': 'Send welcome messages to existing users'},
   'welcomeAllConfirm': {'ar': 'هتتبعت رسايل الترحيب (الأقسام، المزايا، المهمة والنقط) لكل مستخدم ما وصلتلوش قبل كده. تكمل؟', 'en': 'The welcome messages will go to every user who has not had them. Continue?'},
   'welcomeAllDone': {'ar': 'اتبعتت لـ {n} مستخدم', 'en': 'Sent to {n} users'},
+  'noPhoneTitle': {'ar': 'مفيش رقم واتساب', 'en': 'No WhatsApp number'},
+  'noPhoneBody': {'ar': 'الشخص ده مسجّل من غير رقم. نبعتله رسالة من قطعتك يكتب رقم الواتساب الأول عشان نوثّقه؟', 'en': 'This person has no phone number. Send a message from Qetaatak asking for their WhatsApp first?'},
+  'askForPhone': {'ar': 'ابعتله يكتب الرقم', 'en': 'Ask for the number'},
+  'activateAnyway': {'ar': 'فعّل برضه', 'en': 'Go ahead anyway'},
+  'phoneAsked': {'ar': 'اتبعتله رسالة يكتب رقم الواتساب', 'en': 'Asked them for their WhatsApp number'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

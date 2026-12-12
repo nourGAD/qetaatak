@@ -418,6 +418,10 @@ class _Requests extends StatelessWidget {
                       if (status == 'pending') ...[
                         FilledButton.tonal(
                           onPressed: () async {
+                            if (!featured && phone == null) {
+                              final go = await askForPhoneFirst(context, '${r['user_id']}', r['user_name'] as String?);
+                              if (!go || !context.mounted) return;
+                            }
                             if (await _confirm(context, context.tr('activateConfirm'))) {
                               if (context.mounted) await _run(context, () => Repo.adminActivate(kind, id), reload);
                             }
@@ -750,6 +754,11 @@ class _UserCard extends StatelessWidget {
                   final ok = await _confirm(context, context.tr('makeAdminConfirm', args: {'n': '${u['email']}'}));
                   if (!ok) return;
                 }
+                if ((flag == 'verified' || flag == 'is_store') && v && u['phone'] == null) {
+                  final go = await askForPhoneFirst(context, id, u['name'] as String?);
+                  if (!go) return;
+                }
+                if (!context.mounted) return;
                 if (flag == 'is_banned' && v) {
                   final ok = await _confirm(context, context.tr('banConfirm', args: {'n': '${u['email']}'}));
                   if (!ok) return;
