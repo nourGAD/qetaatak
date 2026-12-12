@@ -218,3 +218,25 @@ class _Earn extends StatelessWidget {
         ]),
       );
 }
+
+/// Small rank badge next to a seller's name (nothing for new accounts).
+class RankBadge extends StatelessWidget {
+  final String userId;
+  const RankBadge({super.key, required this.userId});
+  @override
+  Widget build(BuildContext context) => FutureBuilder<int>(
+        future: Repo.publicPoints(userId),
+        builder: (context, snap) {
+          final pts = snap.data;
+          if (pts == null) return const SizedBox.shrink();
+          final r = rankFor(pts);
+          if (r.need == 0) return const SizedBox.shrink();
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(color: r.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+            child: Text('${r.emoji} ${context.tr(r.key)}',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: r.color)),
+          );
+        },
+      );
+}

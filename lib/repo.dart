@@ -680,6 +680,16 @@ class Repo {
       ((await db.rpc('admin_support_inbox')) as List).cast<Map<String, dynamic>>();
 
   // ---------- Points and rewards ----------
+  static final Map<String, Future<int>> _pointsCache = {};
+  static Future<int> publicPoints(String userId) => _pointsCache.putIfAbsent(userId, () async {
+        try {
+          return ((await db.rpc('public_points', params: {'p_user': userId})) as num?)?.toInt() ?? 0;
+        } catch (_) {
+          _pointsCache.remove(userId);
+          return 0;
+        }
+      });
+  static Future<void> adminSendWeeklyReport() => db.rpc('admin_send_weekly_report');
   static Future<Map<String, dynamic>> myPoints() async => Map<String, dynamic>.from((await db.rpc('my_points')) as Map);
   static Future<void> claimReward(String reward) => db.rpc('claim_reward', params: {'p_reward': reward});
   static Future<int> adminSendWelcomeAll() async => ((await db.rpc('admin_send_welcome_all')) as num).toInt();

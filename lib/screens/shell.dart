@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app_state.dart';
+import '../invites.dart';
 import '../l10n/strings.dart';
 import '../push.dart';
 import '../rate.dart';
 import '../update.dart';
+import '../widgets.dart';
 import '../repo.dart';
 import 'account_screen.dart';
 import 'auth_screen.dart';
@@ -54,9 +57,29 @@ class ShellState extends State<Shell> {
     _authSub = db.auth.onAuthStateChange.listen((e) {
       if (mounted) setState(() {});
       _touch();
-      if (e.event == AuthChangeEvent.signedIn) Push.register();
+      if (e.event == AuthChangeEvent.signedIn) {
+        Push.register();
+        _afterSignIn();
+      }
       Push.syncTopics();
     });
+  }
+
+  /// After sign-in: use a kept invite code, and tell Facebook about a brand-new account (once).
+  Future<void> _afterSignIn() async {
+    final name = await Invites.applyPending();
+    if (name != null && mounted) showSnack(context, context.tr('inviteApplied', args: {'n': name}));
+    final u = db.auth.currentUser;
+    if (u == null) return;
+    final created = DateTime.tryParse(u.createdAt);
+    if (created != null && DateTime.now().toUtc().difference(created.toUtc()) < const Duration(minutes: 30)) {
+      final p = await SharedPreferences.getInstance();
+      final key = 'fb_reg_${u.id}';
+      if (p.getBool(key) != true) {
+        await p.setBool(key, true);
+        NativeBridge.fbEvent('fb_mobile_complete_registration', {'fb_registration_method': u.appMetadata['provider'] ?? 'email'});
+      }
+    }
   }
 
   String? _lastLocale;

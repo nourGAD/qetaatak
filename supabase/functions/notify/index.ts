@@ -291,6 +291,44 @@ async function sendPush(userId: string, title: string, body: string, data: Recor
   return sent;
 }
 
+/** Friday email to the admin with the week's numbers. */
+async function weeklyReport(st: Record<string, unknown>) {
+  const n = (k: string) => esc(String(st[k] ?? 0));
+  const list = (k: string) => {
+    const rows = (st[k] as { name: string | null; n: number }[] | undefined) ?? [];
+    if (!rows.length) return "<p style='color:#888'>—</p>";
+    return "<ol>" + rows.map((r) => `<li>${esc(r.name ?? "—")} <b>(${r.n})</b></li>`).join("") + "</ol>";
+  };
+  const row = (label: string, k: string) =>
+    `<tr><td style="padding:6px 10px;border-bottom:1px solid #eee">${label}</td><td style="padding:6px 10px;border-bottom:1px solid #eee;font-weight:800">${n(k)}</td></tr>`;
+  const html = `<p>أرقام آخر 7 أيام في قطعتك:</p>
+    <table style="border-collapse:collapse;width:100%">
+      ${row("حسابات جديدة", "new_users")}
+      ${row("كل الحسابات", "users")}
+      ${row("أجهزة أندرويد جديدة", "android_new")}
+      ${row("أجهزة أندرويد نشطة", "android_active")}
+      ${row("زوار جدد للموقع", "web_new")}
+      ${row("منهم من فيسبوك", "web_facebook")}
+      ${row("مستخدمين نشطين", "active_users")}
+      ${row("إعلانات جديدة", "new_listings")}
+      ${row("إعلانات شغالة", "active_listings")}
+      ${row("رسايل بين الناس", "messages")}
+      ${row("رسايل لقطعتك", "support_in")}
+      ${row("اشتركوا بدعوة", "invites")}
+      ${row("طلبات مكافآت", "rewards")}
+      ${row("طلبات متجر", "store_requests")}
+      ${row("عمليات بحث", "searches")}
+    </table>
+    <h3>أكتر ناس دعوا أصحابهم</h3>${list("top_inviters")}
+    <h3>أكتر ناس نزّلوا إعلانات</h3>${list("top_posters")}
+    <h3>أكتر الأقسام</h3>${list("top_categories")}
+    <h3>أكتر حاجات اتدوّر عليها</h3>${list("top_searches")}`;
+  const ok = await sendEmail({ email: ADMIN_EMAIL, name: "Admin", locale: "ar" },
+    `📊 تقرير قطعتك الأسبوعي – ${n("new_users")} حساب جديد، ${n("new_listings")} إعلان`,
+    layout("ar", "التقرير الأسبوعي", html));
+  return { sent: ok ? 1 : 0 };
+}
+
 /** The admin wrote to a user as "قطعتك": push to the user. */
 async function supportToUser(messageId: number) {
   const { data: m } = await supabase.from("support_messages").select("id, user_id, body").eq("id", messageId).single();
@@ -609,6 +647,9 @@ Deno.serve(async (req) => {
         break;
       case "daily_tips":
         result = await dailyTips();
+        break;
+      case "weekly_report":
+        result = await weeklyReport(body.stats ?? {});
         break;
       case "support":
         result = await supportToUser(Number(body.message_id));

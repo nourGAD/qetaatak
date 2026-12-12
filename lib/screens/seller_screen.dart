@@ -9,6 +9,7 @@ import '../share.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'listing_screen.dart';
+import 'points_screen.dart';
 import 'shell.dart';
 
 /// A seller's public page: name, rating, store info, active listings and reviews.
@@ -166,6 +167,7 @@ class _SellerScreenState extends State<SellerScreen> {
                       const SizedBox(height: 4),
                       Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                         if (p.isStore) const StoreBadge(),
+                        RankBadge(userId: p.id),
                         if (p.ratingAvg != null)
                           StarRating(rating: p.ratingAvg!, count: p.ratingCount)
                         else

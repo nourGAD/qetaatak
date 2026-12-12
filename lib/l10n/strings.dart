@@ -1083,7 +1083,13 @@ const Map<String, Map<String, String>> _strings = {
   'invitesCount': {'ar': 'دعا {n} (كوده {c})', 'en': 'invited {n} (code {c})'},
   'invitedBy': {'ar': 'جه بدعوة من {n}', 'en': 'invited by {n}'},
   'inviteFriendsSub': {'ar': 'كود الدعوة بتاعك: {c} · اشترك بيه {n}', 'en': 'Your invite code: {c} · {n} joined'},
-  'inviteShareText': {'ar': 'نزّل قطعتك، أسهل طريقة تبيع وتشتري أي حاجة في مصر 🛒\nhttps://play.google.com/store/apps/details?id=com.Qetaatak\nوبعد التسجيل اكتب كود الدعوة بتاعي من "حسابي": {c}', 'en': 'Get Qetaatak, the easiest way to buy and sell anything in Egypt 🛒\nhttps://play.google.com/store/apps/details?id=com.Qetaatak\nAfter signing up, enter my invite code in "Account": {c}'},
+  'inviteShareText': {'ar': 'صاحبك دعاك لقطعتك 🎁 أسهل طريقة تبيع وتشتري وتطلب أي حاجة في مصر ببلاش.
+نزّله من هنا والدعوة هتتسجّل لوحدها:
+{l}
+(ولو ما اتسجّلتش، كود الدعوة: {c})', 'en': 'Your friend invited you to Qetaatak 🎁 the easiest way to buy, sell and ask for anything in Egypt, free.
+Get it here and the invite is saved automatically:
+{l}
+(If not, the invite code is {c})'},
   'haveInviteCode': {'ar': 'عندك كود دعوة؟', 'en': 'Have an invite code?'},
   'inviteCodeHint': {'ar': 'اكتب الكود (6 حروف وأرقام)', 'en': 'Enter the code (6 characters)'},
   'inviteApplied': {'ar': 'تمام! اتسجلت بدعوة من {n}', 'en': 'Done! You joined with an invite from {n}'},
@@ -1129,6 +1135,8 @@ const Map<String, Map<String, String>> _strings = {
   'askForPhone': {'ar': 'ابعتله يكتب الرقم', 'en': 'Ask for the number'},
   'activateAnyway': {'ar': 'فعّل برضه', 'en': 'Go ahead anyway'},
   'phoneAsked': {'ar': 'اتبعتله رسالة يكتب رقم الواتساب', 'en': 'Asked them for their WhatsApp number'},
+  'weeklyReportSent': {'ar': 'التقرير اتبعت على إيميل الأدمن', 'en': 'Report sent to the admin email'},
+  'sendReportNow': {'ar': 'ابعت التقرير الأسبوعي دلوقتي', 'en': 'Send the weekly report now'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

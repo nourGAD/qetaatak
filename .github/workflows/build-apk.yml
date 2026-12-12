@@ -73,25 +73,83 @@ jobs:
 
       # Android 15 draws apps edge to edge; do it on older Android too (Play's edge-to-edge check).
       - name: Edge-to-edge on every Android version
+        env:
+          FB_CLIENT_TOKEN: ${{ secrets.FB_CLIENT_TOKEN }}
         run: |
+          # MainActivity: edge to edge, plus a small channel the app uses for
+          #  - installReferrer: the Play Store referrer (invite links carry the invite code)
+          #  - fbEvent: Facebook app events (only when the Meta SDK is in the build)
           f=$(find android/app/src/main -name MainActivity.kt | head -1)
           pkg=$(sed -n 's/^package //p' "$f")
-          cat > "$f" <<KT
-          package $pkg
+          python3 - "$f" "$pkg" <<'PY'
+          import os, sys
+          path, pkg = sys.argv[1], sys.argv[2]
+          fb = bool(os.environ.get("FB_CLIENT_TOKEN"))
+          fb_body = """
+                          val name = call.argument<String>("name") ?: ""
+                          val params = call.argument<Map<String, Any?>>("params") ?: emptyMap()
+                          val b = Bundle()
+                          for ((k, v) in params) b.putString(k, v?.toString())
+                          try { com.facebook.appevents.AppEventsLogger.newLogger(this).logEvent(name, b) } catch (e: Exception) {}
+                          result.success(true)""" if fb else """
+                          result.success(false)"""
+          code = f"""package {pkg}
 
           import android.os.Bundle
           import androidx.core.view.WindowCompat
+          import com.android.installreferrer.api.InstallReferrerClient
+          import com.android.installreferrer.api.InstallReferrerStateListener
           import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
 
-          class MainActivity : FlutterActivity() {
-              override fun onCreate(savedInstanceState: Bundle?) {
+          class MainActivity : FlutterActivity() {{
+              override fun onCreate(savedInstanceState: Bundle?) {{
                   WindowCompat.setDecorFitsSystemWindows(window, false)
                   super.onCreate(savedInstanceState)
-              }
-          }
-          KT
-          sed -i 's/^          //' "$f"
-          printf '\ndependencies {\n    implementation("androidx.core:core-ktx:1.13.1")\n}\n' >> android/app/build.gradle.kts
+              }}
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qetaatak/native").setMethodCallHandler {{ call, result ->
+                      when (call.method) {{
+                          "installReferrer" -> {{
+                              val client = InstallReferrerClient.newBuilder(this).build()
+                              var done = false
+                              try {{
+                                  client.startConnection(object : InstallReferrerStateListener {{
+                                      override fun onInstallReferrerSetupFinished(code: Int) {{
+                                          if (done) return
+                                          done = true
+                                          var ref: String? = null
+                                          if (code == InstallReferrerClient.InstallReferrerResponse.OK) {{
+                                              try {{ ref = client.installReferrer.installReferrer }} catch (e: Exception) {{}}
+                                          }}
+                                          try {{ client.endConnection() }} catch (e: Exception) {{}}
+                                          runOnUiThread {{ result.success(ref) }}
+                                      }}
+                                      override fun onInstallReferrerServiceDisconnected() {{
+                                          if (done) return
+                                          done = true
+                                          runOnUiThread {{ result.success(null) }}
+                                      }}
+                                  }})
+                              }} catch (e: Exception) {{
+                                  if (!done) {{ done = true; result.success(null) }}
+                              }}
+                          }}
+                          "fbEvent" -> {{{fb_body}
+                          }}
+                          else -> result.notImplemented()
+                      }}
+                  }}
+              }}
+          }}
+          """
+          import textwrap
+          open(path, "w").write(textwrap.dedent(code))
+          PY
+          printf '\ndependencies {\n    implementation("androidx.core:core-ktx:1.13.1")\n    implementation("com.android.installreferrer:installreferrer:2.2")\n}\n' >> android/app/build.gradle.kts
           cat "$f"
 
       # Push notifications (Firebase) need Android 6+.

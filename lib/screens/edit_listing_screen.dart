@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../category_widgets.dart';
+import '../invites.dart';
 import '../config.dart';
 import '../details.dart';
 import '../l10n/strings.dart';
@@ -311,6 +312,9 @@ class _EditListingScreenState extends State<EditListingScreen> {
         },
         photos: _photos,
       );
+      if (widget.listingId == null) {
+        NativeBridge.fbEvent('PostListing', {'category_id': _categoryId, 'kind': Details.kindOf(_categoryId) ?? 'sell'});
+      }
       if (!mounted) return;
       if (!_isEdit && Repo.lastSavePending) {
         Repo.lastSavePending = false;

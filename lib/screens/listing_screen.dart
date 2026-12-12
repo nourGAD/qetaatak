@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'chat_screen.dart';
 import 'edit_listing_screen.dart';
+import 'points_screen.dart';
 import 'seller_screen.dart';
 import 'shell.dart';
 
@@ -459,6 +460,7 @@ class _ListingScreenState extends State<ListingScreen> {
                   ]),
                   subtitle: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     if (l.seller?.phoneVerified ?? false) const PhoneVerifiedBadge(),
+                    if (l.seller != null) RankBadge(userId: l.seller!.id),
                     if (l.seller?.ratingAvg != null)
                       StarRating(rating: l.seller!.ratingAvg!, count: l.seller!.ratingCount, size: 12),
                     if (l.seller?.city != null) Text(governorateName(context, l.seller!.city)),

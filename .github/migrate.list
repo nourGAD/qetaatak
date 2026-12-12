@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-042_welcome_points.sql
+043_followups_report_rank.sql

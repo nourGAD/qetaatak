@@ -10,6 +10,7 @@ import 'analytics.dart';
 import 'app_state.dart';
 import 'config.dart';
 import 'errors.dart';
+import 'invites.dart';
 import 'push.dart';
 import 'screens/listing_screen.dart';
 import 'screens/seller_screen.dart';
@@ -38,15 +39,23 @@ Future<void> main() async {
   runApp(AppState(controller: controller, child: const QetaatakApp()));
   Analytics.init(); // counts app opens / installs for the dashboard
   Push.init(); // Android only; does nothing on the website
+  Invites.checkReferrer().then((_) => Invites.applyPending()).catchError((_) => null);
   if (kIsWeb) {
+    Invites.capture(Uri.base);
     _openSharedLink(Uri.base);
   } else {
     // qatatak.web.app links open inside the app (Android App Links).
     final links = AppLinks();
     links.getInitialLink().then((u) {
-      if (u != null) _openSharedLink(u);
+      if (u != null) {
+        Invites.capture(u);
+        _openSharedLink(u);
+      }
     }).catchError((_) {});
-    links.uriLinkStream.listen(_openSharedLink, onError: (_) {});
+    links.uriLinkStream.listen((u) {
+      Invites.capture(u).then((_) => Invites.applyPending());
+      _openSharedLink(u);
+    }, onError: (_) {});
   }
 }
 

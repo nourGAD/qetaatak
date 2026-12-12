@@ -8,6 +8,10 @@
     ],
     "rewrites": [
       {
+        "source": "/i/**",
+        "destination": "/invite.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../external_links.dart';
+import '../invites.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
 import '../widgets.dart';
@@ -227,7 +228,7 @@ const List<(String, String)> supportTemplates = [
   ),
   (
     'عرض المتجر المجاني',
-    'أهلاً {name} 🎁\nعندنا عرض ليك: ادعي 3 من أصحابك يسجّلوا بكود الدعوة بتاعك ({code})، وانزل أول بوست في أي قسم (بيع أو طلب)، ونفعّلك متجر موثّق مجاناً وتبقى "شريك قطعتك" دايماً 🤝\nتابع المهمة من "حسابي ← نقاطي ورتبتي".',
+    'أهلاً {name} 🎁\nعندنا عرض ليك: ابعت لينك الدعوة بتاعك لـ 3 من أصحابك ({link}) أو خلّيهم يكتبوا كودك ({code})، وانزل أول بوست في أي قسم (بيع أو طلب)، ونفعّلك متجر موثّق مجاناً وتبقى "شريك قطعتك" دايماً 🤝\nتابع المهمة من "حسابي ← نقاطي ورتبتي".',
   ),
   (
     'مزايا الأبلكيشن',
@@ -306,7 +307,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
 
   String _fill(String t) {
     final first = (widget.name ?? '').trim().split(RegExp(r'\s+')).first;
-    return t.replaceAll('{name}', first).replaceAll('{code}', widget.inviteCode ?? '—').replaceAll('أهلاً  ', 'أهلاً ');
+    return t.replaceAll('{name}', first).replaceAll('{code}', widget.inviteCode ?? '—').replaceAll('{link}', widget.inviteCode == null ? '—' : Invites.link(widget.inviteCode!)).replaceAll('أهلاً  ', 'أهلاً ');
   }
 
   Future<void> _pickTemplate() async {
@@ -434,15 +435,31 @@ class _AdminSupportInboxState extends State<AdminSupportInbox> {
               label: Text(context.tr('welcomeAll')),
             ),
           );
+          final report = Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                try {
+                  await Repo.adminSendWeeklyReport();
+                  if (context.mounted) showSnack(context, context.tr('weeklyReportSent'));
+                } catch (e) {
+                  if (context.mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+                }
+              },
+              icon: const Icon(Icons.summarize_outlined),
+              label: Text(context.tr('sendReportNow')),
+            ),
+          );
+          final top = Column(children: [welcomeAll, report]);
           return RefreshIndicator(
             onRefresh: _reload,
             child: rows.isEmpty
-                ? ListView(children: [welcomeAll, EmptyState(icon: Icons.support_agent, text: context.tr('supportInboxEmpty'))])
+                ? ListView(children: [top, EmptyState(icon: Icons.support_agent, text: context.tr('supportInboxEmpty'))])
                 : ListView.separated(
                     itemCount: rows.length + 1,
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (_, j) {
-                      if (j == 0) return welcomeAll;
+                      if (j == 0) return top;
                       final r = rows[j - 1];
                       final unread = (r['unread'] as num?)?.toInt() ?? 0;
                       return ListTile(
@@ -543,7 +560,11 @@ class _InviteCardState extends State<InviteCard> {
         title: Text(context.tr('inviteFriends')),
         subtitle: Text(context.tr('inviteFriendsSub', args: {'c': code, 'n': '$count'})),
         trailing: const Icon(Icons.share_outlined),
-        onTap: () => Share.share(context.tr('inviteShareText', args: {'c': code}), subject: context.tr('appOfficialName')),
+        onTap: () {
+          Share.share(context.tr('inviteShareText', args: {'c': code, 'l': Invites.link(code)}),
+              subject: context.tr('appOfficialName'));
+          NativeBridge.fbEvent('fb_mobile_invite');
+        },
       ),
       if (i['used'] != true && i['can_use'] == true)
         ListTile(

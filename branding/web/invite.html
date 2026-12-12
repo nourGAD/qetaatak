@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>صاحبك دعاك لقطعتك | Qetaatak</title>
+<meta name="description" content="قطعتك — اشتري وبيع أي حاجة في مصر ببلاش">
+<meta property="og:title" content="صاحبك دعاك لقطعتك 🎁">
+<meta property="og:description" content="اشتري وبيع واطلب أي حاجة في مصر ببلاش. سجّل بالدعوة دي وساعد صاحبك ياخد متجر مجاني.">
+<meta property="og:image" content="https://qatatak.web.app/og.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.png">
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#F6F5F2;color:#222;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .card{background:#fff;max-width:420px;width:calc(100% - 32px);border-radius:22px;padding:28px 22px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+  img{width:96px;height:96px;border-radius:22px}
+  h1{font-size:24px;margin:14px 0 6px;color:#E8590C}
+  p{color:#555;line-height:1.7;margin:6px 0}
+  .code{display:inline-block;margin:10px 0;padding:8px 18px;border:2px dashed #E8590C;border-radius:12px;font-size:22px;font-weight:800;letter-spacing:3px;color:#222}
+  a.btn{display:block;margin:12px 0 0;padding:14px;border-radius:14px;text-decoration:none;font-weight:800;font-size:17px}
+  .play{background:#E8590C;color:#fff}
+  .web{background:#FFF0E6;color:#E8590C}
+  small{display:block;margin-top:14px;color:#888}
+</style>
+</head>
+<body>
+<div class="card">
+  <img src="/icons/Icon-192.png" alt="قطعتك">
+  <h1>صاحبك دعاك لقطعتك 🎁</h1>
+  <p>اشتري وبيع واطلب أي حاجة في مصر ببلاش: عربيات، موبايلات، عقارات، شغل، خدمات، رحلات وأكتر.</p>
+  <div class="code" id="code">—</div>
+  <p>الكود ده هيتسجّل لوحده لما تعمل حساب.</p>
+  <a class="btn play" id="play" href="https://play.google.com/store/apps/details?id=com.Qetaatak">نزّل الأبلكيشن من Google Play</a>
+  <a class="btn web" id="web" href="/">افتح قطعتك على الموقع</a>
+  <small>لو الكود ما اتسجّلش، اكتبه بنفسك من: حسابي ← عندك كود دعوة؟</small>
+</div>
+<script>
+  (function () {
+    var parts = location.pathname.split('/').filter(Boolean);
+    var code = (parts[1] || new URLSearchParams(location.search).get('invite') || '').toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) code = '';
+    if (code) {
+      document.getElementById('code').textContent = code;
+      try { localStorage.setItem('flutter.pending_invite', JSON.stringify(code)); } catch (e) {}
+      var ref = encodeURIComponent('utm_source=invite&utm_medium=friend&utm_campaign=invite&utm_content=' + code);
+      document.getElementById('play').href = 'https://play.google.com/store/apps/details?id=com.Qetaatak&referrer=' + ref;
+      document.getElementById('web').href = '/?invite=' + code;
+    } else {
+      document.getElementById('code').style.display = 'none';
+    }
+  })();
+</script>
+</body>
+</html>
