@@ -679,6 +679,11 @@ class Repo {
   static Future<List<Map<String, dynamic>>> adminSupportInbox() async =>
       ((await db.rpc('admin_support_inbox')) as List).cast<Map<String, dynamic>>();
 
+  // ---------- Points and rewards ----------
+  static Future<Map<String, dynamic>> myPoints() async => Map<String, dynamic>.from((await db.rpc('my_points')) as Map);
+  static Future<void> claimReward(String reward) => db.rpc('claim_reward', params: {'p_reward': reward});
+  static Future<int> adminSendWelcomeAll() async => ((await db.rpc('admin_send_welcome_all')) as num).toInt();
+
   // ---------- Invite codes ----------
   static Future<Map<String, dynamic>> myInvites() async =>
       Map<String, dynamic>.from((await db.rpc('my_invites')) as Map);

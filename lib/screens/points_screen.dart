@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+
+import '../l10n/strings.dart';
+import '../repo.dart';
+import '../widgets.dart';
+
+/// A rank: name key, points needed, reward key, colour, emoji.
+typedef Rank = ({String key, int need, String reward, Color color, String emoji});
+
+const List<Rank> ranks = [
+  (key: 'rankNew', need: 0, reward: '', color: Color(0xFF868E96), emoji: '🌱'),
+  (key: 'rankBronze', need: 100, reward: 'bronze', color: Color(0xFFB8732E), emoji: '🥉'),
+  (key: 'rankSilver', need: 300, reward: 'silver', color: Color(0xFF868E96), emoji: '🥈'),
+  (key: 'rankGold', need: 700, reward: 'gold', color: Color(0xFFF08C00), emoji: '🥇'),
+  (key: 'rankPartner', need: 1500, reward: 'partner', color: Color(0xFF1C7ED6), emoji: '💎'),
+];
+
+Rank rankFor(int points) => ranks.lastWhere((r) => points >= r.need);
+
+/// Points, rank, the starter mission and rewards to ask for.
+class PointsScreen extends StatefulWidget {
+  const PointsScreen({super.key});
+  @override
+  State<PointsScreen> createState() => _PointsScreenState();
+}
+
+class _PointsScreenState extends State<PointsScreen> {
+  Map<String, dynamic>? _p;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final p = await Repo.myPoints();
+      if (mounted) setState(() => _p = p);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _p = const {});
+        showSnack(context, context.tr(Repo.errorKey(e)));
+      }
+    }
+  }
+
+  Future<void> _claim(String reward) async {
+    setState(() => _busy = true);
+    try {
+      await Repo.claimReward(reward);
+      if (mounted) showSnack(context, context.tr('rewardRequested'));
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      final m = '$e';
+      showSnack(context, context.tr(m.contains('already') ? 'rewardAlready' : m.contains('not_yet') ? 'rewardNotYet' : Repo.errorKey(e)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _p;
+    if (p == null) {
+      return Scaffold(appBar: AppBar(title: Text(context.tr('myPoints'))), body: const Center(child: CircularProgressIndicator()));
+    }
+    final points = (p['points'] as num?)?.toInt() ?? 0;
+    final listings = (p['listings'] as num?)?.toInt() ?? 0;
+    final invites = (p['invites'] as num?)?.toInt() ?? 0;
+    final claimed = ((p['claimed'] as List?) ?? const []).map((e) => '$e').toSet();
+    final rank = rankFor(points);
+    final i = ranks.indexOf(rank);
+    final next = i + 1 < ranks.length ? ranks[i + 1] : null;
+    final progress = next == null ? 1.0 : ((points - rank.need) / (next.need - rank.need)).clamp(0.0, 1.0);
+    final starterDone = invites >= 3 && listings >= 1;
+
+    Widget claimButton(String reward, bool reached) {
+      if (claimed.contains(reward)) {
+        return Chip(label: Text(context.tr('rewardRequestedShort')), avatar: const Icon(Icons.check, size: 16));
+      }
+      return FilledButton.tonal(
+        onPressed: reached && !_busy ? () => _claim(reward) : null,
+        child: Text(context.tr('claimReward')),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('myPoints'))),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          // Rank card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [rank.color, rank.color.withValues(alpha: 0.7)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${rank.emoji} ${context.tr(rank.key)}',
+                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(context.tr('pointsCount', args: {'n': '$points'}),
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                    value: progress, minHeight: 8, backgroundColor: Colors.white24, color: Colors.white),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                next == null
+                    ? context.tr('topRank')
+                    : context.tr('toNextRank', args: {'n': '${next.need - points}', 'r': context.tr(next.key)}),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 16),
+
+          // Starter mission
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.tr('starterMission'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                const SizedBox(height: 4),
+                Text(context.tr('starterMissionSub'), style: TextStyle(color: Colors.grey.shade700, height: 1.5)),
+                const SizedBox(height: 8),
+                _Step(done: invites >= 3, text: context.tr('starterInvites', args: {'n': '${invites.clamp(0, 3)}'})),
+                _Step(done: listings >= 1, text: context.tr('starterPost')),
+                const SizedBox(height: 8),
+                Align(alignment: AlignmentDirectional.centerEnd, child: claimButton('starter', starterDone)),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // How to earn
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.tr('howToEarn'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                const SizedBox(height: 6),
+                _Earn(icon: Icons.post_add, text: context.tr('earnListing'), value: '+10', count: listings),
+                _Earn(icon: Icons.group_add_outlined, text: context.tr('earnInvite'), value: '+50', count: invites),
+                _Earn(
+                    icon: Icons.verified_user_outlined,
+                    text: context.tr('earnPhone'),
+                    value: '+20',
+                    count: p['phone_verified'] == true ? 1 : 0),
+                _Earn(
+                    icon: Icons.star_outline,
+                    text: context.tr('earnReview'),
+                    value: '+5',
+                    count: (p['reviews'] as num?)?.toInt() ?? 0),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // Rewards
+          Text(context.tr('ranksAndRewards'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          const SizedBox(height: 6),
+          for (final r in ranks.skip(1))
+            Card(
+              child: ListTile(
+                leading: Text(r.emoji, style: const TextStyle(fontSize: 28)),
+                title: Text('${context.tr(r.key)} · ${context.tr('pointsCount', args: {'n': '${r.need}'})}',
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(context.tr('reward_${r.reward}')),
+                trailing: claimButton(r.reward, points >= r.need),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Text(context.tr('rewardsNote'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  final bool done;
+  final String text;
+  const _Step({required this.done, required this.text});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(children: [
+          Icon(done ? Icons.check_circle : Icons.radio_button_unchecked,
+              color: done ? const Color(0xFF2B8A3E) : Colors.grey, size: 22),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: TextStyle(fontWeight: done ? FontWeight.w700 : FontWeight.w500))),
+        ]),
+      );
+}
+
+class _Earn extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final String value;
+  final int count;
+  const _Earn({required this.icon, required this.text, required this.value, required this.count});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Icon(icon, size: 20, color: const Color(0xFFE8590C)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text)),
+          Text('$value  ×$count', style: const TextStyle(fontWeight: FontWeight.w800)),
+        ]),
+      );
+}

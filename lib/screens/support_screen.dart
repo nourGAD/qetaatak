@@ -195,7 +195,7 @@ const List<(String, String)> supportTemplates = [
   ),
   (
     'عرض المتجر المجاني',
-    'أهلاً {name} 🎁\nعندنا عرض ليك: ابعت لصحابك الأبلكيشن، وخلّيهم يكتبوا كود الدعوة بتاعك ({code}) من "حسابي ← عندك كود دعوة؟".\n• صاحب واحد يشترك = نفعّلك المتجر شهر مجاناً\n• 5 أصحاب = نفعّلك المتجر 3 شهور مجاناً\nالمتجر بيخلّي إعلاناتك تظهر باسم محلك وبعلامة متجر موثّق.',
+    'أهلاً {name} 🎁\nعندنا عرض ليك: ادعي 3 من أصحابك يسجّلوا بكود الدعوة بتاعك ({code})، وانزل أول بوست في أي قسم (بيع أو طلب)، ونفعّلك متجر موثّق مجاناً وتبقى "شريك قطعتك" دايماً 🤝\nتابع المهمة من "حسابي ← نقاطي ورتبتي".',
   ),
   (
     'مزايا الأبلكيشن',
@@ -207,7 +207,7 @@ const List<(String, String)> supportTemplates = [
   ),
   (
     'طلب المتجر',
-    'أهلاً {name} 🏪\nوصلنا طلب اشتراك المتجر بتاعك، شكراً ليك! هنتواصل معاك بخصوص التفعيل. وعلى فكرة: لو دعيت أصحابك بكود الدعوة بتاعك ({code}) ممكن نفعّلهولك مجاناً.',
+    'أهلاً {name} 🏪\nوصلنا طلب اشتراك المتجر بتاعك، شكراً ليك! هنتواصل معاك بخصوص التفعيل. وعلى فكرة: لو دعيت أصحابك بكود الدعوة بتاعك ({code}) ممكن نفعّلهولك مجاناً: 3 أصحاب + أول بوست = متجر موثّق مجاناً.',
   ),
   (
     'نزّل أول إعلان',
@@ -375,15 +375,43 @@ class _AdminSupportInboxState extends State<AdminSupportInbox> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           final rows = snap.data ?? const [];
+          final welcomeAll = Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    content: Text(ctx.tr('welcomeAllConfirm')),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('cancel'))),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('confirm'))),
+                    ],
+                  ),
+                );
+                if (ok != true || !context.mounted) return;
+                try {
+                  final n = await Repo.adminSendWelcomeAll();
+                  if (context.mounted) showSnack(context, context.tr('welcomeAllDone', args: {'n': '$n'}));
+                  _reload();
+                } catch (e) {
+                  if (context.mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+                }
+              },
+              icon: const Icon(Icons.waving_hand_outlined),
+              label: Text(context.tr('welcomeAll')),
+            ),
+          );
           return RefreshIndicator(
             onRefresh: _reload,
             child: rows.isEmpty
-                ? ListView(children: [EmptyState(icon: Icons.support_agent, text: context.tr('supportInboxEmpty'))])
+                ? ListView(children: [welcomeAll, EmptyState(icon: Icons.support_agent, text: context.tr('supportInboxEmpty'))])
                 : ListView.separated(
-                    itemCount: rows.length,
+                    itemCount: rows.length + 1,
                     separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (_, i) {
-                      final r = rows[i];
+                    itemBuilder: (_, j) {
+                      if (j == 0) return welcomeAll;
+                      final r = rows[j - 1];
                       final unread = (r['unread'] as num?)?.toInt() ?? 0;
                       return ListTile(
                         leading: CircleAvatar(child: Text(_initial(r['name'] as String?))),

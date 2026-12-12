@@ -21,6 +21,7 @@ import 'listing_screen.dart';
 import 'seller_screen.dart';
 import 'shell.dart';
 import 'store_screen.dart';
+import 'points_screen.dart';
 import 'support_screen.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -209,6 +210,13 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
         const Divider(),
+        ListTile(
+          leading: const Icon(Icons.emoji_events_outlined, color: Color(0xFFF08C00)),
+          title: Text(context.tr('myPoints')),
+          subtitle: Text(context.tr('myPointsSub')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _push(const PointsScreen()),
+        ),
         const InviteCard(),
         ListTile(
           leading: const AppAvatar(size: 28),
