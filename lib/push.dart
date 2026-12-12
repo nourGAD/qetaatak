@@ -11,6 +11,7 @@ import 'repo.dart';
 import 'screens/admin_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/category_screen.dart';
+import 'screens/support_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/deals_screen.dart';
 import 'screens/edit_listing_screen.dart';
@@ -147,6 +148,14 @@ class Push {
         Shell.current?.openHome();
       case 'open':
         openScreen(nav, '${data['screen'] ?? 'home'}');
+      case 'support':
+        if (myId != null) nav.push(MaterialPageRoute(builder: (_) => const SupportChatScreen()));
+      case 'admin_support':
+        final uid = '${data['user_id'] ?? ''}';
+        if (uid.isNotEmpty) {
+          nav.push(MaterialPageRoute(
+              builder: (_) => AdminSupportScreen(userId: uid, name: '${data['name'] ?? ''}')));
+        }
       case 'admin_review':
         nav.push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 1)));
     }

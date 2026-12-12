@@ -665,6 +665,26 @@ class Repo {
   static Future<List<Map<String, dynamic>>> adminFindUsers(String query) async =>
       ((await db.rpc('admin_find_users', params: {'p_query': query.trim()})) as List).cast<Map<String, dynamic>>();
 
+  // ---------- Official chat with "قطعتك" ----------
+  static Future<List<Map<String, dynamic>>> supportThread() async =>
+      ((await db.from('support_messages').select().eq('user_id', myId!).order('created_at')) as List)
+          .cast<Map<String, dynamic>>();
+  static Future<void> supportSend(String body) => db.rpc('support_send', params: {'p_body': body});
+  static Future<void> supportMarkRead() => db.rpc('support_mark_read');
+  static Future<int> supportUnread() async => ((await db.rpc('support_unread')) as num?)?.toInt() ?? 0;
+  static Future<List<Map<String, dynamic>>> adminSupportThread(String userId) async =>
+      ((await db.rpc('admin_support_thread', params: {'p_user': userId})) as List).cast<Map<String, dynamic>>();
+  static Future<void> adminSupportSend(String userId, String body) =>
+      db.rpc('admin_support_send', params: {'p_user': userId, 'p_body': body});
+  static Future<List<Map<String, dynamic>>> adminSupportInbox() async =>
+      ((await db.rpc('admin_support_inbox')) as List).cast<Map<String, dynamic>>();
+
+  // ---------- Invite codes ----------
+  static Future<Map<String, dynamic>> myInvites() async =>
+      Map<String, dynamic>.from((await db.rpc('my_invites')) as Map);
+  static Future<String?> applyInviteCode(String code) async =>
+      (await db.rpc('apply_invite_code', params: {'p_code': code.trim()})) as String?;
+
   static Future<void> adminSetFlag(String userId, String flag, bool value) =>
       db.rpc('admin_set_flag', params: {'p_user': userId, 'p_flag': flag, 'p_value': value});
 

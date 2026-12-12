@@ -6,6 +6,7 @@ import '../repo.dart';
 import '../widgets.dart';
 import 'chat_screen.dart';
 import 'shell.dart';
+import 'support_screen.dart';
 
 class ChatsScreen extends StatefulWidget {
   const ChatsScreen({super.key});
@@ -38,7 +39,10 @@ class _ChatsScreenState extends State<ChatsScreen> {
               text: context.tr('loginToContinue'),
               action: FilledButton(onPressed: () => requireAuth(context), child: Text(context.tr('login'))),
             )
-          : FutureBuilder<List<Conversation>>(
+          : Column(children: [
+              const OfficialChatTile(),
+              const Divider(height: 1),
+              Expanded(child: FutureBuilder<List<Conversation>>(
               future: _future,
               builder: (context, snap) {
                 if (snap.connectionState != ConnectionState.done) {
@@ -84,7 +88,54 @@ class _ChatsScreenState extends State<ChatsScreen> {
                         ),
                 );
               },
-            ),
+            )),
+            ]),
     );
   }
+}
+
+/// Pinned at the top of the chats: the official "قطعتك" chat, with an unread count.
+class OfficialChatTile extends StatefulWidget {
+  const OfficialChatTile({super.key});
+  @override
+  State<OfficialChatTile> createState() => _OfficialChatTileState();
+}
+
+class _OfficialChatTileState extends State<OfficialChatTile> {
+  int _unread = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    try {
+      final n = await Repo.supportUnread();
+      if (mounted) setState(() => _unread = n);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: const AppAvatar(size: 52),
+        title: Row(children: [
+          Text(context.tr('appOfficialName'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(width: 4),
+          const Icon(Icons.verified, size: 16, color: Color(0xFF1C7ED6)),
+        ]),
+        subtitle: Text(context.tr(_unread > 0 ? 'officialNewMessage' : 'officialChatSub'),
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: _unread > 0 ? const TextStyle(fontWeight: FontWeight.w700) : null),
+        trailing: _unread > 0
+            ? CircleAvatar(radius: 11, backgroundColor: Colors.red,
+                child: Text('$_unread', style: const TextStyle(color: Colors.white, fontSize: 11)))
+            : null,
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SupportChatScreen()));
+          _check();
+        },
+      );
 }

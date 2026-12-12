@@ -291,6 +291,30 @@ async function sendPush(userId: string, title: string, body: string, data: Recor
   return sent;
 }
 
+/** The admin wrote to a user as "قطعتك": push to the user. */
+async function supportToUser(messageId: number) {
+  const { data: m } = await supabase.from("support_messages").select("id, user_id, body").eq("id", messageId).single();
+  if (!m) return { sent: 0 };
+  const { data: p } = await supabase.from("profiles").select("locale").eq("id", m.user_id).single();
+  const title = p?.locale === "en" ? "Qetaatak" : "قطعتك";
+  const sent = await sendPush(m.user_id, title, String(m.body).slice(0, 180), { type: "support" });
+  return { sent };
+}
+
+/** A user wrote back to "قطعتك": push to every admin. */
+async function supportToAdmins(messageId: number) {
+  const { data: m } = await supabase.from("support_messages").select("id, user_id, body").eq("id", messageId).single();
+  if (!m) return { sent: 0 };
+  const { data: p } = await supabase.from("profiles").select("name").eq("id", m.user_id).single();
+  const { data: admins } = await supabase.from("admins").select("user_id");
+  let sent = 0;
+  for (const a of admins ?? []) {
+    sent += await sendPush(a.user_id, `💬 ${p?.name ?? "مستخدم"} رد على قطعتك`, String(m.body).slice(0, 180),
+      { type: "admin_support", user_id: String(m.user_id), name: String(p?.name ?? "") });
+  }
+  return { sent };
+}
+
 /** Push to the other person in a chat when a message arrives. */
 async function newMessage(messageId: number) {
   const { data: m } = await supabase
@@ -585,6 +609,12 @@ Deno.serve(async (req) => {
         break;
       case "daily_tips":
         result = await dailyTips();
+        break;
+      case "support":
+        result = await supportToUser(Number(body.message_id));
+        break;
+      case "support_to_admin":
+        result = await supportToAdmins(Number(body.message_id));
         break;
       case "feature_request":
         result = await featureRequest(Number(body.request_id));

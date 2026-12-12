@@ -21,6 +21,7 @@ import 'listing_screen.dart';
 import 'seller_screen.dart';
 import 'shell.dart';
 import 'store_screen.dart';
+import 'support_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -208,6 +209,14 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
         const Divider(),
+        const InviteCard(),
+        ListTile(
+          leading: const AppAvatar(size: 28),
+          title: Text(context.tr('talkToApp')),
+          subtitle: Text(context.tr('officialChatSub')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _push(const SupportChatScreen()),
+        ),
         ListTile(
           leading: const Icon(Icons.directions_car_outlined, color: Color(0xFF1C7ED6)),
           title: Text(context.tr('myGarage')),

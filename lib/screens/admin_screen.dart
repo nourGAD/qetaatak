@@ -11,6 +11,8 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'listing_screen.dart';
 import 'seller_screen.dart';
+import 'support_screen.dart';
+import '../external_links.dart';
 
 /// Admin panel (only shown to admins; every action is checked again in the database).
 class AdminScreen extends StatelessWidget {
@@ -19,7 +21,7 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 12,
+        length: 13,
         initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
@@ -31,6 +33,7 @@ class AdminScreen extends StatelessWidget {
               Tab(text: context.tr('adminReports')),
               Tab(text: context.tr('adminListings')),
               Tab(text: context.tr('adminUsers')),
+              Tab(text: context.tr('adminSupportTab')),
               Tab(text: context.tr('adminBanners')),
               Tab(text: context.tr('coupons')),
               Tab(text: context.tr('adminTools')),
@@ -40,9 +43,9 @@ class AdminScreen extends StatelessWidget {
             ]),
           ),
           body: const TabBarView(
-              children: [_Stats(), _Review(), _Requests(), _Reports(), _Listings(), _Users(), _Banners(), _CouponsAdmin(), _Tools(),
+              children: [_Stats(), _Review(), _Requests(), _Reports(), _Listings(), _Users(), AdminSupportInbox(), _Banners(), _CouponsAdmin(), _Tools(),
                 _MetricPanel(title: 'adminQualityTab', keys: ['searches_today', 'searchers_today', 'online_searches_today', 'cached_searches', 'empty_searches', 'avg_results']),
-                _MetricPanel(title: 'adminActivityTab', keys: ['devices_today', 'opens_today', 'installs_today', 'installs_7d', 'devices_total', 'active_today', 'active_7d', 'users', 'new_users_7d', 'messages_7d']),
+                _MetricPanel(title: 'adminActivityTab', keys: ['devices_today', 'opens_today', 'installs_today', 'installs_7d', 'android_active_30d', 'devices_total', 'web_today', 'web_new_7d', 'web_facebook_7d', 'active_today', 'active_7d', 'users', 'new_users_7d', 'messages_7d']),
                 _MetricPanel(title: 'adminMarketTab', keys: ['listings_active', 'new_listings_7d', 'listings_sold', 'listings_removed', 'views_7d', 'featured_now', 'stores', 'pending_featured', 'pending_stores', 'listing_reports', 'user_reports']),
               ]),
         ),
@@ -437,6 +440,13 @@ class _Requests extends StatelessWidget {
                           onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
                           child: Text(context.tr('call')),
                         ),
+                      TextButton.icon(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => AdminSupportScreen(
+                                userId: '${r['user_id']}', name: r['user_name'] as String?, phone: phone))),
+                        icon: const Icon(Icons.forum_outlined, size: 18),
+                        label: Text(context.tr('messageAsApp')),
+                      ),
                     ]),
                   ]),
                 ),
@@ -764,8 +774,49 @@ class _UserCard extends StatelessWidget {
                 'n': '${u['listings'] ?? 0}',
                 'd': context.timeAgo(DateTime.parse(u['created_at'] as String)),
               }), style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+              Text(
+                [
+                  if (u['city'] != null) governorateName(context, '${u['city']}'),
+                  if (u['platform'] != null) '${u['platform']}',
+                  if (u['last_seen_at'] != null)
+                    context.tr('lastSeenAgo', args: {'t': context.timeAgo(DateTime.parse('${u['last_seen_at']}'))}),
+                  if (u['phone_verified'] == true) context.tr('phoneVerifiedShort'),
+                  context.tr('invitesCount', args: {'n': '${u['invites'] ?? 0}', 'c': '${u['invite_code'] ?? '—'}'}),
+                  if (u['invited_by'] != null) context.tr('invitedBy', args: {'n': '${u['invited_by']}'}),
+                ].join(' · '),
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              ),
             ]),
           ),
+          const SizedBox(height: 6),
+          Wrap(spacing: 4, children: [
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => AdminSupportScreen(
+                      userId: id,
+                      name: u['name'] as String?,
+                      phone: u['phone'] as String?,
+                      inviteCode: u['invite_code'] as String?))),
+              icon: const Icon(Icons.forum_outlined, size: 18),
+              label: Text(context.tr('messageAsApp')),
+            ),
+            if (u['phone'] != null) ...[
+              TextButton.icon(
+                onPressed: () {
+                  var d = '${u['phone']}'.replaceAll(RegExp(r'[^0-9]'), '');
+                  if (d.startsWith('0')) d = '2$d';
+                  openExternalLink(context, 'https://wa.me/$d');
+                },
+                icon: const Icon(Icons.chat_outlined, size: 18),
+                label: Text(context.tr('whatsapp')),
+              ),
+              TextButton.icon(
+                onPressed: () => launchUrl(Uri(scheme: 'tel', path: '${u['phone']}')),
+                icon: const Icon(Icons.call_outlined, size: 18),
+                label: Text(context.tr('call')),
+              ),
+            ],
+          ]),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, children: [
             flag('verified', 'verifiedFlag', Icons.verified, const Color(0xFF1C7ED6)),

@@ -1,0 +1,497 @@
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../external_links.dart';
+import '../l10n/strings.dart';
+import '../repo.dart';
+import '../widgets.dart';
+
+/// The app's own avatar: logo in a circle.
+class AppAvatar extends StatelessWidget {
+  final double size;
+  const AppAvatar({super.key, this.size = 40});
+  @override
+  Widget build(BuildContext context) => ClipOval(
+        child: Container(
+          width: size,
+          height: size,
+          color: Colors.white,
+          child: Image.asset('assets/brand/logo.png', fit: BoxFit.cover),
+        ),
+      );
+}
+
+/// "قطعتك" with the official check mark.
+class _OfficialTitle extends StatelessWidget {
+  const _OfficialTitle();
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        const AppAvatar(size: 34),
+        const SizedBox(width: 10),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(context.tr('appOfficialName'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            const SizedBox(width: 4),
+            const Icon(Icons.verified, size: 17, color: Color(0xFF1C7ED6)),
+          ]),
+          Text(context.tr('officialAccount'), style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+        ]),
+      ]);
+}
+
+/// One thread of messages between "قطعتك" and a user. [appSide]: bubbles from the app are on my side (admin view).
+class _Thread extends StatelessWidget {
+  final List<Map<String, dynamic>> messages;
+  final bool appSide;
+  final ScrollController controller;
+  const _Thread({required this.messages, required this.appSide, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    if (messages.isEmpty) {
+      return EmptyState(icon: Icons.support_agent, text: context.tr(appSide ? 'supportEmptyAdmin' : 'supportEmpty'));
+    }
+    return ListView.builder(
+      controller: controller,
+      reverse: true,
+      padding: const EdgeInsets.all(12),
+      itemCount: messages.length,
+      itemBuilder: (_, i) {
+        final m = messages[messages.length - 1 - i];
+        final fromApp = m['from_app'] == true;
+        final mine = fromApp == appSide;
+        return Align(
+          alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+            decoration: BoxDecoration(
+              color: mine ? const Color(0xFFFFE8D6) : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.black12),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SelectableText('${m['body']}', style: const TextStyle(height: 1.5)),
+              const SizedBox(height: 2),
+              Text(context.timeAgo(DateTime.parse('${m['created_at']}')),
+                  style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Composer extends StatelessWidget {
+  final TextEditingController controller;
+  final bool sending;
+  final VoidCallback onSend;
+  final Widget? leading;
+  const _Composer({required this.controller, required this.sending, required this.onSend, this.leading});
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            if (leading != null) leading!,
+            Expanded(
+              child: TextField(
+                controller: controller,
+                minLines: 1,
+                maxLines: 6,
+                maxLength: 3000,
+                decoration: InputDecoration(hintText: context.tr('typeMessage'), counterText: '', isDense: true),
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton.filled(
+              onPressed: sending ? null : onSend,
+              icon: sending
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.send),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// User side: chat with "قطعتك".
+class SupportChatScreen extends StatefulWidget {
+  const SupportChatScreen({super.key});
+  @override
+  State<SupportChatScreen> createState() => _SupportChatScreenState();
+}
+
+class _SupportChatScreenState extends State<SupportChatScreen> {
+  final _text = TextEditingController();
+  final _scroll = ScrollController();
+  List<Map<String, dynamic>>? _messages;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final m = await Repo.supportThread();
+      if (mounted) setState(() => _messages = m);
+      Repo.supportMarkRead().catchError((_) {});
+    } catch (_) {
+      if (mounted) setState(() => _messages = const []);
+    }
+  }
+
+  Future<void> _send() async {
+    final t = _text.text.trim();
+    if (t.isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      await Repo.supportSend(t);
+      _text.clear();
+      await _load();
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const _OfficialTitle()),
+        body: Column(children: [
+          Expanded(
+            child: _messages == null
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: _Thread(messages: _messages!, appSide: false, controller: _scroll),
+                  ),
+          ),
+          _Composer(controller: _text, sending: _sending, onSend: _send),
+        ]),
+      );
+}
+
+/// Ready-made messages for the admin. {name} and {code} are filled in; the admin can edit before sending.
+const List<(String, String)> supportTemplates = [
+  (
+    'شكر على التنزيل',
+    'أهلاً {name} 👋\nشكراً إنك نزّلت قطعتك! إحنا فريق قطعتك، ولو احتجت أي حاجة أو عندك أي سؤال، ابعتلنا هنا في أي وقت وهنرد عليك.',
+  ),
+  (
+    'عرض المتجر المجاني',
+    'أهلاً {name} 🎁\nعندنا عرض ليك: ابعت لصحابك الأبلكيشن، وخلّيهم يكتبوا كود الدعوة بتاعك ({code}) من "حسابي ← عندك كود دعوة؟".\n• صاحب واحد يشترك = نفعّلك المتجر شهر مجاناً\n• 5 أصحاب = نفعّلك المتجر 3 شهور مجاناً\nالمتجر بيخلّي إعلاناتك تظهر باسم محلك وبعلامة متجر موثّق.',
+  ),
+  (
+    'مزايا الأبلكيشن',
+    'أهلاً {name} ✨\nتعرف إن قطعتك فيه:\n• إعلانات مجانية في كل الأقسام (عربيات، عقارات، موبايلات، شغل، دروس، خدمات...)\n• بحث في المتاجر وقارن الأسعار في مكان واحد\n• مشاوير وتوصيل، ورعاية حيوانات، وساعدني في منطقتي\n• تنبيه أول ما حاجة بتدور عليها تنزل\n• شات مباشر مع البايع من غير ما تدي رقمك\nجرّب وقولنا رأيك!',
+  ),
+  (
+    'رأيك يهمنا',
+    'أهلاً {name} 🙏\nعايزين نعرف رأيك: إيه أكتر حاجة عجبتك في قطعتك؟ وإيه الحاجة الناقصة اللي تحب نضيفها؟ ردّك هنا بيفرق معانا جداً.',
+  ),
+  (
+    'طلب المتجر',
+    'أهلاً {name} 🏪\nوصلنا طلب اشتراك المتجر بتاعك، شكراً ليك! هنتواصل معاك بخصوص التفعيل. وعلى فكرة: لو دعيت أصحابك بكود الدعوة بتاعك ({code}) ممكن نفعّلهولك مجاناً.',
+  ),
+  (
+    'نزّل أول إعلان',
+    'أهلاً {name} 📸\nلسه ما نزّلتش إعلانات! عندك حاجة مش محتاجها؟ صوّرها ونزّلها في دقيقة من زرار "أضف إعلان"، والإعلان مجاني.',
+  ),
+];
+
+/// Admin side: talk to one user as "قطعتك".
+class AdminSupportScreen extends StatefulWidget {
+  final String userId;
+  final String? name;
+  final String? phone;
+  final String? inviteCode;
+  const AdminSupportScreen({super.key, required this.userId, this.name, this.phone, this.inviteCode});
+  @override
+  State<AdminSupportScreen> createState() => _AdminSupportScreenState();
+}
+
+class _AdminSupportScreenState extends State<AdminSupportScreen> {
+  final _text = TextEditingController();
+  final _scroll = ScrollController();
+  List<Map<String, dynamic>>? _messages;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final m = await Repo.adminSupportThread(widget.userId);
+      if (mounted) setState(() => _messages = m);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _messages = const []);
+        showSnack(context, context.tr(Repo.errorKey(e)));
+      }
+    }
+  }
+
+  Future<void> _send() async {
+    final t = _text.text.trim();
+    if (t.isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      await Repo.adminSupportSend(widget.userId, t);
+      _text.clear();
+      await _load();
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  String _fill(String t) {
+    final first = (widget.name ?? '').trim().split(RegExp(r'\s+')).first;
+    return t.replaceAll('{name}', first).replaceAll('{code}', widget.inviteCode ?? '—').replaceAll('أهلاً  ', 'أهلاً ');
+  }
+
+  Future<void> _pickTemplate() async {
+    final t = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          for (final (title, body) in supportTemplates)
+            ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(_fill(body), maxLines: 2, overflow: TextOverflow.ellipsis),
+              onTap: () => Navigator.pop(ctx, _fill(body)),
+            ),
+        ]),
+      ),
+    );
+    if (t != null) setState(() => _text.text = t);
+  }
+
+  String? get _waNumber {
+    final d = (widget.phone ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    if (d.isEmpty) return null;
+    if (d.startsWith('0')) return '2$d';
+    return d;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.name ?? '—', style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(context.tr('sendingAsApp'), style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+          ]),
+          actions: [
+            if (_waNumber != null)
+              IconButton(
+                tooltip: context.tr('whatsapp'),
+                onPressed: () => openExternalLink(context, 'https://wa.me/$_waNumber'),
+                icon: const Icon(Icons.chat_outlined, color: Color(0xFF2B8A3E)),
+              ),
+            if (widget.phone != null)
+              IconButton(
+                tooltip: context.tr('call'),
+                onPressed: () => launchUrl(Uri(scheme: 'tel', path: widget.phone)),
+                icon: const Icon(Icons.call_outlined),
+              ),
+          ],
+        ),
+        body: Column(children: [
+          Expanded(
+            child: _messages == null
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: _Thread(messages: _messages!, appSide: true, controller: _scroll),
+                  ),
+          ),
+          _Composer(
+            controller: _text,
+            sending: _sending,
+            onSend: _send,
+            leading: IconButton(
+              tooltip: context.tr('templates'),
+              onPressed: _pickTemplate,
+              icon: const Icon(Icons.post_add),
+            ),
+          ),
+        ]),
+      );
+}
+
+String _initial(String? name) {
+  final n = (name ?? '').trim();
+  return n.isEmpty ? '?' : n.substring(0, 1);
+}
+
+/// Admin: every conversation with "قطعتك", newest first, unread on top.
+class AdminSupportInbox extends StatefulWidget {
+  const AdminSupportInbox({super.key});
+  @override
+  State<AdminSupportInbox> createState() => _AdminSupportInboxState();
+}
+
+class _AdminSupportInboxState extends State<AdminSupportInbox> {
+  late Future<List<Map<String, dynamic>>> _f = Repo.adminSupportInbox();
+
+  Future<void> _reload() async {
+    final f = Repo.adminSupportInbox();
+    setState(() => _f = f);
+    await f;
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _f,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+          final rows = snap.data ?? const [];
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: rows.isEmpty
+                ? ListView(children: [EmptyState(icon: Icons.support_agent, text: context.tr('supportInboxEmpty'))])
+                : ListView.separated(
+                    itemCount: rows.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final r = rows[i];
+                      final unread = (r['unread'] as num?)?.toInt() ?? 0;
+                      return ListTile(
+                        leading: CircleAvatar(child: Text(_initial(r['name'] as String?))),
+                        title: Text('${r['name'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text('${r['last_from_app'] == true ? '${context.tr('you')}: ' : ''}${r['last_body']}',
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        trailing: unread > 0
+                            ? CircleAvatar(radius: 11, backgroundColor: Colors.red,
+                                child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11)))
+                            : Text(context.timeAgo(DateTime.parse('${r['last_at']}')),
+                                style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                        onTap: () async {
+                          await Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => AdminSupportScreen(
+                                  userId: '${r['user_id']}', name: r['name'] as String?, phone: r['phone'] as String?)));
+                          _reload();
+                        },
+                      );
+                    },
+                  ),
+          );
+        },
+      );
+}
+
+/// Account page: my invite code (share it), how many joined with it, and entering a friend's code.
+class InviteCard extends StatefulWidget {
+  const InviteCard({super.key});
+  @override
+  State<InviteCard> createState() => _InviteCardState();
+}
+
+class _InviteCardState extends State<InviteCard> {
+  Map<String, dynamic>? _info;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final i = await Repo.myInvites();
+      if (mounted) setState(() => _info = i);
+    } catch (_) {}
+  }
+
+  Future<void> _enterCode() async {
+    final c = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('haveInviteCode')),
+        content: TextField(
+          controller: c,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(hintText: ctx.tr('inviteCodeHint')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(ctx.tr('confirm'))),
+        ],
+      ),
+    );
+    c.dispose();
+    if (code == null || code.trim().isEmpty || !mounted) return;
+    try {
+      final name = await Repo.applyInviteCode(code);
+      if (mounted) showSnack(context, context.tr('inviteApplied', args: {'n': name ?? ''}));
+      _load();
+    } catch (e) {
+      if (!mounted) return;
+      final m = '$e';
+      final key = m.contains('bad_code')
+          ? 'inviteBadCode'
+          : m.contains('own_code')
+              ? 'inviteOwnCode'
+              : m.contains('already')
+                  ? 'inviteAlready'
+                  : m.contains('too_late')
+                      ? 'inviteTooLate'
+                      : Repo.errorKey(e);
+      showSnack(context, context.tr(key));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i = _info;
+    if (i == null || i['code'] == null) return const SizedBox.shrink();
+    final code = '${i['code']}';
+    final count = (i['count'] as num?)?.toInt() ?? 0;
+    return Column(children: [
+      ListTile(
+        leading: const Icon(Icons.card_giftcard, color: Color(0xFFE8590C)),
+        title: Text(context.tr('inviteFriends')),
+        subtitle: Text(context.tr('inviteFriendsSub', args: {'c': code, 'n': '$count'})),
+        trailing: const Icon(Icons.share_outlined),
+        onTap: () => Share.share(context.tr('inviteShareText', args: {'c': code}), subject: context.tr('appOfficialName')),
+      ),
+      if (i['used'] != true && i['can_use'] == true)
+        ListTile(
+          leading: const Icon(Icons.redeem_outlined),
+          title: Text(context.tr('haveInviteCode')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _enterCode,
+        ),
+    ]);
+  }
+}
