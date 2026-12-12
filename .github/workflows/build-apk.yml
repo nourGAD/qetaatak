@@ -45,6 +45,32 @@ jobs:
           sed -i -E 's/applicationId = "[^"]+"/applicationId = "com.Qetaatak"/' android/app/build.gradle.kts
           grep -n 'applicationId' android/app/build.gradle.kts
 
+      # Meta (Facebook) SDK, measurement only: counts installs and app opens that come from Facebook ads.
+      # Added only when the FB_CLIENT_TOKEN secret exists (without a token the SDK would stop the app).
+      - name: Meta SDK (app install measurement)
+        env:
+          FB_APP_ID: '1847581309590290'
+          FB_CLIENT_TOKEN: ${{ secrets.FB_CLIENT_TOKEN }}
+        run: |
+          if [ -z "$FB_CLIENT_TOKEN" ]; then echo "No FB_CLIENT_TOKEN secret: building without the Meta SDK"; exit 0; fi
+          printf '\ndependencies {\n    implementation("com.facebook.android:facebook-core:19.0.1")\n}\n' >> android/app/build.gradle.kts
+          mkdir -p android/app/src/main/res/values
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="facebook_app_id" translatable="false">%s</string>\n    <string name="facebook_client_token" translatable="false">%s</string>\n</resources>\n' \
+            "$FB_APP_ID" "$FB_CLIENT_TOKEN" > android/app/src/main/res/values/facebook.xml
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          meta = '''        <meta-data android:name="com.facebook.sdk.ApplicationId" android:value="@string/facebook_app_id" />
+                  <meta-data android:name="com.facebook.sdk.ClientToken" android:value="@string/facebook_client_token" />
+                  <meta-data android:name="com.facebook.sdk.AutoInitEnabled" android:value="true" />
+                  <meta-data android:name="com.facebook.sdk.AutoLogAppEventsEnabled" android:value="true" />
+                  <meta-data android:name="com.facebook.sdk.AdvertiserIDCollectionEnabled" android:value="true" />
+              </application>'''
+          assert '</application>' in s and 'com.facebook.sdk' not in s
+          open(p, 'w').write(s.replace('    </application>', meta, 1))
+          PY
+          grep -n 'com.facebook' android/app/src/main/AndroidManifest.xml android/app/build.gradle.kts
+
       # Android 15 draws apps edge to edge; do it on older Android too (Play's edge-to-edge check).
       - name: Edge-to-edge on every Android version
         run: |
