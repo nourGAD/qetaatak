@@ -82,7 +82,7 @@ class CouponCard extends StatelessWidget {
     final (bg, fg) = storeColors(c.store);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -101,7 +101,7 @@ class CouponCard extends StatelessWidget {
                 Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 if (c.expiresAt != null)
                   Text(context.tr('validUntil', args: {'d': MaterialLocalizations.of(context).formatMediumDate(c.expiresAt!.toLocal())}),
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   if (c.code != null && c.code!.isNotEmpty)
@@ -224,7 +224,7 @@ class _StoreDealsState extends State<_StoreDeals> {
           ),
           const SizedBox(height: 6),
           Text(context.tr('autoDealAffiliateNotice'), style: Theme.of(context).textTheme.bodySmall),
-          Text(context.tr('dealsFrom'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+          Text(context.tr('dealsFrom'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),
           if (_loading)
             const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))

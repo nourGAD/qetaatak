@@ -130,7 +130,7 @@ class _PointsScreenState extends State<PointsScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(context.tr('starterMission'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                 const SizedBox(height: 4),
-                Text(context.tr('starterMissionSub'), style: TextStyle(color: Colors.grey.shade700, height: 1.5)),
+                Text(context.tr('starterMissionSub'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5)),
                 const SizedBox(height: 8),
                 _Step(done: invites >= 3, text: context.tr('starterInvites', args: {'n': '${invites.clamp(0, 3)}'})),
                 _Step(done: listings >= 1, text: context.tr('starterPost')),
@@ -177,7 +177,7 @@ class _PointsScreenState extends State<PointsScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(context.tr('followForPoints'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                 const SizedBox(height: 4),
-                Text(context.tr('followForPointsSub'), style: TextStyle(color: Colors.grey.shade700)),
+                Text(context.tr('followForPointsSub'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 8),
                 for (final (platform, label, icon, color, url) in [
                   ('facebook', 'Facebook', Icons.facebook, const Color(0xFF1877F2), Contacts.facebook),
@@ -217,7 +217,7 @@ class _PointsScreenState extends State<PointsScreen> {
                       Text('${context.tr(r.key)} · ${context.tr('pointsCount', args: {'n': '${r.need}'})}',
                           style: const TextStyle(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
-                      Text(context.tr('reward_${r.reward}'), style: TextStyle(color: Colors.grey.shade700)),
+                      Text(context.tr('reward_${r.reward}'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       const SizedBox(height: 8),
                       Align(alignment: AlignmentDirectional.centerEnd, child: claimButton(r.reward, points >= r.need)),
                     ]),
@@ -226,7 +226,7 @@ class _PointsScreenState extends State<PointsScreen> {
               ),
             ),
           const SizedBox(height: 8),
-          Text(context.tr('rewardsNote'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+          Text(context.tr('rewardsNote'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ]),
       ),
     );

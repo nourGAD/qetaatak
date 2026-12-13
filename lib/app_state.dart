@@ -6,9 +6,20 @@ class AppController extends ChangeNotifier {
   static const _key = 'locale';
   Locale _locale = const Locale('ar');
   Locale get locale => _locale;
+  ThemeMode _themeMode = ThemeMode.light;
+  ThemeMode get themeMode => _themeMode;
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (mode == _themeMode) return;
+    _themeMode = mode;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('theme_mode', mode.name);
+  }
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
+    _themeMode = ThemeMode.values.firstWhere((m) => m.name == prefs.getString('theme_mode'), orElse: () => ThemeMode.light);
     final code = prefs.getString(_key);
     if (code == 'ar' || code == 'en') {
       _locale = Locale(code!);

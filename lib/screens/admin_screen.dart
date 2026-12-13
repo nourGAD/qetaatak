@@ -22,7 +22,7 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 14,
+        length: 15,
         initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
@@ -42,6 +42,7 @@ class AdminScreen extends StatelessWidget {
               Tab(text: context.tr('adminActivityTab')),
               Tab(text: context.tr('adminMarketTab')),
               Tab(text: context.tr('adminAutoDealsTab')),
+              Tab(text: context.tr('adminRevenue')),
             ]),
           ),
           body: const TabBarView(
@@ -50,6 +51,7 @@ class AdminScreen extends StatelessWidget {
                 _MetricPanel(title: 'adminActivityTab', keys: ['devices_today', 'opens_today', 'installs_today', 'installs_7d', 'android_active_30d', 'devices_total', 'web_today', 'web_new_7d', 'web_facebook_7d', 'active_today', 'active_7d', 'users', 'new_users_7d', 'messages_7d']),
                 _MetricPanel(title: 'adminMarketTab', keys: ['listings_active', 'new_listings_7d', 'listings_sold', 'listings_removed', 'views_7d', 'featured_now', 'stores', 'pending_featured', 'pending_stores', 'listing_reports', 'user_reports']),
                 _AutoDealsAdmin(),
+                _RevenueAdmin(),
               ]),
         ),
       );
@@ -118,6 +120,106 @@ Future<bool> _confirm(BuildContext context, String text) async =>
     true;
 
 // ---------------------------------------------------------------------------
+
+/// Admin-only record of confirmed money received, independent of activation.
+class _RevenueAdmin extends StatelessWidget {
+  const _RevenueAdmin();
+  static const kinds = ['store','featured','banner','affiliate'];
+
+  Future<void> _add(BuildContext context, VoidCallback reload) async {
+    final result = await showDialog<(String, num, String)>(context: context,
+        builder: (_) => const _RevenueEntryDialog());
+    if (result == null || !context.mounted) return;
+    await _run(context, () => Repo.adminRecordRevenue(result.$1, result.$2, result.$3), reload);
+  }
+
+  @override
+  Widget build(BuildContext context) => _Loader<Map<String, dynamic>>(
+    load: Repo.adminRevenue,
+    builder: (context, stats, reload) {
+      final byKind = stats['by_kind'] as Map? ?? {};
+      final entries = (stats['entries'] as List? ?? []).cast<Map>();
+      return ListView(physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16), children: [
+          Text(context.tr('revenueHint')),
+          const SizedBox(height: 12),
+          Card(child: Column(children: [
+            ListTile(title: Text(context.tr('revenueRecorded')),
+              trailing: Text(formatPrice(context, (stats['total'] as num?) ?? 0))),
+            ListTile(title: Text(context.tr('revenueMonth')),
+              trailing: Text(formatPrice(context, (stats['month'] as num?) ?? 0))),
+          ])),
+          const SizedBox(height: 12),
+          Card(child: Column(children: [
+            for (final kind in kinds)
+              ListTile(title: Text(context.tr('revenue_$kind')),
+                trailing: Text(formatPrice(context, (byKind[kind] as num?) ?? 0))),
+          ])),
+          const SizedBox(height: 12),
+          FilledButton.icon(onPressed: () => _add(context, reload),
+            icon: const Icon(Icons.add), label: Text(context.tr('revenueAdd'))),
+          const SizedBox(height: 12),
+          for (final entry in entries)
+            Card(child: ListTile(
+              title: Text('${context.tr("revenue_${entry['kind']}")} · ${formatPrice(context, (entry['amount'] as num?) ?? 0)}'),
+              subtitle: Text('${entry['reference']} · ${entry['created_at']}'),
+              trailing: entry['voided_at'] != null ? Text(context.tr('revenueVoided')) :
+                IconButton(tooltip: context.tr('revenueVoid'), icon: const Icon(Icons.cancel_outlined),
+                  onPressed: () async {
+                    if (await _confirm(context, context.tr('revenueVoidConfirm')) && context.mounted) {
+                      await _run(context, () => Repo.adminVoidRevenue((entry['id'] as num).toInt()), reload);
+                    }
+                  }),
+            )),
+        ]);
+    },
+  );
+}
+
+class _RevenueEntryDialog extends StatefulWidget {
+  const _RevenueEntryDialog();
+  @override
+  State<_RevenueEntryDialog> createState() => _RevenueEntryDialogState();
+}
+
+class _RevenueEntryDialogState extends State<_RevenueEntryDialog> {
+  final amount = TextEditingController();
+  final reference = TextEditingController();
+  String kind = 'store';
+  bool confirmed = false;
+  @override
+  void dispose() {
+    amount.dispose();
+    reference.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(context.tr('revenueAdd')),
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      DropdownButton<String>(isExpanded: true, value: kind,
+        items: [for (final k in _RevenueAdmin.kinds) DropdownMenuItem(value: k, child: Text(context.tr('revenue_$k')))],
+        onChanged: (v) { if (v != null) setState(() => kind = v); }),
+      TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(labelText: context.tr('revenueAmount'))),
+      const SizedBox(height: 8),
+      TextField(controller: reference, maxLength: 100,
+        decoration: InputDecoration(labelText: context.tr('revenueReference'))),
+      CheckboxListTile(value: confirmed, onChanged: (v) => setState(() => confirmed = v ?? false),
+        title: Text(context.tr('revenueConfirm'))),
+    ])),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('cancel'))),
+      FilledButton(onPressed: !confirmed ? null : () {
+        final n = num.tryParse(westernDigits(amount.text).replaceAll('٫', '.').trim());
+        if (n == null || !n.isFinite || n < 0.01 || n > 10000000 || reference.text.trim().length < 3) {
+          showSnack(context, context.tr('revenueInvalid')); return;
+        }
+        Navigator.pop(context, (kind, n, reference.text.trim()));
+      }, child: Text(context.tr('saveChanges'))),
+    ],
+  );
+}
 
 class _AutoDealsAdmin extends StatelessWidget {
   const _AutoDealsAdmin();
@@ -271,7 +373,7 @@ class _Stats extends StatelessWidget {
                   final (key, icon) = _items[i];
                   return Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(14)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Icon(icon, size: 18, color: AppColors.primary),
@@ -280,7 +382,7 @@ class _Stats extends StatelessWidget {
                           child: Text(context.tr('st_$key'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         ),
                       ]),
                       const Spacer(),
@@ -295,12 +397,12 @@ class _Stats extends StatelessWidget {
               child: Container(
                 margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(14)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(context.tr('topSearchesToday'), style: const TextStyle(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   if (searches.isEmpty)
-                    Text(context.tr('noSearchesYet'), style: TextStyle(color: Colors.grey.shade600, fontSize: 13))
+                    Text(context.tr('noSearchesYet'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13))
                   else
                     Wrap(spacing: 6, runSpacing: 6, children: [
                       for (final t in searches)
@@ -310,7 +412,7 @@ class _Stats extends StatelessWidget {
                         ),
                     ]),
                   const SizedBox(height: 8),
-                  Text(context.tr('installsNote'), style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                  Text(context.tr('installsNote'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
                 ]),
               ),
             ),
@@ -319,7 +421,7 @@ class _Stats extends StatelessWidget {
                 child: Container(
                   margin: const EdgeInsets.fromLTRB(12, 0, 12, 24),
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(14)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(context.tr('topCategories'), style: const TextStyle(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 10),
@@ -373,7 +475,7 @@ class _DailyChartState extends State<_DailyChart> {
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
@@ -398,7 +500,7 @@ class _DailyChartState extends State<_DailyChart> {
                     message: '${widget.rows[i]['day']}: ${vals[i]}',
                     child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                       if (vals[i] > 0)
-                        Text('${vals[i]}', style: TextStyle(fontSize: 9, color: Colors.grey.shade700)),
+                        Text('${vals[i]}', style: TextStyle(fontSize: 9, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       Container(
                         margin: const EdgeInsets.symmetric(horizontal: 2),
                         height: 110 * vals[i] / maxV + 2,
@@ -467,9 +569,9 @@ class _Requests extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text('${r['detail'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
                     Text('${r['user_name'] ?? '—'} · ${r['user_email'] ?? ''}${phone == null ? '' : ' · $phone'}',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     Text(context.timeAgo(DateTime.parse(r['created_at'] as String)),
-                        style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 6),
                     Wrap(spacing: 8, runSpacing: 4, children: [
                       if (status == 'pending') ...[
@@ -573,7 +675,7 @@ class _Reports extends StatelessWidget {
                     ],
                     Text('${context.tr('reportedBy')} ${r['reporter_email'] ?? ''} · '
                         '${context.timeAgo(DateTime.parse(r['created_at'] as String))}',
-                        style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 6),
                     Wrap(spacing: 8, runSpacing: 4, children: [
                       TextButton(
@@ -688,7 +790,7 @@ class _ListingsState extends State<_Listings> {
                                 if (reports > 0)
                                   Text('🚩 $reports', style: const TextStyle(fontSize: 12, color: Colors.red)),
                                 Text('👁 ${r['views']} · ${context.timeAgo(DateTime.parse(r['created_at'] as String))}',
-                                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                               ]),
                               if (status == 'removed' && r['removed_reason'] != null)
                                 Text('${r['removed_reason']}', maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -775,7 +877,7 @@ class _UsersState extends State<_Users> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(context.tr('addAdminHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+          child: Text(context.tr('addAdminHint'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ),
         Expanded(
           child: _Loader<List<Map<String, dynamic>>>(
@@ -843,11 +945,11 @@ class _UserCard extends StatelessWidget {
               Text('${u['name'] ?? '—'}${me ? '  (${context.tr('you')})' : ''}',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
               Text('${u['email'] ?? ''}${u['phone'] == null ? '' : ' · ${u['phone']}'}',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               Text(context.tr('userMeta', args: {
                 'n': '${u['listings'] ?? 0}',
                 'd': context.timeAgo(DateTime.parse(u['created_at'] as String)),
-              }), style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+              }), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               Text(
                 [
                   if (u['country'] != null) countryLabel('${u['country']}'),
@@ -860,7 +962,7 @@ class _UserCard extends StatelessWidget {
                   context.tr('invitesCount', args: {'n': '${u['invites'] ?? 0}', 'c': '${u['invite_code'] ?? '—'}'}),
                   if (u['invited_by'] != null) context.tr('invitedBy', args: {'n': '${u['invited_by']}'}),
                 ].join(' · '),
-                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ]),
           ),
@@ -970,7 +1072,7 @@ class _ToolsState extends State<_Tools> {
   Widget _card(String title, IconData icon, List<Widget> children) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(14)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Icon(icon, color: AppColors.primary),
@@ -985,7 +1087,7 @@ class _ToolsState extends State<_Tools> {
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
         _card(context.tr('broadcast'), Icons.campaign_outlined, [
-          Text(context.tr('broadcastHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+          Text(context.tr('broadcastHint'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),
           TextField(controller: _title, maxLength: 80, decoration: InputDecoration(labelText: context.tr('notifTitle'))),
           TextField(
@@ -1014,7 +1116,7 @@ class _ToolsState extends State<_Tools> {
         _card(context.tr('waVerifyNumber'), Icons.verified_user_outlined, const [_WhatsappSetting()]),
         _card(context.tr('dailyPushes'), Icons.notifications_active_outlined, const [_DailyPushes()]),
         _card(context.tr('blockedWords'), Icons.block, [
-          Text(context.tr('blockedWordsHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+          Text(context.tr('blockedWordsHint'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: TextField(controller: _word, decoration: InputDecoration(hintText: context.tr('addWord')))),
@@ -1118,7 +1220,7 @@ class _BannersState extends State<_Banners> {
                               Text(b.title ?? '—', style: const TextStyle(fontWeight: FontWeight.w800)),
                               Text('👁 ${b.views} · 👆 ${b.clicks} · $ctr%'
                                   '${b.endsAt == null ? '' : ' · ${context.tr('until')} ${MaterialLocalizations.of(context).formatShortDate(b.endsAt!.toLocal())}'}',
-                                  style: TextStyle(fontSize: 12, color: expired ? Colors.red : Colors.grey.shade700)),
+                                  style: TextStyle(fontSize: 12, color: expired ? Colors.red : Theme.of(context).colorScheme.onSurfaceVariant)),
                             ]),
                           ),
                           Switch(
@@ -1217,7 +1319,7 @@ class _BannerEditorState extends State<_BannerEditor> {
             Text(context.tr(widget.banner == null ? 'addBanner' : 'editBanner'),
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
-            Text(context.tr('bannerSizeHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+            Text(context.tr('bannerSizeHint'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 10),
             InkWell(
               onTap: _busy ? null : _pick,
@@ -1527,7 +1629,7 @@ class _DailyPushesState extends State<_DailyPushes> {
   Widget build(BuildContext context) {
     final rows = _rows;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(context.tr('dp_hint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+      Text(context.tr('dp_hint'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height: 8),
       if (rows == null)
         const Center(child: CircularProgressIndicator())
@@ -1620,7 +1722,7 @@ class _UpdateSettingsState extends State<_UpdateSettings> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(
         context.tr('forceUpdateInfo', args: {'mine': '$mine', 'min': '${_min ?? 0}', 'latest': '${_latest ?? 0}'}),
-        style: TextStyle(fontSize: 12.5, color: Colors.grey.shade800, height: 1.5),
+        style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5),
       ),
       const SizedBox(height: 10),
       FilledButton.icon(
@@ -1691,9 +1793,9 @@ class _Review extends StatelessWidget {
                             Text('${r['title']}',
                                 maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
                             Text('${r['seller_name'] ?? '—'} · ${r['seller_email'] ?? ''}',
-                                style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             Text(context.timeAgo(DateTime.parse(r['created_at'] as String)),
-                                style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+                                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             const SizedBox(height: 6),
                             Wrap(spacing: 6, runSpacing: 6, children: [
                               FilledButton.icon(
@@ -1747,7 +1849,7 @@ class _SearchBalance extends StatelessWidget {
           return Container(
             margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(14)),
             child: snap.connectionState != ConnectionState.done
                 ? const LinearProgressIndicator(minHeight: 2)
                 : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1760,7 +1862,7 @@ class _SearchBalance extends StatelessWidget {
                     Text('Serper: ${v(serper['credits_left'])} credit${serper['error'] != null ? '  (${serper['error']})' : ''}'),
                     Text('SerpApi: ${v(serpapi['searches_left'])} ${context.tr('searchesLeft')}${serpapi['error'] != null ? '  (${serpapi['error']})' : ''}'),
                     Text(context.tr('todaySearches', args: {'n': v(today['used']), 'max': v(today['limit'])}),
-                        style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                   ]),
           );
         },
@@ -1794,7 +1896,7 @@ class _WhatsappSettingState extends State<_WhatsappSetting> {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(context.tr('waVerifyHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        Text(context.tr('waVerifyHint'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 8),
         TextField(
           controller: _c,

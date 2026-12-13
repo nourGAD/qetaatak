@@ -36,7 +36,7 @@ class _OfficialTitle extends StatelessWidget {
             const SizedBox(width: 4),
             const Icon(Icons.verified, size: 17, color: Color(0xFF1C7ED6)),
           ]),
-          Text(context.tr('officialAccount'), style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+          Text(context.tr('officialAccount'), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ]),
       ]);
 }
@@ -69,7 +69,7 @@ class _Thread extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
             decoration: BoxDecoration(
-              color: mine ? const Color(0xFFFFE8D6) : Colors.white,
+              color: mine ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: Colors.black12),
             ),
@@ -77,7 +77,7 @@ class _Thread extends StatelessWidget {
               SelectableText('${m['body']}', style: const TextStyle(height: 1.5)),
               const SizedBox(height: 2),
               Text(context.timeAgo(DateTime.parse('${m['created_at']}')),
-                  style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+                  style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ]),
           ),
         );
@@ -393,7 +393,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
                   if (_brief['locale'] != null) '${_brief['locale']}'.toUpperCase(),
                   if (_brief['country'] != null) '${_brief['country']}',
                 ].join(' · '),
-                style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
           actions: [
             if (_waNumber != null)
@@ -523,7 +523,7 @@ class _AdminSupportInboxState extends State<AdminSupportInbox> {
                             ? CircleAvatar(radius: 11, backgroundColor: Colors.red,
                                 child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11)))
                             : Text(context.timeAgo(DateTime.parse('${r['last_at']}')),
-                                style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         onTap: () async {
                           await Navigator.of(context).push(MaterialPageRoute(
                               builder: (_) => AdminSupportScreen(

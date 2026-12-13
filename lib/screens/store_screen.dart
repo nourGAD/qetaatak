@@ -22,6 +22,7 @@ class _StoreScreenState extends State<StoreScreen> {
   int _months = AppConfig.storePrices.keys.first;
   bool _busy = false;
   bool _pending = false;
+  late Future<Map<String, dynamic>> _metrics = Repo.myStoreMetrics();
 
   @override
   void initState() {
@@ -110,6 +111,35 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
           ]),
         ),
+        if (active) ...[
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: Text(context.tr('storePerformance'), style: Theme.of(context).textTheme.titleMedium)),
+            IconButton(tooltip: context.tr('refresh'), icon: const Icon(Icons.refresh),
+              onPressed: () => setState(() => _metrics = Repo.myStoreMetrics())),
+          ]),
+          Text(context.tr('storePerformanceHint'), style: Theme.of(context).textTheme.bodySmall),
+          FutureBuilder<Map<String, dynamic>>(
+            future: _metrics,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+              if (snapshot.hasError) return Text(context.tr('error'));
+              final m = snapshot.data ?? {};
+              return Card(child: Column(children: [
+                for (final (key, label, icon) in [
+                  ('views', 'storeViews', Icons.visibility_outlined),
+                  ('active', 'storeActiveListings', Icons.inventory_2_outlined),
+                  ('sold', 'storeSoldListings', Icons.check_circle_outline),
+                  ('pending', 'storePendingListings', Icons.pending_actions),
+                  ('featured', 'storeFeaturedListings', Icons.star_outline),
+                ])
+                  ListTile(dense: true, leading: Icon(icon), title: Text(context.tr(label)),
+                    trailing: Text(formatNumber((m[key] as num?) ?? 0),
+                      style: Theme.of(context).textTheme.titleMedium)),
+              ]));
+            },
+          ),
+        ],
         const SizedBox(height: 16),
         TextField(
           controller: _name,
@@ -147,7 +177,7 @@ class _StoreScreenState extends State<StoreScreen> {
             ),
           ),
         const SizedBox(height: 8),
-        Text(context.tr('storePayNote'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700, height: 1.5)),
+        Text(context.tr('storePayNote'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5)),
         const SizedBox(height: 12),
         FilledButton.icon(
           onPressed: _busy || _pending ? null : _request,

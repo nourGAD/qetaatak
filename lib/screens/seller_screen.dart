@@ -143,7 +143,7 @@ class _SellerScreenState extends State<SellerScreen> {
             child: Container(
               margin: const EdgeInsets.all(16),
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(16)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   CircleAvatar(
@@ -171,7 +171,7 @@ class _SellerScreenState extends State<SellerScreen> {
                         if (p.ratingAvg != null)
                           StarRating(rating: p.ratingAvg!, count: p.ratingCount)
                         else
-                          Text(context.tr('noReviewsYet'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                          Text(context.tr('noReviewsYet'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       ]),
                     ]),
                   ),
@@ -282,7 +282,7 @@ class _SellerScreenState extends State<SellerScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Center(child: Text(context.tr('noListings'), style: TextStyle(color: Colors.grey.shade600))),
+                child: Center(child: Text(context.tr('noListings'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
               ),
             )
           else
@@ -329,7 +329,7 @@ class _Stat extends StatelessWidget {
             Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
+                style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         ),
       );
@@ -371,9 +371,9 @@ class _Meta extends StatelessWidget {
   const _Meta(this.icon, this.text);
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 15, color: Colors.grey.shade600),
+        Icon(icon, size: 15, color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(width: 4),
-        Text(text, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        Text(text, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ]);
 }
 
@@ -396,8 +396,8 @@ class _ReviewTile extends StatelessWidget {
           ),
         ]),
         subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if ((r.comment ?? '').isNotEmpty) Text(r.comment!, style: const TextStyle(color: AppColors.ink)),
-          Text(context.timeAgo(r.createdAt), style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+          if ((r.comment ?? '').isNotEmpty) Text(r.comment!, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+          Text(context.timeAgo(r.createdAt), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ]),
       );
 }

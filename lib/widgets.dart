@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 import 'category_widgets.dart';
@@ -65,11 +66,21 @@ class NetImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final placeholder = Container(
-      color: Colors.grey.shade200,
+      color: Theme.of(context).colorScheme.outlineVariant,
       alignment: Alignment.center,
       child: Icon(Icons.image_outlined, color: Colors.grey.shade400, size: 36),
     );
-    if (url == null) return placeholder;
+    if (url == null || url!.isEmpty) return placeholder;
+    if (kIsWeb) {
+      final uri = Uri.tryParse(url!);
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return placeholder;
+      // A native browser image can display public images without requiring CORS read access.
+      // No proxy, re-upload, or extra external service is used.
+      return IgnorePointer(child: Image.network(url!, fit: fit,
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+        errorBuilder: (_, __, ___) => placeholder,
+      ));
+    }
     return CachedNetworkImage(
       imageUrl: url!,
       fit: fit,
@@ -180,12 +191,12 @@ class ListingCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 11, color: Colors.grey.shade500, decoration: TextDecoration.lineThrough)),
+                            fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant, decoration: TextDecoration.lineThrough)),
                   Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                   if (car.isNotEmpty)
                     Text(car, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 4),
                   Row(children: [
                     if (!ride && !help) ...[ConditionBadge(l.condition), const SizedBox(width: 6)],
@@ -201,7 +212,7 @@ class ListingCard extends StatelessWidget {
                               .where((s) => s.isNotEmpty)
                               .join(' · '),
                           maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                          style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ),
                   ]),
                 ],
@@ -243,7 +254,7 @@ class _SkeletonCardState extends State<SkeletonCard> with SingleTickerProviderSt
         child: Card(
           clipBehavior: Clip.antiAlias,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            AspectRatio(aspectRatio: 1.15, child: Container(color: Colors.grey.shade200)),
+            AspectRatio(aspectRatio: 1.15, child: Container(color: Theme.of(context).colorScheme.outlineVariant)),
             Padding(
               padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -261,7 +272,7 @@ class _SkeletonCardState extends State<SkeletonCard> with SingleTickerProviderSt
   Widget _bar(double w, double h) => Container(
         width: w,
         height: h,
-        decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.outlineVariant, borderRadius: BorderRadius.circular(6)),
       );
 }
 
@@ -337,7 +348,7 @@ class PhoneVerifiedBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(color: const Color(0xFFE6FCF5), borderRadius: BorderRadius.circular(8)),
+        decoration: BoxDecoration(color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFE6FCF5)), borderRadius: BorderRadius.circular(8)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.verified_user, size: 13, color: Color(0xFF087F5B)),
           const SizedBox(width: 3),
@@ -360,7 +371,7 @@ class EmptyState extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 56, color: Colors.grey.shade400),
             const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700)),
+            Text(text, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             if (action != null) ...[const SizedBox(height: 16), action!],
           ]),
         ),
@@ -456,15 +467,15 @@ class Pill extends StatelessWidget {
     final body = Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: selected ? primary.withValues(alpha: 0.12) : Colors.white,
+        color: selected ? primary.withValues(alpha: 0.12) : Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: selected ? primary : Colors.grey.shade300),
+        border: Border.all(color: selected ? primary : Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (selected) ...[Icon(Icons.check, size: 16, color: primary), const SizedBox(width: 4)],
-        if (icon != null) ...[Icon(icon, size: 16, color: Colors.grey.shade700), const SizedBox(width: 4)],
+        if (icon != null) ...[Icon(icon, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant), const SizedBox(width: 4)],
         Text(label,
-            style: TextStyle(fontWeight: FontWeight.w600, color: selected ? primary : Colors.grey.shade800)),
+            style: TextStyle(fontWeight: FontWeight.w600, color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant)),
       ]),
     );
     if (onTap == null) return Center(child: body);

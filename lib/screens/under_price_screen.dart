@@ -79,7 +79,7 @@ class _UnderPriceScreenState extends State<UnderPriceScreen> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(context.tr('underNoAds'), style: TextStyle(color: Colors.grey.shade700)),
+                  child: Text(context.tr('underNoAds'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ),
               )
             else
@@ -107,7 +107,7 @@ class _UnderPriceScreenState extends State<UnderPriceScreen> {
               child: _store.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(_loading ? '' : context.tr('underNoStore'), style: TextStyle(color: Colors.grey.shade700)),
+                      child: Text(_loading ? '' : context.tr('underNoStore'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     )
                   : StoreProductsStrip(products: _store, sort: 'price_asc'),
             ),
@@ -138,14 +138,14 @@ class UnderPriceRow extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFF4E6),
+                      color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFFFF4E6)),
                       border: Border.all(color: const Color(0xFFFFD8A8)),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(children: [
-                      Text(context.tr('underShort'), style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
+                      Text(context.tr('underShort'), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       Text('$c', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFFE8590C))),
-                      Text(context.tr('currency'), style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
+                      Text(context.tr('currency'), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ]),
                   ),
                 ),

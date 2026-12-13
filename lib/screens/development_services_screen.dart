@@ -237,7 +237,7 @@ class _ProjectCardState extends State<_ProjectCard> {
         return Center(
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(10),
               boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, 4))],
             ),
@@ -267,7 +267,7 @@ class _ProjectCardState extends State<_ProjectCard> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(context.tr(p.title), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                Text(context.tr(p.sub), style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700)),
+                Text(context.tr(p.sub), style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ]),
             ),
           ]),

@@ -314,9 +314,9 @@ class _ListingScreenState extends State<ListingScreen> {
                       Text(formatPrice(context, l.oldPrice!),
                           style: TextStyle(
                               fontSize: 15,
-                              color: Colors.grey.shade600,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               decoration: TextDecoration.lineThrough,
-                              decorationColor: Colors.grey.shade600)),
+                              decorationColor: Theme.of(context).colorScheme.onSurfaceVariant)),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(6)),
@@ -326,7 +326,7 @@ class _ListingScreenState extends State<ListingScreen> {
                     ],
                     if (l.negotiable)
                       Text(context.tr('negotiableShort'),
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontWeight: FontWeight.w700)),
+                          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
                   ]),
                 ),
                 StatusBadge(l.status),
@@ -351,13 +351,13 @@ class _ListingScreenState extends State<ListingScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
                     const Icon(Icons.directions_car_outlined, color: AppColors.primary),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(context.tr('fits'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                        Text(context.tr('fits'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         Text('$car ${years.isEmpty ? '' : '($years)'}', style: const TextStyle(fontWeight: FontWeight.w700)),
                       ]),
                     ),
@@ -369,7 +369,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(12)),
                   child: Wrap(spacing: 18, runSpacing: 12, children: [
                     for (final (icon, label, value) in Details.rows(context, l))
                       Row(mainAxisSize: MainAxisSize.min, children: [
@@ -379,7 +379,7 @@ class _ListingScreenState extends State<ListingScreen> {
                         ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 90),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                            Text(label, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
                           ]),
                         ),
@@ -392,7 +392,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: const Color(0xFFFFF4E6), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFFFF4E6)), borderRadius: BorderRadius.circular(12)),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Icon(Icons.shield_outlined, color: Color(0xFFE67700)),
                     const SizedBox(width: 8),
@@ -408,7 +408,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: const Color(0xFFEBFBEE), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFEBFBEE)), borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
                     const Icon(Icons.shield_outlined, color: Color(0xFF2B8A3E)),
                     const SizedBox(width: 8),
@@ -503,7 +503,7 @@ class _ListingScreenState extends State<ListingScreen> {
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          decoration: BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Colors.grey.shade200))),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant))),
           child: myId == null
               // Not logged in: no chat, no phone, no WhatsApp until they log in.
               ? FilledButton.icon(
@@ -553,7 +553,7 @@ class _ListingScreenState extends State<ListingScreen> {
                     child: OutlinedButton.icon(
                       onPressed: hasPhone ? _whatsapp : () => showSnack(context, context.tr('noPhone')),
                       style: OutlinedButton.styleFrom(
-                          foregroundColor: hasPhone ? const Color(0xFF128C7E) : Colors.grey.shade600),
+                          foregroundColor: hasPhone ? const Color(0xFF128C7E) : Theme.of(context).colorScheme.onSurfaceVariant),
                       icon: const Icon(Icons.chat),
                       label: Text(context.tr('whatsapp')),
                     ),
@@ -575,9 +575,9 @@ class _Info extends StatelessWidget {
   const _Info(this.icon, this.text);
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 15, color: Colors.grey.shade600),
+        Icon(icon, size: 15, color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(width: 3),
-        Text(text, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        Text(text, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ]);
 }
 
@@ -729,7 +729,7 @@ class _GroupPanelState extends State<GroupPanel> {
     return Container(
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: const Color(0xFFE7F5FF), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFE7F5FF)), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           const Icon(Icons.groups, color: Color(0xFF1C7ED6)),

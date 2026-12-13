@@ -327,7 +327,7 @@ class _DetailFieldsState extends State<DetailFields> {
     final days = ((a['days'] as List?) ?? const []).cast<String>().toList();
     return [
       Text(context.tr(Details.isRideRequest(cat) ? 'rideNeedHint' : 'rideOfferHint'),
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       gap,
       _text('from', 'rideFrom', hint: 'مثلاً: مدينة نصر، محطة رمسيس', required: true),
       gap,

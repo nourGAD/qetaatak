@@ -86,7 +86,7 @@ class ForceUpdateScreen extends StatelessWidget {
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
                   const SizedBox(height: 10),
                   Text(context.tr('forceUpdateBody'),
-                      textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, height: 1.5)),
+                      textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5)),
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,

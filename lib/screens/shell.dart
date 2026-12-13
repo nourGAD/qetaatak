@@ -158,7 +158,7 @@ class ShellState extends State<Shell> {
             icon: CircleAvatar(
               radius: 18,
               backgroundColor: Theme.of(context).colorScheme.primary,
-              child: const Icon(Icons.add, color: Colors.white),
+              child: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary),
             ),
             label: context.tr('sell'),
           ),

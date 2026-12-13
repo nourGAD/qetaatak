@@ -145,7 +145,7 @@ class NotificationsScreenState extends State<NotificationsScreen> {
                                     Text('${n['body']}', maxLines: 3, overflow: TextOverflow.ellipsis),
                                   const SizedBox(height: 2),
                                   Text(context.timeAgo(DateTime.parse('${n['created_at']}')),
-                                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                 ]),
                                 trailing: unread
                                     ? const CircleAvatar(radius: 5, backgroundColor: Color(0xFFE8590C))

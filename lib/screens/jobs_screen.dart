@@ -171,7 +171,7 @@ class _JobsScreenState extends State<JobsScreen> {
                   label: Text(context.tr('refreshFromSites')),
                 ),
                 const SizedBox(height: 6),
-                Text(context.tr('jobsFrom'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                Text(context.tr('jobsFrom'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 8),
                 if (_loading)
                   const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
@@ -330,9 +330,9 @@ class _Meta extends StatelessWidget {
   const _Meta(this.icon, this.text);
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 14, color: Colors.grey.shade600),
+        Icon(icon, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(width: 3),
-        Text(text, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        Text(text, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ]);
 }
 

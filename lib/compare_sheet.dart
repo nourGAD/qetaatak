@@ -95,7 +95,7 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
               ),
               Text(context.tr('resultsN', args: {'n': '${all.length}'}),
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
             ]),
           ),
         ),
@@ -196,7 +196,7 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
                   ? (p.price! - low) / (high - low)
                   : 0.0;
               return Material(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(14),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -213,7 +213,7 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
-                            color: const Color(0xFFF1F3F5),
+                            color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFF1F3F5)),
                             width: 78,
                             height: 78,
                             child: NetImage(p.imageUrl, fit: BoxFit.contain),
@@ -256,7 +256,7 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
                                   style: TextStyle(
                                     fontWeight: FontWeight.w900,
                                     fontSize: p.price == null ? 12 : 16,
-                                    color: p.price == null ? Colors.grey.shade600 : (best ? AppColors.fresh : AppColors.ink),
+                                    color: p.price == null ? Theme.of(context).colorScheme.onSurfaceVariant : (best ? AppColors.fresh : Theme.of(context).colorScheme.onSurface),
                                   ),
                                 ),
                                 if (p.price != null && low != null && high != null && high > low) ...[
@@ -292,7 +292,7 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: Text(context.tr('storeDisclaimer'),
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
         ),
       ]),
@@ -347,14 +347,14 @@ class _StoreTile extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: selected ? AppColors.primary : const Color(0xFFE9ECEF), width: selected ? 2 : 1),
             ),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               chip ?? Text(title ?? '', style: const TextStyle(fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
-              Text(subtitle, style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
+              Text(subtitle, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ]),
           ),
         ),

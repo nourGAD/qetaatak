@@ -289,9 +289,9 @@ class _Meta extends StatelessWidget {
   const _Meta(this.icon, this.text);
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 14, color: Colors.grey.shade600),
+        Icon(icon, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(width: 3),
-        Text(text, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        Text(text, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ]);
 }
 
@@ -320,7 +320,7 @@ class _WebLessons extends StatelessWidget {
           ),
         ]),
         if (items.isEmpty && !loading)
-          Text(context.tr('webLessonsEmpty'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600))
+          Text(context.tr('webLessonsEmpty'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant))
         else
           SizedBox(
             height: 190,

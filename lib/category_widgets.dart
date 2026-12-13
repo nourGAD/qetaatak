@@ -201,7 +201,7 @@ class CategoryTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.primary.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
             ),
             child: Icon(categoryIcon(category), color: AppColors.primary, size: 28),
           ),
@@ -299,7 +299,7 @@ class StarRating extends StatelessWidget {
         const SizedBox(width: 2),
         Text(rating.toStringAsFixed(1), style: TextStyle(fontSize: size - 1, fontWeight: FontWeight.w700)),
         if (count != null)
-          Text(' (${_compact(count!)})', style: TextStyle(fontSize: size - 2, color: Colors.grey.shade600)),
+          Text(' (${_compact(count!)})', style: TextStyle(fontSize: size - 2, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ]);
 
   static String _compact(int n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}k' : '$n';
@@ -418,7 +418,7 @@ class _StoreProductsStripState extends State<StoreProductsStrip> {
           const SizedBox(width: 6),
           Text(context.tr('fromStores'), style: const TextStyle(fontWeight: FontWeight.w800)),
           const SizedBox(width: 6),
-          Text('(${items.length})', style: TextStyle(color: Colors.grey.shade600)),
+          Text('(${items.length})', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const Spacer(),
           TextButton.icon(
             onPressed: () => showComparePrices(context, items),
@@ -450,7 +450,7 @@ class _StoreProductsStripState extends State<StoreProductsStrip> {
         ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: Text(context.tr('storesNote'), style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+        child: Text(context.tr('storesNote'), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ),
     ]);
   }
@@ -542,7 +542,7 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
       if (note != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Text(note, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
+          child: Text(note, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
         ),
       // Out of outside searches (or nothing found): open the same search on Google, free, in the browser.
       if ((_limited || (_liveDone && _products.isEmpty)) && widget.query.trim().isNotEmpty)

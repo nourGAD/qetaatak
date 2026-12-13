@@ -153,7 +153,7 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: color.withValues(alpha: 0.35), width: 1.5),
         ),
@@ -167,7 +167,7 @@ class _Card extends StatelessWidget {
                 // Name on its own line, the description on the next line.
                 Text(name, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 14)),
                 if (subtitle != null)
-                  Text(subtitle!, style: TextStyle(color: Colors.grey.shade700, fontSize: 12, height: 1.4)),
+                  Text(subtitle!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.4)),
               ]),
             ),
           ]),

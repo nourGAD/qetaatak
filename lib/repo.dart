@@ -669,6 +669,17 @@ class Repo {
     } catch (_) {} // Analytics must never block opening a store.
   }
 
+  static Future<Map<String, dynamic>> myStoreMetrics() async =>
+      ((await db.rpc('my_store_metrics')) as Map).cast<String, dynamic>();
+
+  static Future<Map<String, dynamic>> adminRevenue() async =>
+      ((await db.rpc('admin_revenue')) as Map).cast<String, dynamic>();
+
+  static Future<void> adminRecordRevenue(String kind, num amount, String reference) =>
+      db.rpc('admin_record_revenue', params: {'p_kind': kind, 'p_amount': amount, 'p_reference': reference});
+
+  static Future<void> adminVoidRevenue(int id) => db.rpc('admin_void_revenue', params: {'p_id': id});
+
   static Future<Map<String, dynamic>> adminAutoDeals() async =>
       ((await db.rpc('admin_auto_deals')) as Map).cast<String, dynamic>();
 

@@ -100,7 +100,7 @@ class _GarageScreenState extends State<GarageScreen> {
             : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
-                  Text(context.tr('garageIntro'), style: TextStyle(color: Colors.grey.shade700, height: 1.6)),
+                  Text(context.tr('garageIntro'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.6)),
                   const SizedBox(height: 12),
                   if (_cars!.isEmpty)
                     EmptyState(icon: Icons.directions_car_outlined, text: context.tr('garageEmpty'))
@@ -130,7 +130,7 @@ class _GarageScreenState extends State<GarageScreen> {
                       Padding(
                         padding: const EdgeInsets.all(16),
                         child: Text(context.tr('noPartsYet'),
-                            textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
+                            textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       )
                     else
                       GridView.builder(

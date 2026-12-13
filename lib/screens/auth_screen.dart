@@ -171,7 +171,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
               Text(context.tr(_signup ? 'signupSub' : 'loginToContinue'),
-                  textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700)),
+                  textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 16),
               // The quickest way in: one tap with the phone's Google account (Android).
               if (AppConfig.googleWebClientId.isNotEmpty) ...[
@@ -262,7 +262,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               if (_signup)
                 Text(context.tr('signupSteps'),
-                    textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                    textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
             ],
           ),
         ),
@@ -324,9 +324,9 @@ class _TermsLine extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 4,
       children: [
-        Text(context.tr(prefixKey), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        Text(context.tr(prefixKey), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         link('terms', 'terms.html'),
-        Text(context.tr('and'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        Text(context.tr('and'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         link('privacyPolicy', 'privacy.html'),
       ],
     );

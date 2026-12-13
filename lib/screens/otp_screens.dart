@@ -35,7 +35,7 @@ Widget _header(BuildContext context, IconData icon, String title, String body) =
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
       const SizedBox(height: 6),
-      Text(body, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700)),
+      Text(body, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height: 24),
     ]);
 

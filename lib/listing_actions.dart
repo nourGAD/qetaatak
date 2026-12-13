@@ -23,7 +23,7 @@ class ListingActions {
             Text('⭐ ${context.tr('featureListing')}',
                 style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            Text(context.tr('featureBody'), style: TextStyle(color: Colors.grey.shade700, height: 1.5)),
+            Text(context.tr('featureBody'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5)),
             const SizedBox(height: 12),
             for (final e in AppConfig.featurePrices.entries)
               Card(
@@ -140,7 +140,7 @@ class ListingActions {
           title: Text(context.tr('removeListing')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(context.tr('removeReasonHint'), style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+              Text(context.tr('removeReasonHint'), style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final r in _reasons)
@@ -220,7 +220,7 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (key, color) = switch (status) {
       'reserved' => ('st_reserved', const Color(0xFFE67700)),
-      'sold' => ('sold', Colors.grey.shade700),
+      'sold' => ('sold', Theme.of(context).colorScheme.onSurfaceVariant),
       'removed' => ('st_removed', Colors.red),
       'pending' => ('st_pending', const Color(0xFF1C7ED6)),
       _ => ('st_available', const Color(0xFF2B8A3E)),

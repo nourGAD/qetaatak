@@ -136,6 +136,19 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
     );
 
+    final themeTile = ListTile(
+      leading: const Icon(Icons.palette_outlined),
+      title: Text(context.tr('appearance')),
+      trailing: DropdownButton<ThemeMode>(
+        value: app.themeMode,
+        onChanged: (mode) { if (mode != null) app.setThemeMode(mode); },
+        items: [
+          for (final mode in ThemeMode.values)
+            DropdownMenuItem(value: mode, child: Text(context.tr('themeMode_${mode.name}'))),
+        ],
+      ),
+    );
+
     if (myId == null) {
       return Scaffold(
         appBar: AppBar(title: Text(context.tr('account'))),
@@ -149,6 +162,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
           langTile,
+          themeTile,
         ]),
       );
     }
@@ -195,7 +209,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   if (p?.verified ?? false) ...[const SizedBox(width: 4), const VerifiedBadge()],
                   if (p?.isStore ?? false) ...[const SizedBox(width: 6), const StoreBadge()],
                 ]),
-                Text(db.auth.currentUser?.email ?? '', style: TextStyle(color: Colors.grey.shade600)),
+                Text(db.auth.currentUser?.email ?? '', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ]),
             ),
           ]),
@@ -333,6 +347,7 @@ class _AccountScreenState extends State<AccountScreen> {
           onTap: () => _push(EditProfileScreen(profile: p)),
         ),
         langTile,
+        themeTile,
         const Divider(),
         ListTile(
           leading: const Icon(Icons.logout, color: Colors.red),
@@ -340,8 +355,8 @@ class _AccountScreenState extends State<AccountScreen> {
           onTap: _logout,
         ),
         ListTile(
-          leading: Icon(Icons.delete_forever_outlined, color: Colors.grey.shade600),
-          title: Text(context.tr('deleteAccount'), style: TextStyle(color: Colors.grey.shade700)),
+          leading: Icon(Icons.delete_forever_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          title: Text(context.tr('deleteAccount'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           onTap: _deleteAccount,
         ),
         const SizedBox(height: 24),
@@ -415,7 +430,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                               StatusBadge(l.status),
                               if (l.isFeatured) const Icon(Icons.star_rounded, size: 18, color: Color(0xFFF59F00)),
                               Text('👁 ${l.views} · ${context.timeAgo(l.createdAt)}',
-                                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             ]),
                             if (l.isRemoved && l.removedReason != null)
                               Text('${context.tr('removedReasonLabel')}: ${l.removedReason}',

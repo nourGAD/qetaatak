@@ -41,7 +41,7 @@ class RideAppsPanel extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Icon(Icons.local_taxi_outlined, color: Color(0xFFF59F00)),
@@ -49,7 +49,7 @@ class RideAppsPanel extends StatelessWidget {
           Expanded(child: Text(context.tr('rideApps'), style: const TextStyle(fontWeight: FontWeight.w800))),
         ]),
         const SizedBox(height: 2),
-        Text(context.tr('rideAppsHint'), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        Text(context.tr('rideAppsHint'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final (name, color, url) in apps)

@@ -78,7 +78,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                               title: Text(other?.name ?? '—', style: const TextStyle(fontWeight: FontWeight.w700)),
                               subtitle: Text(c.listingTitle ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
                               trailing: Text(context.timeAgo(c.lastMessageAt),
-                                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                               onTap: () async {
                                 await Navigator.of(context)
                                     .push(MaterialPageRoute(builder: (_) => ChatScreen(conversationId: c.id)));

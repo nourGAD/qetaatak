@@ -177,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(context.tr('appName'),
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, height: 1.1)),
-                        Text(context.tr('tagline'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                        Text(context.tr('tagline'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       ]),
                     ),
                     IconButton(
@@ -185,7 +185,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen())),
                       icon: const Icon(Icons.support_agent, color: Color(0xFF25D366)),
                     ),
-                    TextButton(onPressed: app.toggle, child: Text(context.isAr ? 'EN' : 'ع')),
+                    IconButton(
+                      tooltip: context.tr('appearance'),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => app.setThemeMode(Theme.of(context).brightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark),
+                      icon: Icon(Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 21),
+                    ),
+                    TextButton(style: TextButton.styleFrom(minimumSize: const Size(36, 40), padding: const EdgeInsets.symmetric(horizontal: 4)),
+                      onPressed: app.toggle, child: Text(context.isAr ? 'EN' : 'ع')),
                   ]),
                 ),
               ),

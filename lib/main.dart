@@ -96,7 +96,8 @@ class QetaatakApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final locale = AppState.of(context).locale;
+    final app = AppState.of(context);
+    final locale = app.locale;
     return MaterialApp(
       title: 'قطعتك',
       debugShowCheckedModeBanner: false,
@@ -110,6 +111,8 @@ class QetaatakApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: buildTheme(locale),
+      darkTheme: buildTheme(locale, dark: true),
+      themeMode: app.themeMode,
       home: const Shell(),
     );
   }

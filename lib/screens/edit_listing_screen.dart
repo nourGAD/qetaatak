@@ -215,11 +215,27 @@ class _EditListingScreenState extends State<EditListingScreen> {
     try {
       final s = await Repo.aiSuggest(photo, context.isAr ? 'ar' : 'en');
       if (!mounted) return;
+      final accept = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('aiReviewTitle')),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(ctx.tr('aiReviewHint')),
+          const SizedBox(height: 12),
+          Text(s.title, style: Theme.of(ctx).textTheme.titleMedium),
+          if (s.description.isNotEmpty) Text(s.description),
+          if (s.priceLow != null && s.priceHigh != null)
+            Text(ctx.tr('aiPrice', args: {'low': formatPrice(ctx, s.priceLow!), 'high': formatPrice(ctx, s.priceHigh!)})),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('aiApplySuggestion'))),
+        ],
+      ));
+      if (!mounted || accept != true) return;
       setState(() {
-        if (s.title.isNotEmpty) _title.text = s.title;
+        if (s.title.isNotEmpty && _title.text.trim().isEmpty) _title.text = s.title;
         if (s.description.isNotEmpty && _desc.text.trim().isEmpty) _desc.text = s.description;
-        if (s.categoryId != null) _categoryId = s.categoryId;
-        _condition = s.condition;
+        if (s.categoryId != null && _categoryId == null) _categoryId = s.categoryId;
+        if (!_isEdit) _condition = s.condition;
         _aiLow = s.priceLow;
         _aiHigh = s.priceHigh;
         if (_price.text.trim().isEmpty && s.priceLow != null && s.priceHigh != null) {
@@ -541,7 +557,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(color: const Color(0xFFE7F5FF), borderRadius: BorderRadius.circular(12)),
+                          decoration: BoxDecoration(color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFE7F5FF)), borderRadius: BorderRadius.circular(12)),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             if (_hint != null)
                               Text(
@@ -755,7 +771,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             CircleAvatar(
@@ -768,7 +784,7 @@ class _Section extends StatelessWidget {
           ]),
           if (hint != null) ...[
             const SizedBox(height: 4),
-            Text(hint!, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+            Text(hint!, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
           const SizedBox(height: 12),
           child,
@@ -785,7 +801,7 @@ class _Tips extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF4E6),
+          color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFFFF4E6)),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: const Color(0xFFFFD8A8)),
         ),

@@ -190,7 +190,7 @@ class _ChatScreenState extends State<ChatScreen> {
               if (_conv?.listingTitle != null)
                 Text(_conv!.listingTitle!,
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ]),
           ),
         ]),
@@ -250,7 +250,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 if (risky)
                   Container(
                     width: double.infinity,
-                    color: const Color(0xFFFFF3BF),
+                    color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFFFF3BF)),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     child: Row(children: [
                       const Icon(Icons.gpp_maybe_outlined, color: Color(0xFFE67700)),
@@ -275,7 +275,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       margin: const EdgeInsets.symmetric(vertical: 3),
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
                       decoration: BoxDecoration(
-                        color: mine ? AppColors.primary : Colors.white,
+                        color: mine ? AppColors.primary : Theme.of(context).colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -294,10 +294,10 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                           )
                         else
-                          Text(m.body, style: TextStyle(color: mine ? Colors.white : AppColors.ink, height: 1.4)),
+                          Text(m.body, style: TextStyle(color: mine ? Colors.white : Theme.of(context).colorScheme.onSurface, height: 1.4)),
                         Row(mainAxisSize: MainAxisSize.min, children: [
                           Text(westernDigits(timeFmt.format(m.createdAt.toLocal())),
-                              style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : Colors.grey.shade500)),
+                              style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : Theme.of(context).colorScheme.onSurfaceVariant)),
                           if (mine) ...[
                             const SizedBox(width: 4),
                             Icon(m.readAt != null ? Icons.done_all : Icons.done,
@@ -390,7 +390,7 @@ class _SafetyNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: const Color(0xFFE7F5FF), borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFE7F5FF)), borderRadius: BorderRadius.circular(14)),
           child: Row(children: [
             const Icon(Icons.shield_outlined, color: Color(0xFF1C7ED6)),
             const SizedBox(width: 8),

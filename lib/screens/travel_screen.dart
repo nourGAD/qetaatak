@@ -173,7 +173,7 @@ class _TravelScreenState extends State<TravelScreen> {
         ),
         const SizedBox(height: 16),
         if (links.isEmpty)
-          Text(context.tr('tvNoAirport'), style: TextStyle(color: Colors.grey.shade700))
+          Text(context.tr('tvNoAirport'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))
         else
           for (final (name, sub, url) in links)
             Card(
@@ -186,7 +186,7 @@ class _TravelScreenState extends State<TravelScreen> {
               ),
             ),
         const SizedBox(height: 8),
-        Text(context.tr('tvNote'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+        Text(context.tr('tvNote'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 16),
         Row(children: [
           Expanded(

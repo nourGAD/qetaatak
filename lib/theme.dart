@@ -9,25 +9,33 @@ class AppColors {
   static const fresh = Color(0xFF2B8A3E);
 }
 
-ThemeData buildTheme(Locale locale) {
+ThemeData buildTheme(Locale locale, {bool dark = false}) {
+  final surface = dark ? const Color(0xFF121820) : const Color(0xFFF5F6F8);
+  final panel = dark ? const Color(0xFF202A35) : Colors.white;
+  final ink = dark ? const Color(0xFFEDF2F8) : AppColors.ink;
+  final border = dark ? const Color(0xFF3B4858) : const Color(0xFFE1E6EC);
+  final accent = dark ? const Color(0xFFFFB47A) : AppColors.primary;
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.primary,
-    primary: AppColors.primary,
-    surface: AppColors.surface,
-    brightness: Brightness.light,
+    primary: accent,
+    surface: surface,
+    onSurface: ink,
+    surfaceContainer: panel,
+    outlineVariant: border,
+    brightness: dark ? Brightness.dark : Brightness.light,
   );
   // Cairo everywhere (also tab labels, chips and buttons that don't read the text theme).
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: GoogleFonts.cairo().fontFamily);
   // Cairo reads well in both Arabic and Latin scripts.
-  final text = GoogleFonts.cairoTextTheme(base.textTheme).apply(bodyColor: AppColors.ink, displayColor: AppColors.ink);
+  final text = GoogleFonts.cairoTextTheme(base.textTheme).apply(bodyColor: ink, displayColor: ink);
 
   return base.copyWith(
     textTheme: text,
     primaryTextTheme: GoogleFonts.cairoTextTheme(base.primaryTextTheme),
-    scaffoldBackgroundColor: AppColors.surface,
+    scaffoldBackgroundColor: surface,
     appBarTheme: AppBarTheme(
-      backgroundColor: AppColors.surface,
-      foregroundColor: AppColors.ink,
+      backgroundColor: surface,
+      foregroundColor: ink,
       elevation: 0,
       scrolledUnderElevation: 0.5,
       centerTitle: false,
@@ -35,11 +43,11 @@ ThemeData buildTheme(Locale locale) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: panel,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Colors.grey.shade300)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Colors.grey.shade300)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.primary, width: 1.5)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: border)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: border)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: accent, width: 1.5)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -55,19 +63,20 @@ ThemeData buildTheme(Locale locale) {
       ),
     ),
     cardTheme: CardThemeData(
-      color: Colors.white,
+      color: panel,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Colors.grey.shade200)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: border)),
     ),
     chipTheme: base.chipTheme.copyWith(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      side: BorderSide(color: Colors.grey.shade300),
+      side: BorderSide(color: border),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: AppColors.primary.withValues(alpha: 0.14),
+      backgroundColor: panel,
+      indicatorColor: accent.withValues(alpha: 0.14),
       height: 72,
+      elevation: 0,
       labelTextStyle: WidgetStatePropertyAll(text.labelSmall?.copyWith(fontWeight: FontWeight.w600)),
     ),
   );

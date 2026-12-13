@@ -291,7 +291,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 child: Card(
-                  color: const Color(0xFFE3FAFC),
+                  color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFE3FAFC)),
                   child: ListTile(
                     leading: const Icon(Icons.school, color: Color(0xFF0B7285)),
                     title: Text(context.tr('lessonsBanner'), style: const TextStyle(fontWeight: FontWeight.w800)),
