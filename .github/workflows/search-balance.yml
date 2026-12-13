@@ -17,3 +17,7 @@ jobs:
           W=https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/wa-webhook
           echo "WA GET wrong token: $(curl -s -o /dev/null -w '%{http_code}' "$W?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=1")"
           echo "WA POST unsigned: $(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{}' $W)"
+          K=sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt
+          R=https://bzwowgnodhctdygdbrip.supabase.co/rest/v1/rpc
+          echo "COUNTRY: $(curl -s -X POST $R/request_country -H "apikey: $K" -H 'Content-Type: application/json' -d '{}')"
+          echo "HEADERS: $(curl -s -X POST $R/request_header_names -H "apikey: $K" -H 'Content-Type: application/json' -d '{}')"
