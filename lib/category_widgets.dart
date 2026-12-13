@@ -332,6 +332,14 @@ class StoreProductCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (p.price != null && p.originalPrice != null && p.originalPrice! > p.price!)
+                  Row(children: [
+                    Expanded(child: Text('${p.originalPrice} ${p.currency}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(decoration: TextDecoration.lineThrough, fontSize: 11))),
+                    Text('-${((1 - p.price! / p.originalPrice!) * 100).floor()}%',
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF168A62), fontSize: 11)),
+                  ]),
                 if (p.price != null)
                   PriceText(p.price!, currency: p.currency)
                 else

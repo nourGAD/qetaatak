@@ -17,6 +17,7 @@
 // Deploy with "Verify JWT" OFF (the app calls it with the publishable key).
 
 import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks, categoryTitleMatches, coursePage } from "./search_rules.ts";
+import { refreshAutoDeals } from "./auto_deals.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const supabase = createClient(
@@ -61,6 +62,7 @@ async function fromDatabase(q: string, categoryId: number | null, browse: boolea
   const safe = q.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim().replace(/\s+/g, " ");
   if (!browse && !safe) return [];
   let req = supabase.from("external_products").select(SELECT)
+    .not("provider", "like", "auto-deals:%")
     .order("updated_at", { ascending: false }).limit(60);
   if (categoryId) {
     const { data: ids, error } = await supabase.rpc("category_subtree", { p_id: categoryId });
@@ -965,23 +967,36 @@ async function searchDeals(q: string, wantLive: boolean, force = false) {
   // Nothing matches → the latest offers, so the page is never empty.
   const safe = q.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim().replace(/\s+/g, " ");
   if (!safe) return { products: [], limited: allowed === "limit" };
+  const now = new Date().toISOString();
+  const { data: sources, error: sourceError } = await supabase.from("auto_deal_sources").select("id").eq("enabled", true).eq("configured", true);
+  // Keep manual/cached search working if the new migration is still deploying.
+  const enabled = sourceError ? [] : (sources ?? []).map(s => "auto-deals:" + s.id);
   const base = () => supabase.from("external_products").select("*").like("query", "deals:%")
-    .order("updated_at", { ascending: false }).limit(60);
-  let { data, error } = await base().or(`query.eq."${key.replace(/"/g, " ")}",title.ilike."%${safe}%"`);
+    .not("provider", "like", "auto-deals:%").order("updated_at", { ascending: false }).limit(60);
+  const generic = q === "عروض" || q === "offers" || q === "deals";
+  let { data, error } = await (generic ? base() : base().or(`query.eq."${key.replace(/"/g, " ")}",title.ilike."%${safe}%"`));
   if (error) throw error;
-  if (!data?.length && q === "عروض") ({ data, error } = await base());
-  if (error) throw error;
-  return { products: cleanOffers(uniqueLinks((data ?? []).filter(p => safeExternalUrl(p.product_url)))).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) })), limited: allowed === "limit" };
+  let imported: typeof data = [];
+  if (enabled.length) {
+    let req = supabase.from("external_products").select("*").in("provider", enabled)
+      .gt("expires_at", now).gt("verified_until", now).order("updated_at", { ascending: false }).limit(60);
+    if (!generic) req = req.ilike("title", `%${safe}%`);
+    const result = await req;
+    if (result.error) throw result.error;
+    imported = result.data;
+  }
+  const list = [...(imported ?? []), ...(data ?? [])];
+  return { products: cleanOffers(uniqueLinks(list.filter(p => safeExternalUrl(p.product_url)))).slice(0, 60).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) })), limited: allowed === "limit" };
 }
 
 /** Offers list: no "Untitled" / empty titles, and one card per title (same offer from several pages). */
 // deno-lint-ignore no-explicit-any
-function cleanOffers<T extends { title?: any }>(list: T[]): T[] {
+function cleanOffers<T extends { title?: any; source?: any; price?: any; currency?: any }>(list: T[]): T[] {
   const seen = new Set<string>();
   return list.filter((p) => {
     const t = String(p.title ?? "").trim();
     if (t.length < 4 || /^(untitled|no title|null|undefined|home|الرئيسية)$/i.test(t)) return false;
-    const key = t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 60);
+    const key = [t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), p.source, p.price, p.currency].join("|");
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -1203,6 +1218,14 @@ Deno.serve(async (req) => {
     const categoryId = body.category_id == null ? null : Number(body.category_id);
     if (categoryId !== null && (!Number.isSafeInteger(categoryId) || categoryId <= 0)) {
       return Response.json({ products: [], error: "invalid category" }, { status: 400, headers: cors });
+    }
+    // Free six-hour merchant feed sync, protected by the existing internal secret.
+    if (body.kind === "deals_auto") {
+      const secret = Deno.env.get("NOTIFY_SECRET") ?? "";
+      if (!secret || req.headers.get("x-notify-secret") !== secret) {
+        return Response.json({ error: "forbidden" }, { status: 403, headers: cors });
+      }
+      return Response.json(await refreshAutoDeals(supabase, Deno.env.get("DEALS_PUBLIC_FEEDS") ?? "[]"), { headers: cors });
     }
     // Weekly refresh (pg_cron) of the quick offer searches so the Offers tab is never empty.
     // Outside the daily user limit; protected by NOTIFY_SECRET.

@@ -223,6 +223,7 @@ class _StoreDealsState extends State<_StoreDeals> {
             ),
           ),
           const SizedBox(height: 6),
+          Text(context.tr('autoDealAffiliateNotice'), style: Theme.of(context).textTheme.bodySmall),
           Text(context.tr('dealsFrom'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
           const SizedBox(height: 8),
           if (_loading)
@@ -234,7 +235,7 @@ class _StoreDealsState extends State<_StoreDeals> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 220, mainAxisExtent: 250, crossAxisSpacing: 10, mainAxisSpacing: 10),
+                  maxCrossAxisExtent: 220, mainAxisExtent: 320, crossAxisSpacing: 10, mainAxisSpacing: 10),
               itemCount: _items.length,
               itemBuilder: (_, i) => StoreProductCard(product: _items[i]),
             ),

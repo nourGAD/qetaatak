@@ -1,2 +1,1 @@
-# One file per line, run in order (all are safe to re-run)
-049_follow_points_profiles_lock.sql
+050_auto_deals.sql

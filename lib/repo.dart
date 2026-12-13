@@ -662,6 +662,12 @@ class Repo {
     }
   }
 
+  static Future<Map<String, dynamic>> adminAutoDeals() async =>
+      ((await db.rpc('admin_auto_deals')) as Map).cast<String, dynamic>();
+
+  static Future<void> adminToggleDealSource(String id, bool enabled) =>
+      db.rpc('admin_toggle_deal_source', params: {'p_id': id, 'p_enabled': enabled});
+
   static Future<List<Map<String, dynamic>>> adminRequests() async =>
       ((await db.rpc('admin_requests')) as List).cast<Map<String, dynamic>>();
 

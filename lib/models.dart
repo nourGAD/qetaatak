@@ -36,7 +36,7 @@ class StoreSearchResult {
 class ExternalProduct {
   final int id;
   final String source, title, productUrl, currency;
-  final num? price, rating;
+  final num? price, rating, originalPrice;
   final int? reviewsCount;
   final String? imageUrl;
 
@@ -47,6 +47,7 @@ class ExternalProduct {
     required this.productUrl,
     this.currency = 'EGP',
     this.price,
+    this.originalPrice,
     this.rating,
     this.reviewsCount,
     this.imageUrl,
@@ -59,6 +60,7 @@ class ExternalProduct {
         productUrl: m['product_url'] as String,
         currency: (m['currency'] as String?) ?? 'EGP',
         price: m['price'] as num?,
+        originalPrice: m['original_price'] as num?,
         rating: m['rating'] as num?,
         reviewsCount: m['reviews_count'] as int?,
         imageUrl: m['image_url'] as String?,

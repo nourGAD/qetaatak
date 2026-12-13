@@ -22,7 +22,7 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 13,
+        length: 14,
         initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
@@ -41,6 +41,7 @@ class AdminScreen extends StatelessWidget {
               Tab(text: context.tr('adminQualityTab')),
               Tab(text: context.tr('adminActivityTab')),
               Tab(text: context.tr('adminMarketTab')),
+              Tab(text: context.tr('adminAutoDealsTab')),
             ]),
           ),
           body: const TabBarView(
@@ -48,6 +49,7 @@ class AdminScreen extends StatelessWidget {
                 _MetricPanel(title: 'adminQualityTab', keys: ['searches_today', 'searchers_today', 'online_searches_today', 'cached_searches', 'empty_searches', 'avg_results']),
                 _MetricPanel(title: 'adminActivityTab', keys: ['devices_today', 'opens_today', 'installs_today', 'installs_7d', 'android_active_30d', 'devices_total', 'web_today', 'web_new_7d', 'web_facebook_7d', 'active_today', 'active_7d', 'users', 'new_users_7d', 'messages_7d']),
                 _MetricPanel(title: 'adminMarketTab', keys: ['listings_active', 'new_listings_7d', 'listings_sold', 'listings_removed', 'views_7d', 'featured_now', 'stores', 'pending_featured', 'pending_stores', 'listing_reports', 'user_reports']),
+                _AutoDealsAdmin(),
               ]),
         ),
       );
@@ -116,6 +118,55 @@ Future<bool> _confirm(BuildContext context, String text) async =>
     true;
 
 // ---------------------------------------------------------------------------
+
+class _AutoDealsAdmin extends StatelessWidget {
+  const _AutoDealsAdmin();
+
+  @override
+  Widget build(BuildContext context) => _Loader<Map<String, dynamic>>(
+    load: Repo.adminAutoDeals,
+    builder: (context, stats, reload) {
+      final sources = (stats['sources'] as List? ?? const []).cast<Map>();
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(context.tr('adminAutoDealsTab'), style: Theme.of(context).textTheme.headlineSmall),
+          Text(context.tr('adminAutoDealsFree')),
+          Card(child: ListTile(
+            title: Text(context.tr('adminAutoDealsActive')),
+            trailing: Text('${stats['active'] ?? 0}'),
+          )),
+          if (sources.isEmpty) Text(context.tr('adminAutoDealsNoFeeds')),
+          for (final source in sources)
+            Card(child: Column(children: [
+              SwitchListTile(
+                title: Text('${source['name']}'),
+                subtitle: Text(context.tr(source['configured'] == true ? 'adminAutoDealsConfigured' : 'adminAutoDealsNotConfigured')),
+                value: source['enabled'] == true,
+                onChanged: source['configured'] != true ? null : (enabled) async {
+                  await _run(context, () => Repo.adminToggleDealSource(source['id'] as String, enabled), reload);
+                },
+              ),
+              ListTile(
+                title: Text(context.tr('adminAutoDealsLastRun')),
+                subtitle: Text('${source['last_run'] ?? '—'}'),
+                trailing: Text(context.tr(source['last_status'] == 'ok' ? 'done' : source['last_status'] == 'error' ? 'error' : 'adminAutoDealsPending')),
+              ),
+              ListTile(
+                title: Text(context.tr('adminAutoDealsAccepted')),
+                trailing: Text('${source['accepted'] ?? 0}'),
+              ),
+              ListTile(
+                title: Text(context.tr('adminAutoDealsRejected')),
+                trailing: Text('${source['rejected'] ?? 0}'),
+              ),
+            ])),
+        ],
+      );
+    },
+  );
+}
 
 class _MetricPanel extends StatelessWidget {
   final String title;
