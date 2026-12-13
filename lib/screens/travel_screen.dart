@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../external_links.dart';
@@ -222,11 +223,20 @@ class _SiteLogo extends StatelessWidget {
     'Booking.com': 'booking.com', 'Google Hotels': 'google.com', 'Airbnb': 'airbnb.com',
   };
 
+  static const _colors = {
+    'Google Flights': Color(0xFF1A73E8), 'Skyscanner': Color(0xFF0770E3), 'Kayak': Color(0xFFFF690F),
+    'EgyptAir': Color(0xFF0B2D71), 'Air Cairo': Color(0xFFC8102E), 'Nile Air': Color(0xFF00205B),
+    '12Go': Color(0xFF0E9F6E), 'Busbud': Color(0xFF00A1E0), 'Go Bus': Color(0xFFF7941D), 'Blue Bus': Color(0xFF1C3F94),
+    'Otobeesy': Color(0xFFE8590C), 'Super Jet': Color(0xFFD71920), 'Booking.com': Color(0xFF003580),
+    'Google Hotels': Color(0xFF1A73E8), 'Airbnb': Color(0xFFFF5A5F),
+  };
+
   @override
   Widget build(BuildContext context) {
     final domain = _domains[name] ?? Uri.tryParse(url)?.host ?? '';
+    final color = _colors[name] ?? const Color(0xFF364FC7);
     final letter = Text(name.isEmpty ? '?' : name.substring(0, 1),
-        style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF364FC7)));
+        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: color));
     return Container(
       width: 44,
       height: 44,
@@ -236,13 +246,12 @@ class _SiteLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.black12),
       ),
-      child: domain.isEmpty
+      // Website: Google's favicon service blocks cross-site loading, so the letter is shown there.
+      child: domain.isEmpty || kIsWeb
           ? Center(child: letter)
           : Image.network(
               'https://www.google.com/s2/favicons?domain=$domain&sz=64',
               fit: BoxFit.contain,
-              // Website: Google's favicon service has no CORS header, so draw it as a plain <img>.
-              webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
               errorBuilder: (_, __, ___) => Center(child: letter),
             ),
     );
