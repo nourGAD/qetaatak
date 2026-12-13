@@ -711,6 +711,8 @@ class Repo {
       });
   static Future<void> adminSendWeeklyReport() => db.rpc('admin_send_weekly_report');
   static Future<Map<String, dynamic>> myPoints() async => Map<String, dynamic>.from((await db.rpc('my_points')) as Map);
+  static Future<bool> claimFollow(String platform) async =>
+      (await db.rpc('claim_follow', params: {'p_platform': platform})) == true;
   static Future<void> claimReward(String reward) => db.rpc('claim_reward', params: {'p_reward': reward});
   static Future<int> adminSendWelcomeAll() async => ((await db.rpc('admin_send_welcome_all')) as num).toInt();
 

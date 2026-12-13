@@ -14,8 +14,10 @@ cp branding/web/icons/*.png web/icons/
 cp branding/web/privacy.html web/privacy.html
 cp branding/web/terms.html web/terms.html
 cp branding/web/invite.html web/invite.html
+cp branding/web/invite.js web/invite.js
+cp branding/web/splash.js web/splash.js
 echo "web patched"
 # PWA install text
 sed -i 's/"description": "[^"]*"/"description": "قطعتك — اشتري وبيع أي حاجة في مصر وقارن أسعار المتاجر"/' web/manifest.json
 # Loading screen (logo + "بيحمل") until the app draws its first frame, instead of a white page.
-sed -i 's#<body>#<body>\n  <div id="splash" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:\#F6F5F2;font-family:sans-serif;z-index:9">\n    <img src="icons/Icon-192.png" width="96" height="96" style="border-radius:22px" alt="">\n    <div style="margin-top:14px;font-size:20px;font-weight:800;color:\#E8590C">قطعتك</div>\n    <div style="margin-top:8px;font-size:14px;color:\#777">بيحمل…</div>\n  </div>\n  <script>window.addEventListener("flutter-first-frame",function(){var s=document.getElementById("splash");if(s)s.remove();});</script>#' web/index.html
+sed -i 's#<body>#<body>\n  <div id="splash" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:\#F6F5F2;font-family:sans-serif;z-index:9">\n    <img src="icons/Icon-192.png" width="96" height="96" style="border-radius:22px" alt="">\n    <div style="margin-top:14px;font-size:20px;font-weight:800;color:\#E8590C">قطعتك</div>\n    <div style="margin-top:8px;font-size:14px;color:\#777">بيحمل…</div>\n  </div>\n  <script src="/splash.js"></script>#' web/index.html

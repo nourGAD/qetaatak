@@ -163,7 +163,7 @@ const Map<String, Map<String, String>> _strings = {
   'privacyPolicy': {'ar': 'سياسة الخصوصية', 'en': 'Privacy policy'},
 
   // Chat
-  'noChats': {'ar': 'مفيش محادثات لسه', 'en': 'No conversations yet'},
+  'noChats': {'ar': 'لسه مفيش محادثات مع بايعين أو مشترين. لما تكلّم حد على إعلان هتلاقي المحادثة هنا.', 'en': 'No chats with buyers or sellers yet. When you message someone about an ad, the chat shows up here.'},
   'typeMessage': {'ar': 'اكتب رسالة...', 'en': 'Type a message...'},
   'isStillAvailable': {'ar': 'السلام عليكم، القطعة لسه متاحة؟', 'en': 'Hi, is this part still available?'},
 
@@ -1226,6 +1226,10 @@ const Map<String, Map<String, String>> _strings = {
   'tkf_paper': {'ar': 'ورقي', 'en': 'Paper'},
   'tkf_digital': {'ar': 'إلكتروني', 'en': 'E-ticket'},
   'tkf_code': {'ar': 'كود', 'en': 'Code'},
+  'followThanks': {'ar': 'شكراً إنك تابعتنا 💙 كسبت 10 نقط', 'en': 'Thanks for following 💙 you earned 10 points'},
+  'earnFollow': {'ar': 'متابعة حساباتنا (لكل منصة)', 'en': 'Following our accounts (each platform)'},
+  'followForPoints': {'ar': 'تابعنا واكسب نقط 💙', 'en': 'Follow us and earn points 💙'},
+  'followForPointsSub': {'ar': '10 نقط لكل منصة تتابعنا عليها، مرة واحدة.', 'en': '10 points for each platform you follow us on, once.'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

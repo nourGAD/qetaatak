@@ -34,21 +34,6 @@
   <a class="btn web" id="web" href="/">افتح قطعتك على الموقع</a>
   <small>لو الكود ما اتسجّلش، اكتبه بنفسك من: حسابي ← عندك كود دعوة؟</small>
 </div>
-<script>
-  (function () {
-    var parts = location.pathname.split('/').filter(Boolean);
-    var code = (parts[1] || new URLSearchParams(location.search).get('invite') || '').toUpperCase();
-    if (!/^[A-Z0-9]{6}$/.test(code)) code = '';
-    if (code) {
-      document.getElementById('code').textContent = code;
-      try { localStorage.setItem('flutter.pending_invite', JSON.stringify(code)); } catch (e) {}
-      var ref = encodeURIComponent('utm_source=invite&utm_medium=friend&utm_campaign=invite&utm_content=' + code);
-      document.getElementById('play').href = 'https://play.google.com/store/apps/details?id=com.Qetaatak&referrer=' + ref;
-      document.getElementById('web').href = '/?invite=' + code;
-    } else {
-      document.getElementById('code').style.display = 'none';
-    }
-  })();
-</script>
+<script src="/invite.js"></script>
 </body>
 </html>

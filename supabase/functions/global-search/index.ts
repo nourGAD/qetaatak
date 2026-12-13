@@ -70,7 +70,7 @@ async function fromDatabase(q: string, categoryId: number | null, browse: boolea
   if (!browse) req = req.or(`and(or(query.is.null,and(query.not.like.lessons:*,query.not.like.deals:*)),or(query.eq."${safe}",title.ilike."%${safe}%"))`);
   const { data, error } = await req;
   if (error) throw error;
-  return uniqueLinks((data ?? []).filter(p => safeExternalUrl(p.product_url)))
+  return cleanOffers(uniqueLinks((data ?? []).filter(p => safeExternalUrl(p.product_url))))
     .map(p => ({ ...p, product_url: withAffiliate(p.product_url) }));
 }
 
@@ -971,7 +971,21 @@ async function searchDeals(q: string, wantLive: boolean, force = false) {
   if (error) throw error;
   if (!data?.length && q === "عروض") ({ data, error } = await base());
   if (error) throw error;
-  return { products: uniqueLinks((data ?? []).filter(p => safeExternalUrl(p.product_url))).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) })), limited: allowed === "limit" };
+  return { products: cleanOffers(uniqueLinks((data ?? []).filter(p => safeExternalUrl(p.product_url)))).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) })), limited: allowed === "limit" };
+}
+
+/** Offers list: no "Untitled" / empty titles, and one card per title (same offer from several pages). */
+// deno-lint-ignore no-explicit-any
+function cleanOffers<T extends { title?: any }>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter((p) => {
+    const t = String(p.title ?? "").trim();
+    if (t.length < 4 || /^(untitled|no title|null|undefined|home|الرئيسية)$/i.test(t)) return false;
+    const key = t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 60);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 // ---------------------------------------------------------------- lessons

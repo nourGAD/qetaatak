@@ -5,6 +5,7 @@ import '../models.dart';
 import '../repo.dart';
 import '../widgets.dart';
 import 'chat_screen.dart';
+import 'notifications_screen.dart';
 import 'shell.dart';
 import 'support_screen.dart';
 
@@ -136,6 +137,7 @@ class _OfficialChatTileState extends State<OfficialChatTile> {
         onTap: () async {
           await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SupportChatScreen()));
           _check();
+          NotificationsCenter.refresh();
         },
       );
 }

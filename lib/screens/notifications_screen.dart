@@ -10,13 +10,20 @@ import 'auth_screen.dart';
 class NotificationsCenter {
   static final unread = ValueNotifier<int>(0);
 
+  /// Unread messages from "قطعتك" (badge on the Messages tab).
+  static final chatUnread = ValueNotifier<int>(0);
+
   static Future<void> refresh() async {
     if (myId == null) {
       unread.value = 0;
+      chatUnread.value = 0;
       return;
     }
     try {
       unread.value = await Repo.notificationsUnread();
+    } catch (_) {}
+    try {
+      chatUnread.value = await Repo.supportUnread();
     } catch (_) {}
   }
 }

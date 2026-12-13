@@ -152,11 +152,16 @@ class _CategoryScreenState extends State<CategoryScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _post,
-        icon: const Icon(Icons.add),
-        label: Text(context.trKind('addListing', Details.kindOf(widget.category.id))),
-      ),
+      // Empty section: the big button in the middle is enough (two buttons overlapped at the bottom).
+      floatingActionButton: _items.isEmpty && _done
+          ? null
+          : SafeArea(
+              child: FloatingActionButton.extended(
+                onPressed: _post,
+                icon: const Icon(Icons.add),
+                label: Text(context.trKind('addListing', Details.kindOf(widget.category.id))),
+              ),
+            ),
       body: RefreshIndicator(
         onRefresh: _reload,
         child: CustomScrollView(controller: _scroll, slivers: [
@@ -349,7 +354,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
           if (_items.isEmpty && _done)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(32, 24, 32, 100),
+                padding: const EdgeInsets.fromLTRB(32, 24, 32, 40),
                 child: EmptyState(
                   icon: Icons.inventory_2_outlined,
                   text: context.trKind('beFirstToPost', Details.kindOf(widget.category.id)),

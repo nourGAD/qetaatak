@@ -3,7 +3,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/strings.dart';
 import '../rate.dart';
+import '../repo.dart';
 import '../share.dart';
+import '../widgets.dart';
 import '../theme.dart';
 
 /// Contact numbers (WhatsApp). The first one is for ads, admin and support.
@@ -16,6 +18,7 @@ class Contacts {
   static const website = 'https://qatatak.web.app';
   static const youtube = 'https://youtube.com/@qatatak';
   static const tiktok = 'https://www.tiktok.com/@qetaatak';
+  static const instagram = 'https://www.instagram.com/qetaatak/';
 
   static Future<void> whatsapp(String number, [String text = '']) => launchUrl(
         Uri.parse('https://wa.me/$number${text.isEmpty ? '' : '?text=${Uri.encodeComponent(text)}'}'),
@@ -188,26 +191,40 @@ class _Card extends StatelessWidget {
 }
 
 /// Facebook, website and YouTube buttons.
+/// Our social accounts. Tapping one (logged in) also earns 10 points once per platform.
 class SocialRow extends StatelessWidget {
   const SocialRow({super.key});
 
+  static Future<void> open(BuildContext context, String platform, String url) async {
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (myId == null || platform == 'website') return;
+    try {
+      final first = await Repo.claimFollow(platform);
+      if (first && context.mounted) showSnack(context, context.tr('followThanks'));
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
-    Widget btn(String label, IconData icon, Color color, String url) => Expanded(
+    Widget btn(String platform, String label, IconData icon, Color color, String url) => Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 3),
             child: Material(
               color: color,
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                onTap: () => open(context, platform, url),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Column(children: [
-                    Icon(icon, color: Colors.white, size: 26),
+                    Icon(icon, color: Colors.white, size: 24),
                     const SizedBox(height: 4),
-                    Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
+                    ),
                   ]),
                 ),
               ),
@@ -215,10 +232,11 @@ class SocialRow extends StatelessWidget {
           ),
         );
     return Row(children: [
-      btn('Facebook', Icons.facebook, const Color(0xFF1877F2), Contacts.facebook),
-      btn('YouTube', Icons.smart_display, const Color(0xFFFF0000), Contacts.youtube),
-      btn('TikTok', Icons.music_note, const Color(0xFF111111), Contacts.tiktok),
-      btn(context.tr('website'), Icons.language, const Color(0xFF001C52), Contacts.website),
+      btn('facebook', 'Facebook', Icons.facebook, const Color(0xFF1877F2), Contacts.facebook),
+      btn('instagram', 'Instagram', Icons.camera_alt_outlined, const Color(0xFFE1306C), Contacts.instagram),
+      btn('youtube', 'YouTube', Icons.smart_display, const Color(0xFFFF0000), Contacts.youtube),
+      btn('tiktok', 'TikTok', Icons.music_note, const Color(0xFF111111), Contacts.tiktok),
+      btn('website', context.tr('website'), Icons.language, const Color(0xFF001C52), Contacts.website),
     ]);
   }
 }

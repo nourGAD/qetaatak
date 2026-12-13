@@ -177,6 +177,7 @@ class _TravelScreenState extends State<TravelScreen> {
           for (final (name, sub, url) in links)
             Card(
               child: ListTile(
+                leading: _SiteLogo(name: name, url: url),
                 title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: Text(sub),
                 trailing: const Icon(Icons.open_in_new),
@@ -204,6 +205,44 @@ class _TravelScreenState extends State<TravelScreen> {
           ),
         ]),
       ]),
+    );
+  }
+}
+
+/// The site's own logo (its favicon), with the first letter if it can't load.
+class _SiteLogo extends StatelessWidget {
+  final String name;
+  final String url;
+  const _SiteLogo({required this.name, required this.url});
+
+  static const _domains = {
+    'Google Flights': 'google.com', 'Skyscanner': 'skyscanner.com', 'Kayak': 'kayak.com', 'EgyptAir': 'egyptair.com',
+    'Air Cairo': 'aircairo.com', 'Nile Air': 'nileair.com', '12Go': '12go.asia', 'Busbud': 'busbud.com',
+    'Go Bus': 'go-bus.com', 'Blue Bus': 'bluebus.com.eg', 'Otobeesy': 'otobeesy.com', 'Super Jet': 'superjet.com.eg',
+    'Booking.com': 'booking.com', 'Google Hotels': 'google.com', 'Airbnb': 'airbnb.com',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final domain = _domains[name] ?? Uri.tryParse(url)?.host ?? '';
+    final letter = Text(name.isEmpty ? '?' : name.substring(0, 1),
+        style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF364FC7)));
+    return Container(
+      width: 44,
+      height: 44,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.black12),
+      ),
+      child: domain.isEmpty
+          ? Center(child: letter)
+          : Image.network(
+              'https://www.google.com/s2/favicons?domain=$domain&sz=64',
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => Center(child: letter),
+            ),
     );
   }
 }

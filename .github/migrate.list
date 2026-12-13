@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-048_welcome_language_fix.sql
+049_follow_points_profiles_lock.sql

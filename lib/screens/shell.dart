@@ -131,6 +131,7 @@ class ShellState extends State<Shell> {
     }
     setState(() => _index = i);
     if (i == 4) _notifKey.currentState?.reload();
+    if (i == 3) NotificationsCenter.refresh();
   }
 
   @override
@@ -161,7 +162,18 @@ class ShellState extends State<Shell> {
             ),
             label: context.tr('sell'),
           ),
-          NavigationDestination(icon: const Icon(Icons.chat_bubble_outline), selectedIcon: const Icon(Icons.chat_bubble), label: context.tr('chats')),
+          NavigationDestination(
+            icon: ValueListenableBuilder<int>(
+              valueListenable: NotificationsCenter.chatUnread,
+              builder: (_, n, __) => Badge(
+                isLabelVisible: n > 0,
+                label: Text('$n'),
+                child: const Icon(Icons.chat_bubble_outline),
+              ),
+            ),
+            selectedIcon: const Icon(Icons.chat_bubble),
+            label: context.tr('chats'),
+          ),
           NavigationDestination(
             icon: ValueListenableBuilder<int>(
               valueListenable: NotificationsCenter.unread,

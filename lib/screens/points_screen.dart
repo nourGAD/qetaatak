@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
 import '../widgets.dart';
+import 'contact_screen.dart';
 
 /// A rank: name key, points needed, reward key, colour, emoji.
 typedef Rank = ({String key, int need, String reward, Color color, String emoji});
@@ -159,6 +160,43 @@ class _PointsScreenState extends State<PointsScreen> {
                     text: context.tr('earnReview'),
                     value: '+5',
                     count: (p['reviews'] as num?)?.toInt() ?? 0),
+                _Earn(
+                    icon: Icons.favorite_border,
+                    text: context.tr('earnFollow'),
+                    value: '+10',
+                    count: (p['follows'] as num?)?.toInt() ?? 0),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // Follow us: 10 points per platform, once.
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.tr('followForPoints'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                const SizedBox(height: 4),
+                Text(context.tr('followForPointsSub'), style: TextStyle(color: Colors.grey.shade700)),
+                const SizedBox(height: 8),
+                for (final (platform, label, icon, color, url) in [
+                  ('facebook', 'Facebook', Icons.facebook, const Color(0xFF1877F2), Contacts.facebook),
+                  ('instagram', 'Instagram', Icons.camera_alt_outlined, const Color(0xFFE1306C), Contacts.instagram),
+                  ('youtube', 'YouTube', Icons.smart_display, const Color(0xFFFF0000), Contacts.youtube),
+                  ('tiktok', 'TikTok', Icons.music_note, const Color(0xFF111111), Contacts.tiktok),
+                ])
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(backgroundColor: color, child: Icon(icon, color: Colors.white, size: 20)),
+                    title: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    trailing: ((p['followed'] as List?) ?? const []).contains(platform)
+                        ? const Icon(Icons.check_circle, color: Color(0xFF2B8A3E))
+                        : Text('+10', style: TextStyle(fontWeight: FontWeight.w900, color: color)),
+                    onTap: () async {
+                      await SocialRow.open(context, platform, url);
+                      _load();
+                    },
+                  ),
               ]),
             ),
           ),
