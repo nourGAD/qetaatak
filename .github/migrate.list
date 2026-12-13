@@ -1,1 +1,2 @@
-051_business_revenue.sql
+# One file per line, run in order (all are safe to re-run)
+052_partner_coupons.sql

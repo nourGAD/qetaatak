@@ -1124,7 +1124,14 @@ class Repo {
   static Future<List<Coupon>> coupons({bool all = false}) async {
     final rows = await db.from('coupons').select().order('sort', ascending: true).order('created_at', ascending: false);
     final now = DateTime.now();
+    // Network coupons carry the countries they work in; show the visitor's (Egypt when unknown).
+    final cc = all ? null : (await visitorCountry()) ?? 'EG';
+    bool here(Map<String, dynamic> m) {
+      final r = (m['region'] as String?)?.toUpperCase();
+      return cc == null || r == null || r.isEmpty || r.split(',').contains(cc);
+    }
     return rows
+        .where(here)
         .map(Coupon.fromMap)
         .where((c) => all || (c.active && (c.expiresAt == null || c.expiresAt!.isAfter(now))))
         .toList();

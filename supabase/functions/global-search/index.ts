@@ -18,6 +18,7 @@
 
 import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks, categoryTitleMatches, coursePage } from "./search_rules.ts";
 import { refreshAutoDeals } from "./auto_deals.ts";
+import { refreshAdmitadCoupons } from "./partner_coupons.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const supabase = createClient(
@@ -1225,7 +1226,9 @@ Deno.serve(async (req) => {
       if (!secret || req.headers.get("x-notify-secret") !== secret) {
         return Response.json({ error: "forbidden" }, { status: 403, headers: cors });
       }
-      return Response.json(await refreshAutoDeals(supabase, Deno.env.get("DEALS_PUBLIC_FEEDS") ?? "[]"), { headers: cors });
+      const feeds = await refreshAutoDeals(supabase, Deno.env.get("DEALS_PUBLIC_FEEDS") ?? "[]");
+      const coupons = await refreshAdmitadCoupons(supabase).catch((e) => ({ admitad: "error: " + String(e).slice(0, 80) }));
+      return Response.json({ ...feeds, ...coupons }, { headers: cors });
     }
     // Weekly refresh (pg_cron) of the quick offer searches so the Offers tab is never empty.
     // Outside the daily user limit; protected by NOTIFY_SECRET.
