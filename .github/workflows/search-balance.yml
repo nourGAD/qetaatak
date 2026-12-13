@@ -21,3 +21,4 @@ jobs:
           R=https://bzwowgnodhctdygdbrip.supabase.co/rest/v1/rpc
           echo "COUNTRY: $(curl -s -X POST $R/request_country -H "apikey: $K" -H 'Content-Type: application/json' -d '{}')"
           echo "HEADERS: $(curl -s -X POST $R/request_header_names -H "apikey: $K" -H 'Content-Type: application/json' -d '{}')"
+          echo "ABROAD: $(curl -s -X POST https://bzwowgnodhctdygdbrip.supabase.co/functions/v1/global-search -H "apikey: $K" -H "Authorization: Bearer $K" -H 'Content-Type: application/json' -d '{"q":"iphone 13","live":true,"device":"store-check-runner","lang":"en"}' | jq -c '{country, live, limited, n: (.products|length), first: (.products[0] | {title, price, currency, source})}')"
