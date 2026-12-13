@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-052_partner_coupons.sql
+053_launch_domain_announcement.sql
