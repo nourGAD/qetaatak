@@ -10,7 +10,17 @@ class AppController extends ChangeNotifier {
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final code = prefs.getString(_key);
-    if (code == 'ar' || code == 'en') _locale = Locale(code!);
+    if (code == 'ar' || code == 'en') {
+      _locale = Locale(code!);
+    } else {
+      // First start: Arabic for Arabic phones and for phones in Egypt / the Arab world (many Egyptians
+      // keep their phone in English); English for everyone else.
+      final device = WidgetsBinding.instance.platformDispatcher.locale;
+      const arab = {'EG', 'SA', 'AE', 'KW', 'QA', 'BH', 'OM', 'JO', 'LB', 'IQ', 'SY', 'PS', 'LY', 'SD', 'YE', 'MA', 'DZ', 'TN'};
+      final offset = DateTime.now().timeZoneOffset.inMinutes;
+      final arabTime = offset >= 120 && offset <= 240; // Egypt, the Gulf
+      _locale = Locale(device.languageCode == 'ar' || arab.contains(device.countryCode) || arabTime ? 'ar' : 'en');
+    }
   }
 
   Future<void> setLocale(Locale l) async {
