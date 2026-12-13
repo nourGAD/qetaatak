@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'external_links.dart';
+import 'repo.dart';
 
 import 'category_widgets.dart';
 import 'l10n/strings.dart';
@@ -42,11 +43,16 @@ class ComparePricesSheet extends StatefulWidget {
 
 class _ComparePricesSheetState extends State<ComparePricesSheet> {
   String? _store;
+  String? _currency;
   String _sort = 'price_asc';
 
   @override
   Widget build(BuildContext context) {
-    final all = widget.products;
+    final currencies = widget.products.map((p) => p.currency).toSet().toList()..sort();
+    final currency = currencies.contains(_currency) ? _currency! :
+        currencies.contains('EGP') ? 'EGP' : currencies.isEmpty ? 'EGP' : currencies.first;
+    final all = widget.products.where((p) => p.currency == currency).toList();
+    String amount(num value) => currency == 'EGP' ? formatPrice(context, value) : '${formatNumber(value)} $currency';
     final priced = all.where((p) => p.price != null && p.price! > 0).toList();
 
     // Per store: how many results and the lowest price.
@@ -94,6 +100,17 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
           ),
         ),
 
+        if (currencies.length > 1)
+          SliverToBoxAdapter(child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final code in currencies)
+                Pill(label: code, selected: currency == code, onTap: () => setState(() {
+                  _currency = code;
+                  _store = null;
+                })),
+            ]),
+          )),
         // Price summary
         if (low != null)
           SliverToBoxAdapter(
@@ -106,16 +123,16 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  _Stat(context.tr('lowestPrice'), formatPrice(context, low), const Color(0xFF8CE99A)),
-                  _Stat(context.tr('averagePrice'), formatPrice(context, avg!), Colors.white),
-                  _Stat(context.tr('highestPrice'), formatPrice(context, high!), const Color(0xFFFFA8A8)),
+                  _Stat(context.tr('lowestPrice'), amount(low), const Color(0xFF8CE99A)),
+                  _Stat(context.tr('averagePrice'), amount(avg!), Colors.white),
+                  _Stat(context.tr('highestPrice'), amount(high!), const Color(0xFFFFA8A8)),
                 ]),
                 if (save != null && save > 0) ...[
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
-                    child: Text('💡 ${context.tr('saveUpTo', args: {'n': '$save', 'p': formatPrice(context, high - low)})}',
+                    child: Text('💡 ${context.tr('comparePriceRange', args: {'n': '$save', 'p': amount(high - low)})}',
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
                   ),
                 ],
@@ -142,7 +159,7 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
                     chip: StoreChip(e.key, small: true),
                     subtitle: e.value.$2 == null
                         ? '${e.value.$1} · ${context.tr('seePrice')}'
-                        : '${e.value.$1} · ${context.tr('from')} ${formatPrice(context, e.value.$2!)}',
+                        : '${e.value.$1} · ${context.tr('from')} ${amount(e.value.$2!)}',
                     selected: _store == e.key,
                     onTap: () => setState(() => _store = _store == e.key ? null : e.key),
                   ),
@@ -183,7 +200,8 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
                 borderRadius: BorderRadius.circular(14),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () => launchUrl(Uri.parse(p.productUrl), mode: LaunchMode.externalApplication),
+                  onTap: () => openExternalLink(context, p.productUrl,
+                      onOpened: p.isAutoDeal ? () { Repo.trackAutoDealClick(p.id); } : null),
                   child: Container(
                     decoration: best
                         ? BoxDecoration(
@@ -234,7 +252,7 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text(
-                                  p.price == null ? context.tr('seePriceInStore') : formatPrice(context, p.price!),
+                                  p.price == null ? context.tr('seePriceInStore') : amount(p.price!),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w900,
                                     fontSize: p.price == null ? 12 : 16,
@@ -259,7 +277,7 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
                             if (best)
                               _Badge(context.tr('cheapest'), AppColors.fresh)
                             else if (diff != null)
-                              _Badge('+${formatPrice(context, diff)}', const Color(0xFFE8590C)),
+                              _Badge('+${amount(diff)}', const Color(0xFFE8590C)),
                           ]),
                         ]),
                       ),

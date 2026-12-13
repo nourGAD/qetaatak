@@ -319,7 +319,8 @@ class StoreProductCard extends StatelessWidget {
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => openExternalLink(context, p.productUrl),
+          onTap: () => openExternalLink(context, p.productUrl,
+              onOpened: p.isAutoDeal ? () { Repo.trackAutoDealClick(p.id); } : null),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             AspectRatio(
               aspectRatio: 1.1,

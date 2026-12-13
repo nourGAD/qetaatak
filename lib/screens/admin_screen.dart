@@ -137,6 +137,11 @@ class _AutoDealsAdmin extends StatelessWidget {
             title: Text(context.tr('adminAutoDealsActive')),
             trailing: Text('${stats['active'] ?? 0}'),
           )),
+          Card(child: ListTile(
+            title: Text(context.tr('adminAutoDealClicks')),
+            trailing: Text('${stats['clicks_7d'] ?? 0}'),
+          )),
+          Text(context.tr('adminAutoDealClicksNote')),
           if (sources.isEmpty) Text(context.tr('adminAutoDealsNoFeeds')),
           for (final source in sources)
             Card(child: Column(children: [

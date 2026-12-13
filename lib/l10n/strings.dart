@@ -1123,7 +1123,7 @@ const Map<String, Map<String, String>> _strings = {
   'reward_silver': {'ar': 'متجر موثّق شهر مجاناً', 'en': 'A verified store free for 1 month'},
   'reward_gold': {'ar': 'متجر موثّق 3 شهور مجاناً', 'en': 'A verified store free for 3 months'},
   'reward_partner': {'ar': 'متجر دايم مجاناً + أولوية في الظهور', 'en': 'A permanent free store + priority placement'},
-  'rewardsNote': {'ar': 'الإعلانات اللي بتتشال لمخالفة الشروط مش بتتحسب. فريق قطعتك بيراجع الطلبات قبل التفعيل.', 'en': 'Ads removed for breaking the rules do not count. The team reviews requests before activating.'},
+  'rewardsNote': {'ar': 'الإعلانات اللي لسه قيد المراجعة أو اتشالت مش بتتحسب. فريق قطعتك بيراجع الطلبات قبل التفعيل.', 'en': 'Pending or removed ads do not count. The team reviews requests before activating.'},
   'welcomeAll': {'ar': 'ابعت رسايل الترحيب للمستخدمين القدام', 'en': 'Send welcome messages to existing users'},
   'welcomeAllConfirm': {'ar': 'هتتبعت رسايل الترحيب (الأقسام، المزايا، المهمة والنقط) لكل مستخدم ما وصلتلوش قبل كده. تكمل؟', 'en': 'The welcome messages will go to every user who has not had them. Continue?'},
   'welcomeAllDone': {'ar': 'اتبعتت لـ {n} مستخدم', 'en': 'Sent to {n} users'},
@@ -1241,6 +1241,9 @@ const Map<String, Map<String, String>> _strings = {
   'adminAutoDealsAccepted': {'ar': 'العروض المقبولة', 'en': 'Accepted offers'},
   'adminAutoDealsRejected': {'ar': 'العروض المستبعدة', 'en': 'Rejected offers'},
   'autoDealAffiliateNotice': {'ar': 'بعض روابط المتاجر ممكن تكسبنا عمولة، من غير تكلفة إضافية عليك. راجع السعر النهائي على موقع المتجر.', 'en': 'Some store links may earn us a commission at no extra cost to you. Check the final price at the store.'},
+  'adminAutoDealClicks': {'ar': 'فتح روابط العروض (7 أيام)', 'en': 'Offer link opens (7 days)'},
+  'adminAutoDealClicksNote': {'ar': 'فتح واحد لكل حساب وعرض في اليوم؛ مش عدد المشتريات أو العمولات.', 'en': 'One open per signed-in account, offer and day; not purchases or commissions.'},
+  'comparePriceRange': {'ar': 'فرق الأسعار بين النتائج {n}% ({p}) — اتأكد إنها نفس المواصفات.', 'en': 'Price range across results: {n}% ({p}). Check that specifications match.'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

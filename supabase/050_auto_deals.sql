@@ -38,12 +38,35 @@ end $$;
 revoke all on function public.replace_auto_deals(text,jsonb) from public, anon, authenticated;
 grant execute on function public.replace_auto_deals(text,jsonb) to service_role;
 
+-- Count one successful outbound open per signed-in account, offer and UTC day.
+-- This is an engagement estimate, not a purchase or affiliate commission.
+create table if not exists public.auto_deal_clicks (
+  product_id bigint not null references public.external_products(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  clicked_on date not null,
+  primary key (product_id, user_id, clicked_on)
+);
+alter table public.auto_deal_clicks enable row level security;
+revoke all on public.auto_deal_clicks from public, anon, authenticated;
+create or replace function public.track_auto_deal_click(p_product bigint)
+returns void language sql security definer set search_path=public as $$
+  insert into auto_deal_clicks(product_id,user_id,clicked_on)
+  select p.id,auth.uid(),(now() at time zone 'UTC')::date
+  from external_products p join auto_deal_sources s on p.provider='auto-deals:'||s.id
+  where p.id=p_product and auth.uid() is not null and s.enabled and s.configured
+    and p.expires_at>now() and p.verified_until>now()
+  on conflict do nothing;
+$$;
+revoke all on function public.track_auto_deal_click(bigint) from public,anon;
+grant execute on function public.track_auto_deal_click(bigint) to authenticated;
+
 create or replace function public.admin_auto_deals()
 returns jsonb language plpgsql stable security definer set search_path=public as $$
 begin
   perform private.assert_admin();
   return jsonb_build_object('active', (select count(*) from external_products where provider like 'auto-deals:%' and verified_until > now() and expires_at > now()
     and exists(select 1 from auto_deal_sources s where 'auto-deals:'||s.id=provider and s.enabled and s.configured)),
+    'clicks_7d', (select count(*) from auto_deal_clicks where clicked_on >= (now() at time zone 'UTC')::date - 6),
     'sources', coalesce((select jsonb_agg(to_jsonb(s) order by s.name) from auto_deal_sources s), '[]'::jsonb));
 end $$;
 create or replace function public.admin_toggle_deal_source(p_id text,p_enabled boolean)
@@ -83,3 +106,57 @@ grant execute on function public.auto_deal_visible(text,timestamptz,timestamptz)
 drop policy if exists auto_deals_active on public.external_products;
 create policy auto_deals_active on public.external_products as restrictive for select to anon,authenticated
  using (public.auto_deal_visible(provider,expires_at,verified_until));
+
+-- Atomic one-time referral registration; concurrent requests cannot overwrite the inviter.
+create or replace function public.apply_invite_code(p_code text)
+returns text language plpgsql security definer set search_path = public as $$
+declare inviter public.profiles; created timestamptz; me text;
+begin
+  if auth.uid() is null then raise exception 'login'; end if;
+  select * into inviter from public.profiles where invite_code = upper(trim(coalesce(p_code, '')));
+  if inviter.id is null then raise exception 'bad_code'; end if;
+  if inviter.id = auth.uid() then raise exception 'own_code'; end if;
+  select u.created_at into created from auth.users u where u.id = auth.uid();
+  if created < now() - interval '30 days' then raise exception 'too_late'; end if;
+  insert into public.profile_private (user_id) values (auth.uid()) on conflict (user_id) do nothing;
+  update public.profile_private set referred_by = inviter.id, referred_at = now()
+   where user_id = auth.uid() and referred_by is null;
+  if not found then raise exception 'already'; end if;
+  select name into me from public.profiles where id = auth.uid();
+  perform private.call_notify(jsonb_build_object('type', 'invite_joined', 'user_id', inviter.id, 'name', coalesce(me, '')));
+  return inviter.name;
+end; $$;
+
+
+-- Only published listings earn points; retain all past reward claims.
+create or replace function private.points_of(p_user uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  with c as (
+    select
+      (select count(*) from public.listings l where l.seller_id = p_user and l.status in ('active', 'reserved', 'sold'))::int as listings,
+      (select count(*) from public.profile_private r where r.referred_by = p_user)::int as invites,
+      (select coalesce(phone_verified, false) from public.profiles where id = p_user) as phone_ok,
+      (select count(*) from public.seller_reviews v where v.seller_id = p_user)::int as reviews,
+      (select count(*) from public.social_follows f where f.user_id = p_user)::int as follows
+  )
+  select jsonb_build_object(
+    'listings', listings, 'invites', invites, 'phone_verified', phone_ok, 'reviews', reviews, 'follows', follows,
+    'followed', coalesce((select jsonb_agg(platform) from public.social_follows where user_id = p_user), '[]'::jsonb),
+    'points', listings * 10 + invites * 50 + (case when phone_ok then 20 else 0 end) + reviews * 5 + follows * 10,
+    'claimed', coalesce((select jsonb_agg(reward) from public.reward_claims where user_id = p_user), '[]'::jsonb))
+  from c;
+$$;
+
+-- Upserts of existing reviews remain supported, but review ownership cannot be reassigned.
+create or replace function private.lock_review_identity()
+returns trigger language plpgsql set search_path=public as $$
+begin
+  if new.seller_id is distinct from old.seller_id or new.reviewer_id is distinct from old.reviewer_id
+     or new.id is distinct from old.id or new.created_at is distinct from old.created_at then
+    raise exception 'review_identity';
+  end if;
+  return new;
+end $$;
+drop trigger if exists lock_review_identity on public.seller_reviews;
+create trigger lock_review_identity before update on public.seller_reviews
+  for each row execute function private.lock_review_identity();

@@ -662,6 +662,13 @@ class Repo {
     }
   }
 
+  static Future<void> trackAutoDealClick(int id) async {
+    if (myId == null || id <= 0) return;
+    try {
+      await db.rpc('track_auto_deal_click', params: {'p_product': id});
+    } catch (_) {} // Analytics must never block opening a store.
+  }
+
   static Future<Map<String, dynamic>> adminAutoDeals() async =>
       ((await db.rpc('admin_auto_deals')) as Map).cast<String, dynamic>();
 

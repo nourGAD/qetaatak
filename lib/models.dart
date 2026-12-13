@@ -36,6 +36,8 @@ class StoreSearchResult {
 class ExternalProduct {
   final int id;
   final String source, title, productUrl, currency;
+  final String? provider;
+  bool get isAutoDeal => provider?.startsWith('auto-deals:') ?? false;
   final num? price, rating, originalPrice;
   final int? reviewsCount;
   final String? imageUrl;
@@ -46,6 +48,7 @@ class ExternalProduct {
     required this.title,
     required this.productUrl,
     this.currency = 'EGP',
+    this.provider,
     this.price,
     this.originalPrice,
     this.rating,
@@ -59,6 +62,7 @@ class ExternalProduct {
         title: m['title'] as String,
         productUrl: m['product_url'] as String,
         currency: (m['currency'] as String?) ?? 'EGP',
+        provider: m['provider'] as String?,
         price: m['price'] as num?,
         originalPrice: m['original_price'] as num?,
         rating: m['rating'] as num?,

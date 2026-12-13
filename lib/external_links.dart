@@ -16,10 +16,13 @@ Uri? safeExternalUri(String value) {
   return uri;
 }
 
-Future<void> openExternalLink(BuildContext context, String value) async {
+Future<void> openExternalLink(BuildContext context, String value, {VoidCallback? onOpened}) async {
   final uri = safeExternalUri(value);
   try {
-    if (uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    if (uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      onOpened?.call();
+      return;
+    }
   } catch (_) {
     // Unsupported or unavailable link.
   }
