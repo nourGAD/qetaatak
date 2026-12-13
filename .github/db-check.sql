@@ -1,5 +1,12 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'profiles_table_grants', (select json_agg(x) from (select grantee, privilege_type from information_schema.role_table_grants
+                           where table_schema = 'public' and table_name = 'profiles' and grantee in ('anon', 'authenticated')) x),
+  'profiles_column_grants', (select json_agg(x) from (select grantee, string_agg(column_name, ',' order by column_name) cols
+                            from information_schema.column_privileges where table_schema = 'public' and table_name = 'profiles'
+                             and grantee in ('anon', 'authenticated') and privilege_type = 'SELECT' group by grantee) x),
+  'profiles_policies', (select json_agg(x) from (select policyname, cmd, roles::text, qual from pg_policies
+                       where schemaname = 'public' and tablename = 'profiles') x),
   'cron_jobs', (select json_agg(json_build_object('job', jobname, 'schedule', schedule, 'active', active)) from cron.job),
   'cron_last_runs', (select json_agg(x) from (select j.jobname, d.status, d.start_time, left(d.return_message, 120) msg
                        from cron.job_run_details d join cron.job j on j.jobid = d.jobid
