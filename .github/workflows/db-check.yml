@@ -1,0 +1,19 @@
+# Read-only health report from the database (manual): cron jobs, push calls, notifications, welcome messages.
+name: Database check
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: bzwowgnodhctdygdbrip
+        run: |
+          # Runs inside a read-only transaction, so nothing can change.
+          printf 'begin read only;\n%s\ncommit;\n' "$(cat .github/db-check.sql)" | jq -Rs '{query: .}' > body.json
+          curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @body.json \
+            | jq '.[0].report // .'

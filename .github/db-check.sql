@@ -1,0 +1,22 @@
+-- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
+select json_build_object(
+  'cron_jobs', (select json_agg(json_build_object('job', jobname, 'schedule', schedule, 'active', active)) from cron.job),
+  'cron_last_runs', (select json_agg(x) from (select j.jobname, d.status, d.start_time, left(d.return_message, 120) msg
+                       from cron.job_run_details d join cron.job j on j.jobid = d.jobid
+                      order by d.start_time desc limit 15) x),
+  'notify_calls_24h', (select json_agg(x) from (select status_code, count(*) n from net._http_response
+                        where created > now() - interval '24 hours' group by status_code) x),
+  'notify_last', (select json_agg(x) from (select id, status_code, left(content::text, 160) body, created
+                    from net._http_response order by id desc limit 12) x),
+  'notifications_24h', (select json_agg(x) from (select data->>'type' type, count(*) n, count(read_at) read
+                         from public.notifications where created_at > now() - interval '24 hours' group by 1) x),
+  'device_tokens', (select count(*) from public.device_tokens),
+  'device_token_users', (select count(distinct user_id) from public.device_tokens),
+  'support_last', (select json_agg(x) from (select id, from_app, kind, left(body, 40) body, created_at, read_at, pushed_at
+                    from public.support_messages order by id desc limit 10) x),
+  'welcome_by_locale', (select json_agg(x) from (select p.locale, count(distinct s.user_id) users
+                         from public.support_messages s join public.profiles p on p.id = s.user_id
+                        where s.kind = 'welcome' group by p.locale) x),
+  'locales', (select json_agg(x) from (select locale, count(*) n from public.profiles group by locale) x),
+  'countries', (select json_agg(x) from (select country, count(*) n from public.app_devices group by country order by 2 desc limit 10) x)
+) as report;
