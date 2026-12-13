@@ -76,16 +76,48 @@ async function welcome(userId: string) {
   const { data: p } = await supabase.from("profiles").select("name, locale").eq("id", userId).single();
   const r: Recipient = { email: u.user.email, name: p?.name ?? null, locale: p?.locale ?? "ar" };
   const lang = langOf(r);
+  const { data: pr } = await supabase.from("profiles").select("invite_code").eq("id", userId).single();
+  const code = String(pr?.invite_code ?? "");
+  const inviteLink = code ? `https://qatatak.web.app/i/${code}` : "https://qatatak.web.app";
+  const btn = (href: string, label: string) =>
+    `<p style="text-align:center;margin:22px 0"><a href="${href}" style="background:#E8590C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:12px;font-weight:800">${label}</a></p>`;
   const html = lang === "ar"
-    ? `<p>نورتنا في <b>قطعتك</b>! دلوقتي تقدر:</p>
-       <ul><li>تدوّر على أي قطعة غيار، جديدة أو مستعملة</li>
-       <li>تنزّل قطع عربيتك وتبيعها في دقيقة</li>
-       <li>تعمل تنبيه 🔔 لأي قطعة مش لاقيها، وأول ما حد ينزّلها نبعتلك</li></ul>`
-    : `<p>Welcome to <b>Qetaatak</b>! You can now:</p>
-       <ul><li>Search for any spare part, new or used</li>
-       <li>List your own parts for sale in a minute</li>
-       <li>Set a 🔔 alert for a part you can't find, and we'll email you when it's posted</li></ul>`;
-  const ok = await sendEmail(r, lang === "ar" ? "أهلاً بيك في قطعتك 🚗" : "Welcome to Qetaatak 🚗",
+    ? `<p>نورتنا في <b>قطعتك</b>! المكان اللي تبيع وتشتري وتطلب فيه أي حاجة في مصر، ببلاش.</p>
+       <p><b>أهم الأقسام:</b></p>
+       <ul>
+         <li>🚗 عربيات وقطع غيار</li>
+         <li>📱 موبايلات وإلكترونيات وأجهزة منزلية</li>
+         <li>🏠 عقارات، وأثاث وفرش</li>
+         <li>👗 أزياء وموضة، وعناية وجمال، وأطفال</li>
+         <li>💼 وظائف، وتعليم وكورسات</li>
+         <li>🛠️ خدمات وصنايعية، وساعدني في منطقتي</li>
+         <li>🚙 مشاوير وتوصيل، وخروجات ورحلات، وسفر وتذاكر</li>
+         <li>🐾 حيوانات أليفة، ورعاية الحيوانات وأنت مسافر</li>
+         <li>🍲 أكل بيتي، وفواكه وخضار، ولحوم وألبان</li>
+         <li>🎁 ببلاش، وعروض وخصومات</li>
+       </ul>
+       <p><b>وكمان تقدر:</b></p>
+       <ul>
+         <li>تنزّل إعلانك ببلاش في دقيقة، بيع أو طلب</li>
+         <li>تقارن أسعار المتاجر الكبيرة مع إعلانات الناس في بحث واحد</li>
+         <li>تعمل تنبيه 🔔 لأي حاجة بتدور عليها، وأول ما تنزل نبعتلك</li>
+         <li>تكلّم البايع شات من غير ما تدي رقمك</li>
+       </ul>
+       <p>🎁 <b>عرض ليك:</b> ادعي 3 من أصحابك باللينك بتاعك، وانزل أول بوست، ونفعّلك <b>متجر موثّق مجاناً</b> وتبقى "شريك قطعتك" دايماً.</p>
+       ${btn(inviteLink, "لينك الدعوة بتاعك")}
+       <p style="color:#666">ولو عندك أي سؤال، افتح الرسايل في الأبلكيشن وكلّم "قطعتك" مباشرة.</p>`
+    : `<p>Welcome to <b>Qetaatak</b>, the place to buy, sell and ask for anything in Egypt, free.</p>
+       <p><b>Main sections:</b> vehicles &amp; parts, phones &amp; electronics, home appliances, real estate, furniture,
+       fashion, jobs, lessons, services, help nearby, rides, trips, travel, pets &amp; pet care, home food, free stuff and deals.</p>
+       <ul>
+         <li>Post an ad for free in a minute, selling or asking</li>
+         <li>Compare big-store prices with people's ads in one search</li>
+         <li>Set a 🔔 alert and we tell you as soon as it's posted</li>
+         <li>Chat with sellers without sharing your number</li>
+       </ul>
+       <p>🎁 <b>Offer:</b> invite 3 friends with your link and post your first ad, and we open a <b>free verified store</b> for you.</p>
+       ${btn(inviteLink, "Your invite link")}`;
+  const ok = await sendEmail(r, lang === "ar" ? "أهلاً بيك في قطعتك 👋" : "Welcome to Qetaatak 👋",
     layout(lang, hello(lang, r.name), html));
   return { sent: ok ? 1 : 0 };
 }
