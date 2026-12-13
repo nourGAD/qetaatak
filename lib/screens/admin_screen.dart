@@ -679,6 +679,14 @@ class _ListingsState extends State<_Listings> {
 // ---------------------------------------------------------------------------
 
 /// Find users and change their flags: verified, store, admin (this is how admins are added).
+/// "EG" → "🇪🇬 EG".
+String countryLabel(String code) {
+  final c = code.toUpperCase();
+  if (!RegExp(r'^[A-Z]{2}$').hasMatch(c)) return c;
+  final flag = String.fromCharCodes(c.codeUnits.map((u) => 0x1F1E6 + u - 65));
+  return '$flag $c';
+}
+
 class _Users extends StatefulWidget {
   const _Users();
   @override
@@ -786,6 +794,8 @@ class _UserCard extends StatelessWidget {
               }), style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
               Text(
                 [
+                  if (u['country'] != null) countryLabel('${u['country']}'),
+                  if (u['locale'] != null) '${u['locale']}'.toUpperCase(),
                   if (u['city'] != null) governorateName(context, '${u['city']}'),
                   if (u['platform'] != null) '${u['platform']}',
                   if (u['last_seen_at'] != null)

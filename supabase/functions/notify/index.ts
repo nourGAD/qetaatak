@@ -647,10 +647,19 @@ async function broadcast(title: string, body: string, extra?: Record<string, unk
 }
 
 /** A friend signed up with your invite link. */
+async function localeOf(userId: string): Promise<"ar" | "en"> {
+  const { data } = await supabase.from("profiles").select("locale").eq("id", userId).maybeSingle();
+  return data?.locale === "en" ? "en" : "ar";
+}
+
 async function inviteJoined(userId: string, name: string) {
-  const who = name?.trim() || "صاحبك";
-  const sent = await sendPush(userId, "🎉 صاحبك سجّل بدعوتك",
-    `${who} اشترك في قطعتك بلينك الدعوة بتاعك، وكسبت 50 نقطة. كمّل وخد المتجر المجاني!`, { type: "points" });
+  const en = (await localeOf(userId)) === "en";
+  const who = name?.trim() || (en ? "Your friend" : "صاحبك");
+  const sent = en
+    ? await sendPush(userId, "🎉 A friend joined with your invite",
+      `${who} signed up with your invite link and you earned 50 points. Keep going for the free store!`, { type: "points" })
+    : await sendPush(userId, "🎉 صاحبك سجّل بدعوتك",
+      `${who} اشترك في قطعتك بلينك الدعوة بتاعك، وكسبت 50 نقطة. كمّل وخد المتجر المجاني!`, { type: "points" });
   return { sent };
 }
 
@@ -658,8 +667,10 @@ async function inviteJoined(userId: string, name: string) {
 async function favoriteAdded(listingId: number) {
   const { data: l } = await supabase.from("listings").select("id, title, seller_id").eq("id", listingId).single();
   if (!l) return { sent: 0 };
-  const sent = await sendPush(l.seller_id, "❤️ حد حفظ إعلانك",
-    `"${String(l.title).slice(0, 60)}" عجب حد وحفظه. رد بسرعة لو كلّمك!`,
+  const en = (await localeOf(l.seller_id)) === "en";
+  const t = String(l.title).slice(0, 60);
+  const sent = await sendPush(l.seller_id, en ? "❤️ Someone saved your ad" : "❤️ حد حفظ إعلانك",
+    en ? `Someone liked "${t}" and saved it. Reply fast if they message you!` : `"${t}" عجب حد وحفظه. رد بسرعة لو كلّمك!`,
     { type: "listing", listing_id: String(l.id), group: `fav:${l.id}` });
   return { sent };
 }

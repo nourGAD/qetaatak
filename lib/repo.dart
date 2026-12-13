@@ -292,6 +292,18 @@ class Repo {
           onConflict: 'listing_id,reporter_id', ignoreDuplicates: true);
 
   // ---------- Online stores ----------
+  /// The visitor's country (from their connection), asked once per app start. Store searches use it.
+  static Future<String?>? _country;
+  static Future<String?> visitorCountry() => _country ??= () async {
+        try {
+          final c = await db.rpc('request_country');
+          return c is String && c.length == 2 ? c : null;
+        } catch (_) {
+          _country = null;
+          return null;
+        }
+      }();
+
   /// Products from online stores for [query] (via the `global-search` Edge Function).
   /// Returns an empty list if the function isn't deployed yet.
   /// With [live] false only already-saved results are returned (no outside search quota used).
@@ -305,6 +317,8 @@ class Repo {
         if (browse) 'kind': 'category',
         'live': live,
         'device': Analytics.deviceId,
+        'country': await visitorCountry(),
+        'lang': lang,
       });
       final data = res.data;
       final list = (data is Map ? data['products'] : null) as List? ?? const [];
@@ -421,7 +435,11 @@ class Repo {
       db.from('profiles').update({'email_opt_out': optOut}).eq('id', myId!);
 
   /// Marks the user as active (used for "we miss you" emails) and stores their language.
+  /// The app's language ('ar' / 'en'), set by the shell.
+  static String lang = 'ar';
+
   static Future<void> touchLastSeen(String locale) async {
+    lang = locale;
     if (myId == null) return;
     try {
       await db.rpc('touch_last_seen', params: {'p_locale': locale});

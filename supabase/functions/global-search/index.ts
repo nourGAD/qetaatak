@@ -403,6 +403,15 @@ const SPECIAL: Record<string, Special> = {
   "Umrah & Hajj": { q: "رحلات عمرة من مصر", sites: ["dubizzle.com.eg", "eg.opensooq.com"] },
   "Trips Abroad": { q: "رحلات سياحية خارج مصر" },
   // Travel tickets: compared on the booking sites from the Travel screen, not by store search.
+  // Tickets, coupons and vouchers people resell.
+  "Tickets & Coupons": { q: "تذاكر للبيع", sites: ANIMAL_SITES, amazon: false, strict: true },
+  "Concert & Show Tickets": { q: "تذاكر حفلة للبيع" },
+  "Match Tickets": { q: "تذاكر ماتش للبيع" },
+  "Cinema & Theatre": { q: "تذاكر مسرحية سينما" },
+  "Discount Coupons": { q: "كوبون خصم" },
+  "Gift Cards & Vouchers": { q: "كارت هدية قسيمة شراء" },
+  "Memberships & Subscriptions": { q: "اشتراك جيم للتنازل" },
+  "Bookings to Transfer": { q: "حجز للتنازل" },
   // Ticket, pet care and help-nearby ads from people on the classifieds sites.
   "Travel & Tickets": { q: "تذاكر سفر للبيع", sites: ANIMAL_SITES, amazon: false, strict: true },
   "Flights": { q: "تذكرة طيران للبيع" },
@@ -819,6 +828,105 @@ async function fromShopping(q: string, categoryId: number | null): Promise<Produ
   return out;
 }
 
+/** Visitor's country: the one the app sends (looked up from the connection), else the request's, else Egypt. */
+function visitorCountry(req: Request, body: Record<string, unknown>): string {
+  const ok = (c: string) => /^[A-Z]{2}$/.test(c) && c !== "XX" && c !== "T1";
+  const b = String(body.country ?? "").toUpperCase();
+  if (ok(b)) return b;
+  const h = (req.headers.get("cf-ipcountry") ?? "").toUpperCase();
+  return ok(h) ? h : "EG";
+}
+
+/** "1.299,00 €" / "$799.00" / "SAR 1,299" → { price, currency } */
+function parseForeignPrice(raw: unknown): { price: number | null; currency: string } {
+  if (typeof raw === "number") return { price: raw, currency: "" };
+  const t = String(raw ?? "");
+  const m = t.match(/\d[\d.,\s]*/);
+  if (!m) return { price: null, currency: "" };
+  let n = m[0].replace(/\s/g, "");
+  const lastDot = n.lastIndexOf("."), lastComma = n.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    n = lastComma > lastDot ? n.replace(/\./g, "").replace(",", ".") : n.replace(/,/g, "");
+  } else if (lastComma >= 0) {
+    n = /,\d{3}$/.test(n) ? n.replace(/,/g, "") : n.replace(",", ".");
+  } else if (/\.\d{3}$/.test(n) && (n.match(/\./g) ?? []).length >= 1 && n.length > 4) {
+    n = n.replace(/\./g, "");
+  }
+  const price = Number(n);
+  const currency = t.replace(m[0], "").replace(/[\s.,]/g, "").slice(0, 6);
+  return { price: Number.isFinite(price) && price > 0 ? price : null, currency };
+}
+
+/** Google Shopping in the visitor's country (people outside Egypt). */
+async function shoppingAbroad(q: string, cc: string, lang: string, categoryId: number | null): Promise<Product[]> {
+  if (!SERPER_KEY) return [];
+  try {
+    const res = await fetch("https://google.serper.dev/shopping", {
+      method: "POST",
+      headers: { "X-API-KEY": SERPER_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ q, gl: cc.toLowerCase(), hl: lang === "ar" ? "ar" : "en", num: 20 }),
+    });
+    if (!res.ok) return [];
+    const json = await res.json();
+    // deno-lint-ignore no-explicit-any
+    const items = (json?.shopping ?? []) as any[];
+    const seen = new Set<string>();
+    return items.map((r): Product | null => {
+      const link = r.link as string | undefined;
+      if (!link || !safeExternalUrl(link) || !r.title || seen.has(link)) return null;
+      seen.add(link);
+      const { price, currency } = parseForeignPrice(r.price);
+      return {
+        provider: "serper", source: String(r.source ?? siteName(link) ?? "").slice(0, 40) || "Store",
+        title: String(r.title).slice(0, 200), price, currency: currency || cc,
+        image_url: r.imageUrl ?? null, product_url: withAffiliate(link), rating: num(r.rating),
+        reviews_count: num(r.ratingCount), category_id: categoryId, query: normalise(q),
+      };
+    }).filter((p): p is Product => p !== null).slice(0, 20);
+  } catch {
+    return [];
+  }
+}
+
+/** Store search for people outside Egypt: their country's Google Shopping, kept apart from Egyptian results. */
+async function searchAbroad(req: Request, body: Record<string, unknown>, cc: string, q: string,
+                            categoryId: number | null, browse: boolean) {
+  let sq = q;
+  if (categoryId) {
+    const names = await categoryNames(categoryId);
+    const name = names[0] ?? "";
+    sq = browse ? name : `${q} ${name}`.trim();
+  }
+  sq = normalise(sq);
+  if (sq.length < 2) return { products: [], live: false, country: cc };
+  const key = `abroad:${cc}:${sq}`;
+  let live = false;
+  let allowed: string = body.live === true ? await canUseOutsideApi(key, browse ? 720 : CACHE_HOURS) : "cached";
+  let userLimit = false;
+  if (allowed === "ok" && !(await userMaySearch(req, body))) {
+    allowed = "limit";
+    userLimit = true;
+  }
+  if (allowed === "ok") {
+    const found = await shoppingAbroad(sq, cc, String(body.lang ?? "en"), categoryId);
+    if (found.length) {
+      const { error } = await supabase.from("external_products")
+        .upsert(uniqueLinks(found).map((p) => ({ ...p, provider: `serper:${key}`, updated_at: new Date().toISOString() })),
+          { onConflict: "provider,product_url" });
+      if (error) console.error(error.message);
+    }
+    await supabase.from("external_search_cache")
+      .upsert({ query: key, fetched_at: new Date().toISOString(), results: found.length });
+    live = true;
+  }
+  const { data } = await supabase.from("external_products").select(SELECT)
+    .eq("provider", `serper:${key}`).order("updated_at", { ascending: false }).limit(60);
+  return {
+    products: data ?? [], live, limited: allowed === "limit", country: cc,
+    ...(allowed === "limit" ? { limit_reason: userLimit ? "user" : "daily", user_limit: lastLimit } : {}),
+  };
+}
+
 /** Searches every enabled source at once (SERPAPI_SOURCES, default "amazon,google"). */
 async function fromSerpApi(q: string, categoryId: number | null, ctx?: SearchCtx): Promise<Product[]> {
   const sources = (Deno.env.get("SERPAPI_SOURCES") ?? "amazon,google").split(",").map((s) => s.trim());
@@ -1203,6 +1311,11 @@ Deno.serve(async (req) => {
     }
     // Category pages search the category's name: results stay valid for a month.
     const browse = body.kind === "category";
+    // Outside Egypt: shops in the visitor's own country.
+    const cc = visitorCountry(req, body);
+    if (cc !== "EG") {
+      return Response.json(await searchAbroad(req, body, cc, q, categoryId, browse), { headers: cors });
+    }
     const cacheHours = browse ? 720 : CACHE_HOURS;
     if (q.length < 2) return Response.json({ products: [], live: false }, { headers: cors });
 

@@ -120,6 +120,10 @@ IconData categoryIcon(Category c) {
     'yard' => Icons.yard_outlined,
     'elderly' => Icons.elderly,
     'carwash' => Icons.local_car_wash_outlined,
+    'movie' => Icons.movie_outlined,
+    'tag' => Icons.local_offer_outlined,
+    'card' => Icons.card_membership,
+    'swap' => Icons.swap_horiz,
     'commute' => Icons.directions_car_filled_outlined,
     'hail' => Icons.hail,
     'parcel' => Icons.inventory_2_outlined,
@@ -329,7 +333,7 @@ class StoreProductCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (p.price != null)
-                  PriceText(p.price!)
+                  PriceText(p.price!, currency: p.currency)
                 else
                   Text(context.tr('seePriceInStore'),
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.primary)),

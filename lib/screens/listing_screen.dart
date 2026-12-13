@@ -387,7 +387,7 @@ class _ListingScreenState extends State<ListingScreen> {
                   ]),
                 ),
               ],
-              if (const {'help', 'pets', 'service'}.contains(Details.kindOf(l.categoryId))) ...[
+              if (const {'help', 'pets', 'service', 'tickets'}.contains(Details.kindOf(l.categoryId))) ...[
                 const SizedBox(height: 10),
                 Container(
                   width: double.infinity,

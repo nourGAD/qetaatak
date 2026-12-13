@@ -43,7 +43,27 @@ class Details {
   static bool isHelpRequest(int? categoryId) =>
       const {'Need a Pet Sitter', 'Ask for Help'}.contains(Repo.category(categoryId)?.nameEn);
 
+  /// Tickets, coupons, vouchers, travel tickets.
+  static bool isTickets(int? categoryId) =>
+      Repo.pathOf(categoryId).any((c) => c.nameEn == 'Tickets & Coupons' || c.nameEn == 'Travel & Tickets');
+
+  /// The top section, as a short key ("Mobiles & Electronics" → "mobiles_electronics").
+  static String? rootSlug(int? categoryId) {
+    final p = Repo.pathOf(categoryId);
+    if (p.isEmpty) return null;
+    return p.first.nameEn.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
+  }
+
+  /// Sections where "new / used" makes no sense.
+  static const _noCondition = {
+    'homemade_food', 'fruits_vegetables', 'meat_dairy_eggs', 'tenders', 'trips_outings', 'travel_tickets',
+    'tickets_coupons', 'offers_deals', 'agriculture_livestock', 'services', 'jobs', 'education_courses',
+    'rides_carpool', 'pet_care', 'help_nearby', 'real_estate',
+  };
+  static bool hidesCondition(int? categoryId) => _noCondition.contains(rootSlug(categoryId));
+
   static String? kindOf(int? categoryId) {
+    if (isTickets(categoryId)) return 'tickets';
     if (isRide(categoryId)) return 'ride';
     if (isPetCare(categoryId)) return 'pets';
     if (isLocalHelp(categoryId)) return 'help';
@@ -107,6 +127,11 @@ class Details {
       if (a['women_only'] == true) add(Icons.woman_outlined, 'womenOnly', context.tr('yes'));
       add(Icons.directions_car_outlined, 'rideCar', a['car']);
     }
+    add(Icons.confirmation_number_outlined, 'tkEvent', a['tk_event']);
+    add(Icons.event_outlined, 'tkDate', a['tk_date']);
+    add(Icons.format_list_numbered, 'tkQty', a['tk_qty']);
+    if (a['tk_orig'] != null) add(Icons.sell_outlined, 'tkOrig', '${a['tk_orig']} ${context.tr('currency')}');
+    if (a['tk_form'] != null) add(Icons.qr_code_2, 'tkForm', context.tr('tkf_${a['tk_form']}'));
     if (a['pet_type'] != null) {
       add(Icons.pets, 'petType', '${context.tr('pt_${a['pet_type']}')}${a['pet_count'] == null ? '' : ' × ${a['pet_count']}'}');
     }
@@ -246,6 +271,20 @@ class _DetailFieldsState extends State<DetailFields> {
         onClear: () => setState(() => a.remove(key)),
       );
 
+  /// Tickets / coupons / vouchers: what for, when (or valid until), how many, original price, paper or e-ticket.
+  List<Widget> _ticketFields(Widget gap) => [
+        _text('tk_event', 'tkEvent', hint: context.tr('tkEventHint')),
+        gap,
+        _dateField('tk_date', 'tkDate'),
+        gap,
+        _num('tk_qty', 'tkQty'),
+        gap,
+        _num('tk_orig', 'tkOrig'),
+        gap,
+        _choice('tk_form', 'tkForm', const ['paper', 'digital', 'code'], 'tkf_'),
+        gap,
+      ];
+
   /// Pet care and help nearby: what, when, where — for both an offer and a request.
   List<Widget> _helpFields(int? cat, Widget gap) {
     final pets = Details.isPetCare(cat);
@@ -373,7 +412,8 @@ class _DetailFieldsState extends State<DetailFields> {
     final edu = Details.isEducation(cat);
     final ride = Details.isRide(cat);
     final help = Details.isLocalHelp(cat);
-    if (!realEstate && !car && !job && !fashion && !edu && !ride && !help) return const SizedBox.shrink();
+    final tickets = Details.isTickets(cat);
+    if (!realEstate && !car && !job && !fashion && !edu && !ride && !help && !tickets) return const SizedBox.shrink();
     final land = Details.isLand(cat);
     const gap = SizedBox(height: 12, width: 12);
 
@@ -382,6 +422,7 @@ class _DetailFieldsState extends State<DetailFields> {
       const SizedBox(height: 8),
       if (ride) ..._rideFields(cat, gap),
       if (help) ..._helpFields(cat, gap),
+      if (tickets) ..._ticketFields(gap),
       if (edu) ...[
         Autocomplete<String>(
           initialValue: TextEditingValue(text: a['subject']?.toString() ?? ''),

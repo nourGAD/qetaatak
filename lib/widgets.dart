@@ -28,7 +28,10 @@ class PriceText extends StatelessWidget {
   final num price;
   final double size;
   final Color color;
-  const PriceText(this.price, {super.key, this.size = 15, this.color = AppColors.primary});
+
+  /// Store prices abroad: '$', '€', 'SAR'... (Egyptian pounds when empty or 'EGP').
+  final String? currency;
+  const PriceText(this.price, {super.key, this.size = 15, this.color = AppColors.primary, this.currency});
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +46,9 @@ class PriceText extends StatelessWidget {
       child: Text.rich(
         TextSpan(children: [
           TextSpan(text: formatNumber(price), style: TextStyle(fontWeight: FontWeight.w900, fontSize: size)),
-          TextSpan(text: ' ${context.tr('currency')}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: size * .65)),
+          TextSpan(
+              text: ' ${currency == null || currency!.isEmpty || currency == 'EGP' ? context.tr('currency') : currency}',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: size * .65)),
         ]),
         maxLines: 1,
         style: TextStyle(color: color),

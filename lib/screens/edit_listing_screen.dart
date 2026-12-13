@@ -176,11 +176,19 @@ class _EditListingScreenState extends State<EditListingScreen> {
     }
   }
 
+  /// Text in this section's words: "<key>_<kind>", then "<key>_r_<top section>", then "<key>".
+  String _t(String key, String? kind, {Map<String, String>? args}) {
+    if (kind != null && hasString('${key}_$kind')) return context.tr('${key}_$kind', args: args);
+    final root = Details.rootSlug(_categoryId ?? widget.sectionId);
+    if (root != null && hasString('${key}_r_$root')) return context.tr('${key}_r_$root', args: args);
+    return context.tr(key, args: args);
+  }
+
   String? get _kind => Details.kindOf(_categoryId ?? widget.sectionId);
 
   double get _progress {
     var done = 0;
-    if (_photos.isNotEmpty || Details.isRide(_categoryId) || Details.isLocalHelp(_categoryId) || Details.isJob(_categoryId) || Details.isEducation(_categoryId)) done++;
+    if (_photos.isNotEmpty || Details.isRide(_categoryId) || Details.isLocalHelp(_categoryId) || Details.isTickets(_categoryId) || Details.isJob(_categoryId) || Details.isEducation(_categoryId)) done++;
     if (_title.text.trim().length >= 3) done++;
     if (_categoryId != null) done++;
     if (_price.text.trim().isNotEmpty) done++;
@@ -244,8 +252,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
           args: {'from': '${_attrs['from'] ?? ''}', 'to': '${_attrs['to'] ?? ''}'});
     }
     // Rides, jobs and lessons don't need a photo.
-    if (_photos.isEmpty && !Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId) && !Details.isLocalHelp(_categoryId)) {
-      showSnack(context, context.trKind('needPhoto', _kind));
+    if (_photos.isEmpty && !Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId) && !Details.isLocalHelp(_categoryId) && !Details.isTickets(_categoryId)) {
+      showSnack(context, _t('needPhoto', _kind));
       return;
     }
     if (_categoryId == null) {
@@ -378,7 +386,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.trKind(_isEdit ? 'editListing' : 'addListing', _kind)),
+        title: Text(_t(_isEdit ? 'editListing' : 'addListing', _kind)),
         bottom: _loading
             ? null
             : PreferredSize(
@@ -397,13 +405,13 @@ class _EditListingScreenState extends State<EditListingScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
                 children: [
-                  if (!_isEdit) _Tips(kind: _kind),
+                  if (!_isEdit) _Tips(kind: _kind, root: Details.rootSlug(_categoryId ?? widget.sectionId)),
 
                   // ---- 1. Photos ----
                   _Section(
                     step: 1,
-                    title: context.trKind('photos', _kind),
-                    hint: context.trKind('photosHint', _kind, args: {'n': '${AppConfig.maxImages}'}),
+                    title: _t('photos', _kind),
+                    hint: _t('photosHint', _kind, args: {'n': '${AppConfig.maxImages}'}),
                     child: SizedBox(
                       height: 104,
                       child: Row(children: [
@@ -468,7 +476,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   // ---- 2. What are you selling ----
                   _Section(
                     step: 2,
-                    title: context.trKind('whatSelling', _kind),
+                    title: _t('whatSelling', _kind),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       PickerField(
                         label: context.tr('category'),
@@ -480,13 +488,13 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         controller: _title,
                         maxLength: 120,
                         decoration: InputDecoration(
-                          labelText: context.trKind('itemName', _kind),
-                          hintText: context.trKind('titleHint', _kind),
+                          labelText: _t('itemName', _kind),
+                          hintText: _t('titleHint', _kind),
                         ),
                         // Rides get a title from their route when left empty.
                         validator: (v) => (!Details.isRide(_categoryId) && (v == null || v.trim().length < 3)) ? context.tr('required') : null,
                       ),
-                      if (!Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId) && !Details.isLocalHelp(_categoryId)) ...[
+                      if (!Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId) && !Details.isLocalHelp(_categoryId) && !Details.hidesCondition(_categoryId ?? widget.sectionId)) ...[
                         Text(context.tr('condition'), style: const TextStyle(fontWeight: FontWeight.w700)),
                         const SizedBox(height: 6),
                         SegmentedButton<String>(
@@ -504,7 +512,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   // ---- 3. Price ----
                   _Section(
                     step: 3,
-                    title: context.trKind('price', _kind),
+                    title: _t('price', _kind),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       TextFormField(
                         controller: _price,
@@ -583,10 +591,10 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   ),
 
                   // ---- 4. Details (car, real estate) ----
-                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId) || Details.isJob(_categoryId) || Details.isFashion(_categoryId) || Details.isEducation(_categoryId) || Details.isRide(_categoryId) || Details.isLocalHelp(_categoryId))
+                  if (vehicle || Details.isRealEstate(_categoryId) || Details.isCar(_categoryId) || Details.isJob(_categoryId) || Details.isFashion(_categoryId) || Details.isEducation(_categoryId) || Details.isRide(_categoryId) || Details.isLocalHelp(_categoryId) || Details.isTickets(_categoryId))
                     _Section(
                       step: 4,
-                      title: context.trKind('details', _kind),
+                      title: _t('details', _kind),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         if (vehicle) ...[
                           Text(context.tr('fits'), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -651,7 +659,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   // ---- 5. Place + description ----
                   _Section(
                     step: 5,
-                    title: context.trKind('placeAndDescription', _kind),
+                    title: _t('placeAndDescription', _kind),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       PickerField(
                         label: context.tr('governorate'),
@@ -694,7 +702,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         maxLength: 3000,
                         decoration: InputDecoration(
                           labelText: '${context.tr('description')} (${context.tr('optional')})',
-                          hintText: context.trKind('descHint', _kind),
+                          hintText: _t('descHint', _kind),
                           alignLabelWithHint: true,
                         ),
                       ),
@@ -727,7 +735,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                             const SizedBox(width: 12),
                             Text(context.tr('uploading')),
                           ])
-                        : Text(context.trKind(_isEdit ? 'saveChanges' : 'publish', _kind)),
+                        : Text(_t(_isEdit ? 'saveChanges' : 'publish', _kind)),
                   ),
                 ],
               ),
@@ -770,7 +778,8 @@ class _Section extends StatelessWidget {
 
 class _Tips extends StatelessWidget {
   final String? kind;
-  const _Tips({this.kind});
+  final String? root;
+  const _Tips({this.kind, this.root});
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -783,7 +792,8 @@ class _Tips extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Icon(Icons.tips_and_updates_outlined, color: Color(0xFFE67700)),
           const SizedBox(width: 8),
-          Expanded(child: Text(context.trKind('sellTips', kind), style: const TextStyle(fontSize: 13, height: 1.6))),
+          Expanded(child: Text(
+              kind == null && root != null && hasString('sellTips_r_$root') ? context.tr('sellTips_r_$root') : context.trKind('sellTips', kind), style: const TextStyle(fontSize: 13, height: 1.6))),
         ]),
       );
 }
