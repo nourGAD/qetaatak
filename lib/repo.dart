@@ -926,8 +926,19 @@ class Repo {
           .map((e) => e is Map ? '${e.values.first}' : '$e')
           .toList();
 
-  static Future<void> adminBroadcast(String title, String body) =>
-      db.rpc('admin_broadcast', params: {'p_title': title, 'p_body': body});
+  static Future<void> adminBroadcast(String title, String body, {int? categoryId}) =>
+      db.rpc('admin_announce', params: {'p_title': title, 'p_body': body, 'p_category_id': categoryId});
+
+  // ---------- Notifications center (bell tab) ----------
+  static Future<List<Map<String, dynamic>>> notifications() async => ((await db
+          .from('notifications')
+          .select()
+          .eq('user_id', myId!)
+          .order('created_at', ascending: false)
+          .limit(100)) as List)
+      .cast<Map<String, dynamic>>();
+  static Future<int> notificationsUnread() async => ((await db.rpc('notifications_unread')) as num?)?.toInt() ?? 0;
+  static Future<void> notificationsMarkRead([int? id]) => db.rpc('notifications_mark_read', params: {'p_id': id});
 
   // ---------- My garage ----------
   static Future<List<UserCar>> myCars() async {

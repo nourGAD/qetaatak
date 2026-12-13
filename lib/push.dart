@@ -11,6 +11,8 @@ import 'repo.dart';
 import 'screens/admin_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/category_screen.dart';
+import 'screens/notifications_screen.dart';
+import 'screens/points_screen.dart';
 import 'screens/support_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/deals_screen.dart';
@@ -49,20 +51,21 @@ class Push {
 
       // App open: show a small banner instead of a system notification.
       FirebaseMessaging.onMessage.listen((m) {
+        NotificationsCenter.refresh();
         final n = m.notification;
         if (n == null) return;
         messengerKey.currentState?.showSnackBar(SnackBar(
           content: Text([n.title, n.body].whereType<String>().join('\n')),
-          action: SnackBarAction(label: '↗', onPressed: () => _open(m.data)),
+          action: SnackBarAction(label: '↗', onPressed: () => openData(m.data)),
           duration: const Duration(seconds: 5),
         ));
       });
       // Tapped a notification while the app was in the background / closed.
-      FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data));
+      FirebaseMessaging.onMessageOpenedApp.listen((m) => openData(m.data));
       final initial = await fm.getInitialMessage();
       if (initial != null) {
         // Wait for the first screen to be built.
-        WidgetsBinding.instance.addPostFrameCallback((_) => _open(initial.data));
+        WidgetsBinding.instance.addPostFrameCallback((_) => openData(initial.data));
       }
       fm.onTokenRefresh.listen((t) {
         _token = t;
@@ -126,7 +129,8 @@ class Push {
     } catch (_) {}
   }
 
-  static void _open(Map<String, dynamic> data) {
+  /// Opens the page a notification points to (push tap, or a tap in the bell tab).
+  static Future<void> openData(Map<String, dynamic> data) async {
     final nav = navigatorKey.currentState;
     if (nav == null) return;
     switch (data['type']) {
@@ -147,7 +151,7 @@ class Push {
         nav.popUntil((r) => r.isFirst);
         Shell.current?.openHome();
       case 'open':
-        openScreen(nav, '${data['screen'] ?? 'home'}');
+        await openScreen(nav, '${data['screen'] ?? 'home'}');
       case 'support':
         if (myId != null) nav.push(MaterialPageRoute(builder: (_) => const SupportChatScreen()));
       case 'admin_support':
@@ -158,6 +162,8 @@ class Push {
         }
       case 'admin_review':
         nav.push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 1)));
+      case 'points':
+        if (myId != null) nav.push(MaterialPageRoute(builder: (_) => const PointsScreen()));
     }
   }
 

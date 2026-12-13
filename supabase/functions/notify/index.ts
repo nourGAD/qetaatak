@@ -287,7 +287,20 @@ async function fcmAccessToken(sa: ServiceAccount): Promise<string | null> {
 }
 
 /** Sends a push notification to every device of a user. Returns how many were delivered. */
-async function sendPush(userId: string, title: string, body: string, data: Record<string, string>): Promise<number> {
+/** Keeps the notification in the bell tab (one per chat / support thread while unread). */
+async function storeNotification(userId: string, title: string, body: string, data: Record<string, string>) {
+  const group = data.type === "chat" ? `chat:${data.conversation_id}`
+    : data.type === "support" ? "support"
+    : data.type === "admin_support" ? `admin_support:${data.user_id}`
+    : data.group ?? null;
+  const { error } = await supabase.rpc("notify_store", {
+    p_user: userId, p_title: title, p_body: body, p_data: data, p_group: group,
+  });
+  if (error) console.error("notify_store", error.message);
+}
+
+async function sendPush(userId: string, title: string, body: string, data: Record<string, string>, store = true): Promise<number> {
+  if (store) await storeNotification(userId, title, body, data);
   const sa = serviceAccount();
   if (!sa) return 0;
   const { data: devices } = await supabase.from("device_tokens").select("token").eq("user_id", userId);
@@ -621,14 +634,34 @@ async function dailyPush() {
 }
 
 /** Admin message to everybody with the app. */
-async function broadcast(title: string, body: string) {
+async function broadcast(title: string, body: string, extra?: Record<string, unknown>, stored = false) {
   const { data } = await supabase.from("device_tokens").select("user_id");
   const users = [...new Set((data ?? []).map((d: { user_id: string }) => d.user_id))];
+  const payload: Record<string, string> = { type: "home" };
+  if (extra) for (const [k, v] of Object.entries(extra)) payload[k] = String(v);
   let sent = 0;
   for (const u of users) {
-    if (await sendPush(u, title || "قطعتك", body, { type: "home" }) > 0) sent++;
+    if (await sendPush(u, title || "قطعتك", body, payload, !stored) > 0) sent++;
   }
   return { users: users.length, sent };
+}
+
+/** A friend signed up with your invite link. */
+async function inviteJoined(userId: string, name: string) {
+  const who = name?.trim() || "صاحبك";
+  const sent = await sendPush(userId, "🎉 صاحبك سجّل بدعوتك",
+    `${who} اشترك في قطعتك بلينك الدعوة بتاعك، وكسبت 50 نقطة. كمّل وخد المتجر المجاني!`, { type: "points" });
+  return { sent };
+}
+
+/** Someone saved your ad. */
+async function favoriteAdded(listingId: number) {
+  const { data: l } = await supabase.from("listings").select("id, title, seller_id").eq("id", listingId).single();
+  if (!l) return { sent: 0 };
+  const sent = await sendPush(l.seller_id, "❤️ حد حفظ إعلانك",
+    `"${String(l.title).slice(0, 60)}" عجب حد وحفظه. رد بسرعة لو كلّمك!`,
+    { type: "listing", listing_id: String(l.id), group: `fav:${l.id}` });
+  return { sent };
 }
 
 // ---------------------------------------------------------------- entry
@@ -666,7 +699,14 @@ Deno.serve(async (req) => {
         result = await cleanupPhotos();
         break;
       case "broadcast":
-        result = await broadcast(String(body.title ?? ""), String(body.body ?? ""));
+        result = await broadcast(String(body.title ?? ""), String(body.body ?? ""),
+          body.data as Record<string, unknown> | undefined, body.stored === true);
+        break;
+      case "invite_joined":
+        result = await inviteJoined(String(body.user_id), String(body.name ?? ""));
+        break;
+      case "favorite_added":
+        result = await favoriteAdded(Number(body.listing_id));
         break;
       case "review_needed":
         result = await reviewNeeded(Number(body.listing_id));

@@ -1133,6 +1133,11 @@ const Map<String, Map<String, String>> _strings = {
   'sendReportNow': {'ar': 'ابعت التقرير الأسبوعي دلوقتي', 'en': 'Send the weekly report now'},
   'shareSection': {'ar': 'شارك القسم', 'en': 'Share section'},
   'shareSectionText': {'ar': 'شوف قسم {s} على قطعتك', 'en': 'See {s} on Qetaatak'},
+  'notifications': {'ar': 'الإشعارات', 'en': 'Notifications'},
+  'markAllRead': {'ar': 'قريت الكل', 'en': 'Mark all read'},
+  'notificationsLogin': {'ar': 'سجّل دخول عشان توصلك إشعارات الرسايل والتنبيهات والعروض', 'en': 'Log in to get message, alert and offer notifications'},
+  'notificationsEmpty': {'ar': 'مفيش إشعارات لسه. لما حد يكلّمك أو حاجة بتدور عليها تنزل، هتلاقيها هنا 🔔', 'en': 'No notifications yet. Messages and alerts will show up here 🔔'},
+  'announceOpens': {'ar': 'الإشعار يفتح على', 'en': 'Notification opens'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

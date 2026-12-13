@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../category_widgets.dart';
 import '../l10n/strings.dart';
 import '../listing_actions.dart';
 import '../models.dart';
@@ -883,12 +884,14 @@ class _ToolsState extends State<_Tools> {
     } catch (_) {}
   }
 
+  Category? _announceCat;
+
   Future<void> _broadcast() async {
     if (_body.text.trim().isEmpty) return;
     if (!await _confirm(context, context.tr('broadcastConfirm'))) return;
     setState(() => _sending = true);
     try {
-      await Repo.adminBroadcast(_title.text.trim(), _body.text.trim());
+      await Repo.adminBroadcast(_title.text.trim(), _body.text.trim(), categoryId: _announceCat?.id);
       _body.clear();
       if (mounted) showSnack(context, context.tr('broadcastSent'));
     } catch (_) {
@@ -925,6 +928,16 @@ class _ToolsState extends State<_Tools> {
             maxLines: 3,
             decoration: InputDecoration(labelText: context.tr('notifBody')),
           ),
+          PickerField(
+            label: context.tr('announceOpens'),
+            value: _announceCat == null ? context.tr('home') : categoryPathLabel(context, _announceCat!.id),
+            onTap: () async {
+              final c = await pickCategory(context);
+              if (c != null) setState(() => _announceCat = c);
+            },
+            onClear: () => setState(() => _announceCat = null),
+          ),
+          const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: _sending ? null : _broadcast,
             icon: const Icon(Icons.send),

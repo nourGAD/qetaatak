@@ -17,6 +17,7 @@ import 'auth_screen.dart';
 import 'chats_screen.dart';
 import 'edit_listing_screen.dart';
 import 'home_screen.dart';
+import 'notifications_screen.dart';
 import 'search_screen.dart';
 
 /// Pushes the login screen if needed. Returns true when the user is logged in.
@@ -42,6 +43,7 @@ class Shell extends StatefulWidget {
 
 class ShellState extends State<Shell> {
   int _index = 0;
+  final _notifKey = GlobalKey<NotificationsScreenState>();
   final _searchKey = GlobalKey<SearchScreenState>();
   late final StreamSubscription<AuthState> _authSub;
 
@@ -57,6 +59,8 @@ class ShellState extends State<Shell> {
     _authSub = db.auth.onAuthStateChange.listen((e) {
       if (mounted) setState(() {});
       _touch();
+      NotificationsCenter.refresh();
+      _notifKey.currentState?.reload();
       if (e.event == AuthChangeEvent.signedIn) {
         Push.register();
         _afterSignIn();
@@ -98,6 +102,7 @@ class ShellState extends State<Shell> {
 
   /// Records that the user opened the app (for "we miss you" emails).
   void _touch() {
+    NotificationsCenter.refresh();
     if (_lastLocale != null) Repo.touchLastSeen(_lastLocale!);
   }
 
@@ -125,6 +130,7 @@ class ShellState extends State<Shell> {
       return;
     }
     setState(() => _index = i);
+    if (i == 4) _notifKey.currentState?.reload();
   }
 
   @override
@@ -137,6 +143,7 @@ class ShellState extends State<Shell> {
           SearchScreen(key: _searchKey),
           const SizedBox.shrink(), // "Sell" opens a full screen instead
           ChatsScreen(key: ValueKey('chats-$myId')),
+          NotificationsScreen(key: _notifKey),
           AccountScreen(key: ValueKey('account-$myId')),
         ],
       ),
@@ -155,6 +162,18 @@ class ShellState extends State<Shell> {
             label: context.tr('sell'),
           ),
           NavigationDestination(icon: const Icon(Icons.chat_bubble_outline), selectedIcon: const Icon(Icons.chat_bubble), label: context.tr('chats')),
+          NavigationDestination(
+            icon: ValueListenableBuilder<int>(
+              valueListenable: NotificationsCenter.unread,
+              builder: (_, n, __) => Badge(
+                isLabelVisible: n > 0,
+                label: Text(n > 99 ? '99+' : '$n'),
+                child: const Icon(Icons.notifications_none),
+              ),
+            ),
+            selectedIcon: const Icon(Icons.notifications),
+            label: context.tr('notifications'),
+          ),
           NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: context.tr('account')),
         ],
       ),

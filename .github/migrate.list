@@ -1,2 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-044_welcome_push.sql
+045_notifications_center.sql
