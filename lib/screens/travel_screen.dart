@@ -241,6 +241,8 @@ class _SiteLogo extends StatelessWidget {
           : Image.network(
               'https://www.google.com/s2/favicons?domain=$domain&sz=64',
               fit: BoxFit.contain,
+              // Website: Google's favicon service has no CORS header, so draw it as a plain <img>.
+              webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
               errorBuilder: (_, __, ___) => Center(child: letter),
             ),
     );
