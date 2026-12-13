@@ -8,10 +8,13 @@ import 'l10n/strings.dart';
 import 'widgets.dart';
 
 /// Public website; links open the listing in the app's web version.
-const siteUrl = 'https://qatatak.web.app';
+const siteUrl = 'https://qetaatak.com';
 
 String listingLink(int id) => '$siteUrl/l/$id';
 String sellerLink(String id) => '$siteUrl/s/$id';
+
+/// A store's own address, when it picked one.
+String storeLink(String slug) => '$siteUrl/store/$slug';
 
 /// A section's own link, e.g. /c/12-mobiles-tablets.
 String categoryLink(int id, String nameEn) {
@@ -49,12 +52,15 @@ Future<void> shareWithPhoto(BuildContext context, {required String text, require
 }
 
 /// Reads /l/<id> or /s/<id> from a web address (used when the website opens a shared link).
-({int? listingId, String? sellerId, int? categoryId}) parseDeepLink(Uri uri) {
+({int? listingId, String? sellerId, int? categoryId, String? storeSlug}) parseDeepLink(Uri uri) {
   final seg = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-  if (seg.length >= 2 && seg[0] == 'l') return (listingId: int.tryParse(seg[1]), sellerId: null, categoryId: null);
-  if (seg.length >= 2 && seg[0] == 's' && seg[1].length == 36) return (listingId: null, sellerId: seg[1], categoryId: null);
+  if (seg.length >= 2 && seg[0] == 'l') return (listingId: int.tryParse(seg[1]), sellerId: null, categoryId: null, storeSlug: null);
+  if (seg.length >= 2 && seg[0] == 's' && seg[1].length == 36) return (listingId: null, sellerId: seg[1], categoryId: null, storeSlug: null);
   if (seg.length >= 2 && seg[0] == 'c') {
-    return (listingId: null, sellerId: null, categoryId: int.tryParse(seg[1].split('-').first));
+    return (listingId: null, sellerId: null, categoryId: int.tryParse(seg[1].split('-').first), storeSlug: null);
   }
-  return (listingId: null, sellerId: null, categoryId: null);
+  if (seg.length >= 2 && seg[0] == 'store' && RegExp(r'^[a-z0-9-]{3,30}$').hasMatch(seg[1].toLowerCase())) {
+    return (listingId: null, sellerId: null, categoryId: null, storeSlug: seg[1].toLowerCase());
+  }
+  return (listingId: null, sellerId: null, categoryId: null, storeSlug: null);
 }

@@ -1274,6 +1274,10 @@ const Map<String, Map<String, String>> _strings = {
   'aiReviewTitle': {'ar': 'راجع اقتراح الذكاء الاصطناعي', 'en': 'Review AI suggestion'},
   'aiReviewHint': {'ar': 'الأسعار والمواصفات تقديرية، اتأكد منها قبل النشر. المعلومات اللي كتبتها بنفسك مش هتتمسح.', 'en': 'Prices and details are estimates. Check them before publishing. Your own text is preserved.'},
   'aiApplySuggestion': {'ar': 'استخدم الاقتراح', 'en': 'Use suggestion'},
+  'storeAddress': {'ar': 'رابط متجرك', 'en': 'Your store address'},
+  'storeAddressHint': {'ar': 'حروف إنجليزي صغيرة وأرقام وشَرطة، مثلاً: ahmed-cars', 'en': 'Small English letters, digits and dashes, e.g. ahmed-cars'},
+  'slugTaken': {'ar': 'الرابط ده محجوز لمتجر تاني، جرّب اسم تاني', 'en': 'That address is taken, try another'},
+  'slugBad': {'ar': 'الرابط لازم يكون من 3 لـ 30 حرف إنجليزي صغير أو رقم أو شَرطة', 'en': 'Use 3–30 small English letters, digits or dashes'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

@@ -78,7 +78,7 @@ async function welcome(userId: string) {
   const lang = langOf(r);
   const { data: pr } = await supabase.from("profiles").select("invite_code").eq("id", userId).single();
   const code = String(pr?.invite_code ?? "");
-  const inviteLink = code ? `https://qatatak.web.app/i/${code}` : "https://qatatak.web.app";
+  const inviteLink = code ? `https://qetaatak.com/i/${code}` : "https://qetaatak.com";
   const btn = (href: string, label: string) =>
     `<p style="text-align:center;margin:22px 0"><a href="${href}" style="background:#E8590C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:12px;font-weight:800">${label}</a></p>`;
   const html = lang === "ar"

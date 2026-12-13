@@ -16,7 +16,7 @@ const _listingSelect = '*, listing_images(url, sort_order), '
 
 /// Public profile columns (visitors can read these; the phone needs a login).
 const _publicProfile = 'id, name, city, avatar_url, verified, created_at, rating_avg, rating_count, '
-    'is_store, store_name, store_bio, store_until, followers, phone_verified';
+    'is_store, store_name, store_bio, store_until, followers, phone_verified, store_slug';
 
 /// All data access lives here so screens stay simple.
 class Repo {
@@ -735,6 +735,14 @@ class Repo {
       });
   static Future<void> adminSendWeeklyReport() => db.rpc('admin_send_weekly_report');
   static Future<Map<String, dynamic>> myPoints() async => Map<String, dynamic>.from((await db.rpc('my_points')) as Map);
+  /// Store address qetaatak.com/store/<slug> (empty clears it). Returns the saved slug.
+  static Future<String?> setStoreSlug(String slug) async =>
+      (await db.rpc('set_store_slug', params: {'p_slug': slug.trim()})) as String?;
+  static Future<String?> sellerIdBySlug(String slug) async {
+    final r = await db.from('profiles').select('id').eq('store_slug', slug.toLowerCase()).maybeSingle();
+    return r?['id'] as String?;
+  }
+
   static Future<bool> claimFollow(String platform) async =>
       (await db.rpc('claim_follow', params: {'p_platform': platform})) == true;
   static Future<void> claimReward(String reward) => db.rpc('claim_reward', params: {'p_reward': reward});

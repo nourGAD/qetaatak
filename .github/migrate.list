@@ -1,2 +1,3 @@
 # One file per line, run in order (all are safe to re-run)
-053_launch_domain_announcement.sql
+054_new_domain.sql
+055_store_slugs.sql

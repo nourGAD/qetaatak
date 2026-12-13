@@ -314,7 +314,7 @@ class _TermsLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget link(String key, String page) => InkWell(
-          onTap: () => launchUrl(Uri.parse('https://qatatak.web.app/$page'), mode: LaunchMode.externalApplication),
+          onTap: () => launchUrl(Uri.parse('https://qetaatak.com/$page'), mode: LaunchMode.externalApplication),
           child: Text(context.tr(key),
               style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w700,
                   decoration: TextDecoration.underline)),

@@ -130,7 +130,7 @@ class _SellerScreenState extends State<SellerScreen> {
             onPressed: () => shareWithPhoto(
               context,
               text: '${p.isStore ? '🏪' : '👤'} ${p.displayName}\n${context.tr('shareSellerFooter')}',
-              link: sellerLink(p.id),
+              link: p.storeSlug != null && p.isStore ? storeLink(p.storeSlug!) : sellerLink(p.id),
               photoUrl: p.avatarUrl,
             ),
           ),

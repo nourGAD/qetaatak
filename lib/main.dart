@@ -13,6 +13,7 @@ import 'errors.dart';
 import 'invites.dart';
 import 'push.dart';
 import 'repo.dart';
+import 'screens/admin_screen.dart';
 import 'screens/category_screen.dart';
 import 'screens/listing_screen.dart';
 import 'screens/seller_screen.dart';
@@ -43,10 +44,20 @@ Future<void> main() async {
   Push.init(); // Android only; does nothing on the website
   Invites.checkReferrer().then((_) => Invites.applyPending()).catchError((_) => null);
   if (kIsWeb) {
+    // admin.qetaatak.com opens the admin panel (it checks that the account is an admin).
+    if (Uri.base.host.startsWith('admin.')) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final nav = navigatorKey.currentState;
+        final ctx = navigatorKey.currentContext;
+        if (nav == null || ctx == null) return;
+        if (myId == null && !await requireAuth(ctx)) return;
+        nav.push(MaterialPageRoute(builder: (_) => const AdminScreen()));
+      });
+    }
     Invites.capture(Uri.base);
     _openSharedLink(Uri.base);
   } else {
-    // qatatak.web.app links open inside the app (Android App Links).
+    // qetaatak.com (and the old qatatak.web.app) links open inside the app (Android App Links).
     final links = AppLinks();
     links.getInitialLink().then((u) {
       if (u != null) {
@@ -66,6 +77,12 @@ void _openSharedLink(Uri uri) {
   final link = parseDeepLink(uri);
   if (link.categoryId != null) {
     _openSection(link.categoryId!);
+    return;
+  }
+  if (link.storeSlug != null) {
+    Repo.sellerIdBySlug(link.storeSlug!).then((id) {
+      if (id != null) navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => SellerScreen(sellerId: id)));
+    }).catchError((_) {});
     return;
   }
   if (link.listingId == null && link.sellerId == null) return;

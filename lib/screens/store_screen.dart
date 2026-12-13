@@ -19,6 +19,7 @@ class StoreScreen extends StatefulWidget {
 class _StoreScreenState extends State<StoreScreen> {
   late final _name = TextEditingController(text: widget.profile.storeName ?? widget.profile.name ?? '');
   late final _bio = TextEditingController(text: widget.profile.storeBio ?? '');
+  late final _slug = TextEditingController(text: widget.profile.storeSlug ?? '');
   int _months = AppConfig.storePrices.keys.first;
   bool _busy = false;
   bool _pending = false;
@@ -61,9 +62,13 @@ class _StoreScreenState extends State<StoreScreen> {
     setState(() => _busy = true);
     try {
       await Repo.updateStoreInfo(_name.text, _bio.text);
+      if (_slug.text.trim() != (widget.profile.storeSlug ?? '')) await Repo.setStoreSlug(_slug.text);
       if (mounted) showSnack(context, context.tr('saved'));
-    } catch (_) {
-      if (mounted) showSnack(context, context.tr('error'));
+    } catch (e) {
+      final m = '$e';
+      if (mounted) {
+        showSnack(context, context.tr(m.contains('taken') ? 'slugTaken' : m.contains('bad_slug') ? 'slugBad' : 'error'));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -153,6 +158,17 @@ class _StoreScreenState extends State<StoreScreen> {
             maxLines: 4,
             maxLength: 300,
             decoration: InputDecoration(labelText: context.tr('storeBio'), alignLabelWithHint: true),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _slug,
+            maxLength: 30,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(
+              labelText: context.tr('storeAddress'),
+              prefixText: 'qetaatak.com/store/',
+              helperText: context.tr('storeAddressHint'),
+            ),
           ),
           const SizedBox(height: 8),
           FilledButton(onPressed: _busy ? null : _saveInfo, child: Text(context.tr('saveChanges'))),

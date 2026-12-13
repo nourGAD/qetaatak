@@ -15,7 +15,7 @@ class Contacts {
   static const developer = '201040056434'; // +20 104 005 6434 — the developer
   static const playLink = 'https://play.google.com/store/apps/details?id=com.Qetaatak';
   static const facebook = 'https://www.facebook.com/qatatak';
-  static const website = 'https://qatatak.web.app';
+  static const website = 'https://qetaatak.com';
   static const youtube = 'https://youtube.com/@qatatak';
   static const tiktok = 'https://www.tiktok.com/@qetaatak';
   static const instagram = 'https://www.instagram.com/qetaatak/';
@@ -96,7 +96,7 @@ class ContactScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.primary),
             title: Text(context.tr('privacy')),
-            onTap: () => launchUrl(Uri.parse('https://qatatak.web.app/privacy.html'),
+            onTap: () => launchUrl(Uri.parse('https://qetaatak.com/privacy.html'),
                 mode: LaunchMode.externalApplication),
           ),
         ]),

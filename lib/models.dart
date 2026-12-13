@@ -94,7 +94,7 @@ class Profile {
   final bool verified;
   final bool isAdmin;
   final bool isStoreFlag;
-  final String? storeName, storeBio;
+  final String? storeName, storeBio, storeSlug;
   final DateTime? storeUntil, createdAt;
   final num? ratingAvg;
   final int ratingCount;
@@ -117,6 +117,7 @@ class Profile {
     this.isStoreFlag = false,
     this.storeName,
     this.storeBio,
+    this.storeSlug,
     this.storeUntil,
     this.createdAt,
     this.ratingAvg,
@@ -145,6 +146,7 @@ class Profile {
         isStoreFlag: (m['is_store'] as bool?) ?? false,
         storeName: m['store_name'] as String?,
         storeBio: m['store_bio'] as String?,
+        storeSlug: m['store_slug'] as String?,
         storeUntil: m['store_until'] == null ? null : DateTime.parse(m['store_until'] as String),
         createdAt: m['created_at'] == null ? null : DateTime.parse(m['created_at'] as String),
         ratingAvg: m['rating_avg'] as num?,

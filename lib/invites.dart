@@ -27,14 +27,14 @@ class NativeBridge {
   }
 }
 
-/// Invite links: https://qatatak.web.app/i/<CODE>.
+/// Invite links: https://qetaatak.com/i/<CODE>.
 /// The code is kept on the phone (from the link, or from the Play Store referrer after installing)
 /// and applied to the account automatically after sign-up.
 class Invites {
   static const _key = 'pending_invite';
   static const _referrerChecked = 'referrer_checked';
 
-  static String link(String code) => 'https://qatatak.web.app/i/$code';
+  static String link(String code) => 'https://qetaatak.com/i/$code';
 
   static final _codeRe = RegExp(r'^[A-Z0-9]{6}$');
 
