@@ -219,13 +219,13 @@ String categoryPathLabel(BuildContext context, int? id) =>
 
 /// Drill-down category picker. With [leafOnly] the user must reach a category
 /// without sub-categories (used when posting); otherwise any level can be chosen.
-Future<Category?> pickCategory(BuildContext context, {bool leafOnly = false}) {
+Future<Category?> pickCategory(BuildContext context, {bool leafOnly = false, Category? start}) {
   return showModalBottomSheet<Category>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (ctx) {
-      Category? current;
+      Category? current = start;
       return StatefulBuilder(builder: (ctx, setS) {
         final items = current == null ? Repo.topCategories : Repo.childrenOf(current!.id);
         return SizedBox(

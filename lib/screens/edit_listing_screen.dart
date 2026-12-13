@@ -22,7 +22,11 @@ class EditListingScreen extends StatefulWidget {
 
   /// Pre-selected category when posting from a category page.
   final int? initialCategoryId;
-  const EditListingScreen({super.key, this.listingId, this.initialCategoryId});
+
+  /// Posting from a section with sub-sections: the form speaks that section's language
+  /// and the category list opens inside it.
+  final int? sectionId;
+  const EditListingScreen({super.key, this.listingId, this.initialCategoryId, this.sectionId});
   @override
   State<EditListingScreen> createState() => _EditListingScreenState();
 }
@@ -94,6 +98,9 @@ class _EditListingScreenState extends State<EditListingScreen> {
         final p = await Repo.myProfile();
         _governorate = p?.city;
         _categoryId = widget.initialCategoryId;
+        if (_categoryId == null && widget.sectionId != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _pickCategory());
+        }
       }
     } catch (_) {
       if (mounted) showSnack(context, context.tr('error'));
@@ -159,7 +166,17 @@ class _EditListingScreenState extends State<EditListingScreen> {
 
   /// How complete the listing is (photos, title, category, price, place, description).
   /// Words for this kind of section (ride, job, lesson, service) or null for a sale.
-  String? get _kind => Details.kindOf(_categoryId);
+  Future<void> _pickCategory() async {
+    final c = await pickCategory(context,
+        leafOnly: true,
+        start: Repo.category(_categoryId == null ? widget.sectionId : Repo.category(_categoryId)?.parentId));
+    if (c != null && mounted) {
+      setState(() => _categoryId = c.id);
+      _scheduleHint();
+    }
+  }
+
+  String? get _kind => Details.kindOf(_categoryId ?? widget.sectionId);
 
   double get _progress {
     var done = 0;
@@ -456,13 +473,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                       PickerField(
                         label: context.tr('category'),
                         value: _categoryId == null ? null : categoryPathLabel(context, _categoryId),
-                        onTap: () async {
-                          final c = await pickCategory(context, leafOnly: true);
-                          if (c != null) {
-                            setState(() => _categoryId = c.id);
-                            _scheduleHint();
-                          }
-                        },
+                        onTap: _pickCategory,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(

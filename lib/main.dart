@@ -12,6 +12,8 @@ import 'config.dart';
 import 'errors.dart';
 import 'invites.dart';
 import 'push.dart';
+import 'repo.dart';
+import 'screens/category_screen.dart';
 import 'screens/listing_screen.dart';
 import 'screens/seller_screen.dart';
 import 'screens/shell.dart';
@@ -59,9 +61,13 @@ Future<void> main() async {
   }
 }
 
-/// A shared link (/l/<listing> or /s/<seller>) opened the app or website: show that page.
+/// A shared link (/l/<listing>, /s/<seller> or /c/<section>) opened the app or website: show that page.
 void _openSharedLink(Uri uri) {
   final link = parseDeepLink(uri);
+  if (link.categoryId != null) {
+    _openSection(link.categoryId!);
+    return;
+  }
   if (link.listingId == null && link.sellerId == null) return;
   WidgetsBinding.instance.addPostFrameCallback((_) {
     navigatorKey.currentState?.push(MaterialPageRoute(
@@ -70,6 +76,19 @@ void _openSharedLink(Uri uri) {
           : SellerScreen(sellerId: link.sellerId!),
     ));
   });
+}
+
+/// Sections load with the app: wait for them (up to ~20 s), then open the section.
+Future<void> _openSection(int id) async {
+  for (var i = 0; i < 40; i++) {
+    final c = Repo.category(id);
+    final nav = navigatorKey.currentState;
+    if (c != null && nav != null) {
+      nav.push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c)));
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+  }
 }
 
 class QetaatakApp extends StatelessWidget {

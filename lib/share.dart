@@ -13,6 +13,12 @@ const siteUrl = 'https://qatatak.web.app';
 String listingLink(int id) => '$siteUrl/l/$id';
 String sellerLink(String id) => '$siteUrl/s/$id';
 
+/// A section's own link, e.g. /c/12-mobiles-tablets.
+String categoryLink(int id, String nameEn) {
+  final slug = nameEn.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
+  return '$siteUrl/c/$id${slug.isEmpty ? '' : '-$slug'}';
+}
+
 /// Opens the phone's share sheet (WhatsApp, Facebook, ...). Falls back to copying the link.
 Future<void> shareLink(BuildContext context, String link, String title) async {
   final text = '$title\n$link';
@@ -43,9 +49,12 @@ Future<void> shareWithPhoto(BuildContext context, {required String text, require
 }
 
 /// Reads /l/<id> or /s/<id> from a web address (used when the website opens a shared link).
-({int? listingId, String? sellerId}) parseDeepLink(Uri uri) {
+({int? listingId, String? sellerId, int? categoryId}) parseDeepLink(Uri uri) {
   final seg = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-  if (seg.length >= 2 && seg[0] == 'l') return (listingId: int.tryParse(seg[1]), sellerId: null);
-  if (seg.length >= 2 && seg[0] == 's' && seg[1].length == 36) return (listingId: null, sellerId: seg[1]);
-  return (listingId: null, sellerId: null);
+  if (seg.length >= 2 && seg[0] == 'l') return (listingId: int.tryParse(seg[1]), sellerId: null, categoryId: null);
+  if (seg.length >= 2 && seg[0] == 's' && seg[1].length == 36) return (listingId: null, sellerId: seg[1], categoryId: null);
+  if (seg.length >= 2 && seg[0] == 'c') {
+    return (listingId: null, sellerId: null, categoryId: int.tryParse(seg[1].split('-').first));
+  }
+  return (listingId: null, sellerId: null, categoryId: null);
 }

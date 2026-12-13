@@ -169,12 +169,22 @@ class _PointsScreenState extends State<PointsScreen> {
           const SizedBox(height: 6),
           for (final r in ranks.skip(1))
             Card(
-              child: ListTile(
-                leading: Text(r.emoji, style: const TextStyle(fontSize: 28)),
-                title: Text('${context.tr(r.key)} · ${context.tr('pointsCount', args: {'n': '${r.need}'})}',
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text(context.tr('reward_${r.reward}')),
-                trailing: claimButton(r.reward, points >= r.need),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(r.emoji, style: const TextStyle(fontSize: 30)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${context.tr(r.key)} · ${context.tr('pointsCount', args: {'n': '${r.need}'})}',
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text(context.tr('reward_${r.reward}'), style: TextStyle(color: Colors.grey.shade700)),
+                      const SizedBox(height: 8),
+                      Align(alignment: AlignmentDirectional.centerEnd, child: claimButton(r.reward, points >= r.need)),
+                    ]),
+                  ),
+                ]),
               ),
             ),
           const SizedBox(height: 8),

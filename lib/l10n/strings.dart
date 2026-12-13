@@ -1131,6 +1131,8 @@ const Map<String, Map<String, String>> _strings = {
   'phoneAsked': {'ar': 'اتبعتله رسالة يكتب رقم الواتساب', 'en': 'Asked them for their WhatsApp number'},
   'weeklyReportSent': {'ar': 'التقرير اتبعت على إيميل الأدمن', 'en': 'Report sent to the admin email'},
   'sendReportNow': {'ar': 'ابعت التقرير الأسبوعي دلوقتي', 'en': 'Send the weekly report now'},
+  'shareSection': {'ar': 'شارك القسم', 'en': 'Share section'},
+  'shareSectionText': {'ar': 'شوف قسم {s} على قطعتك', 'en': 'See {s} on Qetaatak'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

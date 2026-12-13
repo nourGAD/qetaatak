@@ -667,7 +667,7 @@ class Repo {
 
   // ---------- Official chat with "قطعتك" ----------
   static Future<List<Map<String, dynamic>>> supportThread() async =>
-      ((await db.from('support_messages').select().eq('user_id', myId!).order('created_at')) as List)
+      ((await db.from('support_messages').select().eq('user_id', myId!).order('created_at', ascending: true).order('id', ascending: true)) as List)
           .cast<Map<String, dynamic>>();
   static Future<void> supportSend(String body) => db.rpc('support_send', params: {'p_body': body});
   static Future<void> supportMarkRead() => db.rpc('support_mark_read');

@@ -7,6 +7,7 @@ import '../ride_apps.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
+import '../share.dart';
 import '../widgets.dart';
 import 'edit_listing_screen.dart';
 import 'development_services_screen.dart';
@@ -115,7 +116,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
     if (!mounted) return;
     final leaf = Repo.childrenOf(widget.category.id).isEmpty;
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => EditListingScreen(initialCategoryId: leaf ? widget.category.id : null),
+      builder: (_) => EditListingScreen(
+          initialCategoryId: leaf ? widget.category.id : null, sectionId: leaf ? null : widget.category.id),
     ));
     if (mounted) _reload();
   }
@@ -128,6 +130,12 @@ class _CategoryScreenState extends State<CategoryScreen> {
       appBar: AppBar(
         title: Text(context.pick(c.nameAr, c.nameEn)),
         actions: [
+          IconButton(
+            tooltip: context.tr('shareSection'),
+            icon: const Icon(Icons.share_outlined),
+            onPressed: () => shareLink(context, categoryLink(c.id, c.nameEn),
+                context.tr('shareSectionText', args: {'s': context.pick(c.nameAr, c.nameEn)})),
+          ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.sort),
             initialValue: _sort,
