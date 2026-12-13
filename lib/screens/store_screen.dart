@@ -163,7 +163,6 @@ class _StoreScreenState extends State<StoreScreen> {
           TextField(
             controller: _slug,
             maxLength: 30,
-            textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: context.tr('storeAddress'),
               prefixText: 'qetaatak.com/store/',
