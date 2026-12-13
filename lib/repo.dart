@@ -694,6 +694,8 @@ class Repo {
       ((await db.rpc('admin_support_thread', params: {'p_user': userId})) as List).cast<Map<String, dynamic>>();
   static Future<void> adminSupportSend(String userId, String body) =>
       db.rpc('admin_support_send', params: {'p_user': userId, 'p_body': body});
+  static Future<Map<String, dynamic>> adminUserBrief(String userId) async =>
+      Map<String, dynamic>.from(((await db.rpc('admin_user_brief', params: {'p_user': userId})) as Map?) ?? const {});
   static Future<List<Map<String, dynamic>>> adminSupportInbox() async =>
       ((await db.rpc('admin_support_inbox')) as List).cast<Map<String, dynamic>>();
 

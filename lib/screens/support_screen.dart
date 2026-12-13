@@ -191,6 +191,9 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 const String askPhoneTemplate =
     'أهلاً {name} 👋\nعشان نقدر نوثّق حسابك ونفعّلك المتجر، محتاجين رقم الواتساب بتاعك.\nادخل: حسابي ← تعديل البيانات ← رقم الموبايل (واتساب) واكتبه، وابعتلنا هنا أول ما تخلص ✅\nالرقم مش بيظهر لحد غير لما إنت تختار.';
 
+const String askPhoneTemplateEn =
+    'Hi {name} 👋\nTo verify your account and open your store we need your WhatsApp number.\nGo to: Account → Edit profile → Mobile (WhatsApp), add it, and message us here when done ✅\nYour number is only shown if you choose to.';
+
 /// Admin is verifying someone or opening their store, but they have no phone: offer to ask for their WhatsApp first.
 /// Returns true to go ahead anyway.
 Future<bool> askForPhoneFirst(BuildContext context, String userId, String? name) async {
@@ -210,7 +213,9 @@ Future<bool> askForPhoneFirst(BuildContext context, String userId, String? name)
   if (choice == 'ask') {
     final first = (name ?? '').trim().split(RegExp(r'\s+')).first;
     try {
-      await Repo.adminSupportSend(userId, askPhoneTemplate.replaceAll('{name}', first));
+      final brief = await Repo.adminUserBrief(userId).catchError((_) => <String, dynamic>{});
+      final t = brief['locale'] == 'en' ? askPhoneTemplateEn : askPhoneTemplate;
+      await Repo.adminSupportSend(userId, t.replaceAll('{name}', first));
       if (context.mounted) showSnack(context, context.tr('phoneAsked'));
     } catch (e) {
       if (context.mounted) showSnack(context, context.tr(Repo.errorKey(e)));
@@ -220,6 +225,34 @@ Future<bool> askForPhoneFirst(BuildContext context, String userId, String? name)
 }
 
 /// Ready-made messages for the admin. {name} and {code} are filled in; the admin can edit before sending.
+const List<(String, String)> supportTemplatesEn = [
+  ('Ask for WhatsApp number', askPhoneTemplateEn),
+  (
+    'Thanks for downloading',
+    'Hi {name} 👋\nThanks for downloading Qetaatak! We are the Qetaatak team. If you need anything or have a question, message us here any time and we will reply.',
+  ),
+  (
+    'Free store offer',
+    'Hi {name} 🎁\nWe have an offer for you: send your invite link to 3 friends ({link}) or have them enter your code ({code}), and post your first ad in any section (selling or asking). Then we open a free verified store for you and you become a "Qetaatak Partner" for good 🤝\nFollow the mission in "Account → My points & rank".',
+  ),
+  (
+    'App features',
+    'Hi {name} ✨\nDid you know Qetaatak has:\n• Free ads in every section (vehicles, real estate, phones, jobs, lessons, services...)\n• Store search to compare prices in one place\n• Rides, trips, tickets & coupons, pet care and help nearby\n• Alerts as soon as what you want is posted\n• Chat with sellers without sharing your number\nTry it and tell us what you think!',
+  ),
+  (
+    'Your feedback',
+    'Hi {name} 🙏\nWe would love your opinion: what do you like most about Qetaatak, and what is missing that you would like us to add? Your reply here really helps.',
+  ),
+  (
+    'Store request',
+    'Hi {name} 🏪\nWe received your store request, thank you! We will contact you about activation. By the way: invite 3 friends with your code ({code}) and post your first ad, and we can open it for free.',
+  ),
+  (
+    'Post your first ad',
+    'Hi {name} 📸\nYou have not posted any ads yet! Got something you do not need? Snap it and post it in a minute from "Post ad", it is free.',
+  ),
+];
+
 const List<(String, String)> supportTemplates = [
   ('اطلب رقم الواتساب', askPhoneTemplate),
   (
@@ -264,11 +297,15 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
   final _scroll = ScrollController();
   List<Map<String, dynamic>>? _messages;
   bool _sending = false;
+  Map<String, dynamic> _brief = const {};
 
   @override
   void initState() {
     super.initState();
     _load();
+    Repo.adminUserBrief(widget.userId).then((b) {
+      if (mounted) setState(() => _brief = b);
+    }).catchError((_) {});
   }
 
   @override
@@ -277,6 +314,10 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
     _scroll.dispose();
     super.dispose();
   }
+
+  bool get _en => _brief['locale'] == 'en';
+  String? get _code => widget.inviteCode ?? _brief['invite_code'] as String?;
+  String? get _name => (widget.name?.isNotEmpty ?? false) ? widget.name : _brief['name'] as String?;
 
   Future<void> _load() async {
     try {
@@ -306,8 +347,13 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
   }
 
   String _fill(String t) {
-    final first = (widget.name ?? '').trim().split(RegExp(r'\s+')).first;
-    return t.replaceAll('{name}', first).replaceAll('{code}', widget.inviteCode ?? '—').replaceAll('{link}', widget.inviteCode == null ? '—' : Invites.link(widget.inviteCode!)).replaceAll('أهلاً  ', 'أهلاً ');
+    final first = (_name ?? '').trim().split(RegExp(r'\s+')).first;
+    return t
+        .replaceAll('{name}', first)
+        .replaceAll('{code}', _code ?? '—')
+        .replaceAll('{link}', _code == null ? '—' : Invites.link(_code!))
+        .replaceAll('أهلاً  ', 'أهلاً ')
+        .replaceAll('Hi  ', 'Hi ');
   }
 
   Future<void> _pickTemplate() async {
@@ -316,7 +362,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
-          for (final (title, body) in supportTemplates)
+          for (final (title, body) in (_en ? supportTemplatesEn : supportTemplates))
             ListTile(
               leading: const Icon(Icons.description_outlined),
               title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -341,7 +387,13 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
         appBar: AppBar(
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.name ?? '—', style: const TextStyle(fontWeight: FontWeight.w800)),
-            Text(context.tr('sendingAsApp'), style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+            Text(
+                [
+                  context.tr('sendingAsApp'),
+                  if (_brief['locale'] != null) '${_brief['locale']}'.toUpperCase(),
+                  if (_brief['country'] != null) '${_brief['country']}',
+                ].join(' · '),
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
           ]),
           actions: [
             if (_waNumber != null)

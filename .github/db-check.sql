@@ -17,6 +17,9 @@ select json_build_object(
   'welcome_by_locale', (select json_agg(x) from (select p.locale, count(distinct s.user_id) users
                          from public.support_messages s join public.profiles p on p.id = s.user_id
                         where s.kind = 'welcome' group by p.locale) x),
+  'welcome_en_check', (select json_agg(x) from (select p.locale, left(s.body, 30) first_line, count(*) n
+                         from public.support_messages s join public.profiles p on p.id = s.user_id
+                        where s.kind = 'welcome' and s.body like any (array['أهلاً بيك%', 'Welcome to%']) group by 1, 2) x),
   'locales', (select json_agg(x) from (select locale, count(*) n from public.profiles group by locale) x),
   'countries', (select json_agg(x) from (select country, count(*) n from public.app_devices group by country order by 2 desc limit 10) x)
 ) as report;
