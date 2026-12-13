@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       domain: { description: 'Domain', default: 'qetaatak.com' }
+      extra: { description: 'Extra subdomains served by the same site (comma-separated)', default: 'admin' }
 jobs:
   domain:
     runs-on: ubuntu-latest
@@ -13,6 +14,7 @@ jobs:
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DOMAIN: ${{ inputs.domain }}
+          EXTRA: ${{ inputs.extra }}
         run: |
           echo "$SA" > sa.json
           pip -q install google-auth requests >/dev/null 2>&1
@@ -24,12 +26,14 @@ jobs:
           s = tr.AuthorizedSession(creds)
           base = "https://firebasehosting.googleapis.com/v1beta1/projects/qatatak/sites/qatatak/customDomains"
           d = os.environ["DOMAIN"]
-          for name in [d, "www." + d]:
-              body = {} if name == d else {"redirectTarget": d}
+          extra = [x.strip() + "." + d for x in os.environ.get("EXTRA", "").split(",") if x.strip()]
+          names = [d, "www." + d] + extra
+          for name in names:
+              body = {"redirectTarget": d} if name == "www." + d else {}
               r = s.post(f"{base}?customDomainId={name}", json=body)
               print("create", name, r.status_code, r.text[:300])
           time.sleep(20)
-          for name in [d, "www." + d]:
+          for name in names:
               r = s.get(f"{base}/{name}")
               j = r.json()
               print("\n=====", name, "| host:", j.get("hostState"), "| ownership:", j.get("ownershipState"), "| cert:", (j.get("cert") or {}).get("state"))
