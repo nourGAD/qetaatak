@@ -2,6 +2,8 @@
 name: Site check
 on:
   workflow_dispatch:
+    inputs:
+      site: { description: 'Site to check', default: 'https://qetaatak.com' }
 
 permissions:
   contents: write
@@ -11,8 +13,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Pages and headers
+        env:
+          SITE: ${{ inputs.site || 'https://qetaatak.com' }}
         run: |
-          S=https://qatatak.web.app
+          S=$SITE
+          echo "== TLS: $(curl -sS -o /dev/null -w '%{http_code} %{ssl_verify_result}' $S/ 2>&1)"
+          for p in /sitemap.xml /robots.txt /blog/ /blog/sell-your-car-fast /c/1 /store/test; do
+            echo "== $p $(curl -s -o /dev/null -w '%{http_code} %{size_download}B' $S$p)"
+          done
+          echo "== sitemap urls: $(curl -s $S/sitemap.xml | grep -c '<loc>')"
+          echo "== www redirect: $(curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}' https://www.qetaatak.com/)"
           K=sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt
           ID=$(curl -s "https://bzwowgnodhctdygdbrip.supabase.co/rest/v1/listings?select=id&status=eq.active&limit=1" -H "apikey: $K" | jq -r '.[0].id')
           echo "AD=$ID" >> $GITHUB_ENV
@@ -29,11 +39,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Screenshots
+        env:
+          SITE: ${{ inputs.site || 'https://qetaatak.com' }}
         run: |
           npm i -s playwright@1.49 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
           cat > shot.mjs <<'EOF'
           import { chromium } from 'playwright';
-          const S = 'https://qatatak.web.app';
+          const S = process.env.SITE || 'https://qetaatak.com';
           const b = await chromium.launch();
           const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'ar-EG', isMobile: true, hasTouch: true });
           const p = await c.newPage();
