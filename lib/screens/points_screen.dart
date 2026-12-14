@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
@@ -66,7 +67,7 @@ class _PointsScreenState extends State<PointsScreen> {
   Widget build(BuildContext context) {
     final p = _p;
     if (p == null) {
-      return Scaffold(appBar: AppBar(title: Text(context.tr('myPoints'))), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(appBar: AppBar(title: Text(context.tr('myPoints'))), body: const Center(child: CircularProgressIndicator())).webFrame(maxWidth: 850);
     }
     final points = (p['points'] as num?)?.toInt() ?? 0;
     final listings = (p['listings'] as num?)?.toInt() ?? 0;
@@ -229,7 +230,7 @@ class _PointsScreenState extends State<PointsScreen> {
           Text(context.tr('rewardsNote'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ]),
       ),
-    );
+    ).webFrame(maxWidth: 850);
   }
 }
 

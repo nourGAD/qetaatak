@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -100,7 +101,7 @@ class ContactScreen extends StatelessWidget {
                 mode: LaunchMode.externalApplication),
           ),
         ]),
-      );
+      ).webFrame(maxWidth: 760);
 }
 
 void showSafetyTips(BuildContext context) => showModalBottomSheet(

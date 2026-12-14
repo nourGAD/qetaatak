@@ -1,4 +1,6 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -152,19 +154,23 @@ class _AccountScreenState extends State<AccountScreen> {
     if (myId == null) {
       return Scaffold(
         appBar: AppBar(title: Text(context.tr('account'))),
-        body: ListView(children: [
-          SizedBox(
-            height: 320,
-            child: EmptyState(
-              icon: Icons.person_outline,
-              text: context.tr('loginToContinue'),
-              action: FilledButton(onPressed: () => requireAuth(context), child: Text(context.tr('login'))),
+        body: ListView(
+          padding: kIsWeb ? const EdgeInsets.all(20) : EdgeInsets.zero,
+          children: [
+            SizedBox(
+              height: 320,
+              child: EmptyState(
+                icon: Icons.person_outline,
+                text: context.tr('loginToContinue'),
+                action: FilledButton(onPressed: () => requireAuth(context), child: Text(context.tr('login'))),
+              ),
             ),
-          ),
-          langTile,
-          themeTile,
-        ]),
-      );
+            if (kIsWeb)
+              Card(child: Column(children: [langTile, const Divider(height: 1), themeTile]))
+            else ...[langTile, themeTile],
+          ],
+        ),
+      ).webFrame(maxWidth: 820);
     }
 
     final p = _profile;
@@ -361,7 +367,7 @@ class _AccountScreenState extends State<AccountScreen> {
         ),
         const SizedBox(height: 24),
       ]),
-    );
+    ).webFrame(maxWidth: 820);
   }
 }
 
@@ -477,7 +483,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             );
           },
         ),
-      );
+      ).webFrame(maxWidth: 820);
 }
 
 // ---------------------------------------------------------------------------
@@ -516,7 +522,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             );
           },
         ),
-      );
+      ).webFrame(maxWidth: 820);
 }
 
 // ---------------------------------------------------------------------------
@@ -589,7 +595,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 : Text(context.tr('saveChanges')),
           ),
         ]),
-      );
+      ).webFrame(maxWidth: 820);
 }
 
 /// Sellers and stores I follow.
@@ -623,5 +629,5 @@ class FollowingScreen extends StatelessWidget {
             );
           },
         ),
-      );
+      ).webFrame(maxWidth: 820);
 }

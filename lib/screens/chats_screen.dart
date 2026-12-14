@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
@@ -91,7 +92,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
               },
             )),
             ]),
-    );
+    ).webFrame(maxWidth: 900);
   }
 }
 

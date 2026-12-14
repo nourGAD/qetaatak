@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -200,6 +201,6 @@ class _StoreScreenState extends State<StoreScreen> {
           label: Text(context.tr(_pending ? 'storePending' : 'sendRequest')),
         ),
       ]),
-    );
+    ).webFrame(maxWidth: 1160);
   }
 }

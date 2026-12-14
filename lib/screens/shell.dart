@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app_state.dart';
+import '../games/games_screen.dart';
 import '../invites.dart';
 import '../l10n/strings.dart';
 import '../push.dart';
@@ -54,7 +55,19 @@ class ShellState extends State<Shell> {
   void initState() {
     super.initState();
     Shell.current = this;
+    if (kIsWeb) {
+      _index = switch (Uri.base.queryParameters['view']) {
+        'search' => 1,
+        'messages' => 3,
+        'notifications' => 4,
+        'account' => 5,
+        _ => 0,
+      };
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (kIsWeb && Uri.base.queryParameters['games'] == '1' && mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen()));
+      }
       await AppUpdate.check(context);
       if (mounted) RateApp.countOpen(context);
     });
@@ -139,9 +152,6 @@ class ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    Widget webContent(Widget child) => kIsWeb
-      ? Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1320), child: child))
-      : child;
     return Scaffold(
       appBar: kIsWeb ? PreferredSize(preferredSize: const Size.fromHeight(70),
         child: WebMarketplaceHeader(selected: _index, onSelect: _onTap)) : null,
@@ -149,11 +159,11 @@ class ShellState extends State<Shell> {
         index: _index,
         children: [
           const HomeScreen(),
-          webContent(SearchScreen(key: _searchKey)),
+          SearchScreen(key: _searchKey),
           const SizedBox.shrink(), // "Sell" opens a full screen instead
-          webContent(ChatsScreen(key: ValueKey('chats-$myId'))),
-          webContent(NotificationsScreen(key: _notifKey)),
-          webContent(AccountScreen(key: ValueKey('account-$myId'))),
+          ChatsScreen(key: ValueKey('chats-$myId')),
+          NotificationsScreen(key: _notifKey),
+          AccountScreen(key: ValueKey('account-$myId')),
         ],
       ),
       bottomNavigationBar: kIsWeb

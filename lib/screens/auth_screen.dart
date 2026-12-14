@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -152,9 +153,9 @@ class _AuthScreenState extends State<AuthScreen> {
           key: _form,
           child: ListView(
             padding: EdgeInsets.fromLTRB(
-              ((MediaQuery.sizeOf(context).width - 440) / 2).clamp(24.0, double.infinity).toDouble(),
+              (((kIsWeb ? MediaQuery.sizeOf(context).width.clamp(0.0, 620.0) : MediaQuery.sizeOf(context).width) - 440) / 2).clamp(24.0, double.infinity).toDouble(),
               8,
-              ((MediaQuery.sizeOf(context).width - 440) / 2).clamp(24.0, double.infinity).toDouble(),
+              (((kIsWeb ? MediaQuery.sizeOf(context).width.clamp(0.0, 620.0) : MediaQuery.sizeOf(context).width) - 440) / 2).clamp(24.0, double.infinity).toDouble(),
               24,
             ),
             children: [
@@ -267,7 +268,7 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         ),
       ),
-    );
+    ).webFrame(maxWidth: 620);
   }
 }
 

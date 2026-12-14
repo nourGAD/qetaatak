@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -215,6 +216,6 @@ class _TicTacToeState extends State<TicTacToe> {
           ),
         ]),
       ),
-    );
+    ).webFrame(maxWidth: 860);
   }
 }

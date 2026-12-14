@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 
 import '../category_widgets.dart';
@@ -114,16 +115,17 @@ class _UnderPriceScreenState extends State<UnderPriceScreen> {
             const SliverToBoxAdapter(child: SizedBox(height: 32)),
           ]),
         ),
-      );
+      ).webFrame(maxWidth: 1160);
 }
 
 /// Home row: "بأقل من 100 / 200 / 500 / 1000".
 class UnderPriceRow extends StatelessWidget {
-  const UnderPriceRow({super.key});
+  const UnderPriceRow({super.key, this.webCompact = false});
+  final bool webCompact;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        padding: webCompact ? const EdgeInsets.symmetric(vertical: 8) : const EdgeInsets.fromLTRB(16, 8, 16, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(context.tr('underRowTitle'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 8),

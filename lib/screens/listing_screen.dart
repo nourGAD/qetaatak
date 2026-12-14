@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -191,7 +192,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 text: '${context.tr('error')}\n\n${_error.toString().split('\n').first}',
                 action: OutlinedButton(onPressed: _load, child: Text(context.tr('retry'))),
               ),
-      );
+      ).webFrame(maxWidth: 1000);
     }
 
     final mine = myId == l.sellerId;
@@ -565,7 +566,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 ]),
         ),
       ),
-    );
+    ).webFrame(maxWidth: 1000);
   }
 }
 

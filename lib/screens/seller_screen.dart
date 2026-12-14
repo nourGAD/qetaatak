@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -116,7 +117,7 @@ class _SellerScreenState extends State<SellerScreen> {
                 text: context.tr('error'),
                 action: OutlinedButton(onPressed: _load, child: Text(context.tr('retry'))),
               ),
-      );
+      ).webFrame(maxWidth: 1100);
     }
     final since = p.createdAt == null ? null : westernDigits(DateFormat.yMMMM(context.isAr ? 'ar' : 'en').format(p.createdAt!));
 
@@ -300,7 +301,7 @@ class _SellerScreenState extends State<SellerScreen> {
             ),
         ]),
       ),
-    );
+    ).webFrame(maxWidth: 1100);
   }
 }
 

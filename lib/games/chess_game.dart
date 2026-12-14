@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -510,7 +511,7 @@ class _ChessGameState extends State<ChessGame> {
           Text(context.tr('chessHelp'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 12)),
         ]),
       ),
-    );
+    ).webFrame(maxWidth: 860);
   }
 }
 

@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -187,6 +188,6 @@ class _MemoryGameState extends State<MemoryGame> {
           ),
         ]),
       ),
-    );
+    ).webFrame(maxWidth: 860);
   }
 }

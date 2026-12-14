@@ -84,6 +84,13 @@ jobs:
           await d.screenshot({path: 'shots/05-desktop-deals.png'});
           await d.mouse.wheel(0, 750); await d.waitForTimeout(1800);
           await d.screenshot({path: 'shots/06-desktop-listings.png'});
+          for (const [view, shot] of [['account','16-account'], ['search','17-search'], ['messages','18-messages'], ['notifications','19-notifications']]) {
+            await d.goto(S + '/?view=' + view, {waitUntil: 'commit'});
+            await d.waitForTimeout(8500);
+            await d.screenshot({path: 'shots/' + shot + '.png'});
+          }
+          await d.goto(S + '/?games=1', {waitUntil: 'commit'}); await d.waitForTimeout(9500);
+          await d.screenshot({path: 'shots/20-games-all.png'});
           await p.addInitScript(() => { try { localStorage.setItem('flutter.theme_mode', JSON.stringify('dark')); } catch (e) {} });
           await p.goto(S + '/', {waitUntil: 'commit'}); await p.waitForTimeout(11000);
           await p.screenshot({path: 'shots/13-dark-home.png'});

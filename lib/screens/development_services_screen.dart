@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -153,7 +154,7 @@ class DevelopmentServicesScreen extends StatelessWidget {
           label: Text(context.tr('devServicesPortfolio')),
         ),
       ]),
-    );
+    ).webFrame(maxWidth: 1040);
   }
 }
 

@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 
 import '../category_widgets.dart';
@@ -80,5 +81,5 @@ class _AlertsScreenState extends State<AlertsScreen> {
             );
           },
         ),
-      );
+      ).webFrame(maxWidth: 800);
 }

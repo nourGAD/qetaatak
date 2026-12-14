@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -205,7 +206,7 @@ class _SnakeGameState extends State<SnakeGame> {
             ]),
           ),
         ),
-      );
+      ).webFrame(maxWidth: 860);
 }
 
 class _Arrow extends StatelessWidget {

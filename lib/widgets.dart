@@ -365,17 +365,35 @@ class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.icon, required this.text, this.action});
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 56, color: Colors.grey.shade400),
-            const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            if (action != null) ...[const SizedBox(height: 16), action!],
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final content = Padding(
+      padding: EdgeInsets.all(kIsWeb ? 24 : 32),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (kIsWeb)
+          Container(width: 76, height: 76, decoration: BoxDecoration(
+            color: scheme.primaryContainer, borderRadius: BorderRadius.circular(22)),
+            child: Icon(icon, size: 38, color: scheme.primary))
+        else Icon(icon, size: 56, color: Colors.grey.shade400),
+        const SizedBox(height: 12),
+        Text(text, textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+        if (action != null) ...[
+          const SizedBox(height: 16),
+          if (kIsWeb) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 320), child: action!) else action!,
+        ],
+      ]),
+    );
+    return Center(child: kIsWeb
+      ? Padding(padding: const EdgeInsets.all(16), child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: scheme.outlineVariant)),
+            child: content,
+          ),
+        ))
+      : content);
+  }
 }
 
 void showSnack(BuildContext context, String msg) =>

@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import '../external_links.dart';
 
@@ -200,7 +201,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
               for (final l in _items) _LessonCard(l),
           ]),
         ),
-      );
+      ).webFrame(maxWidth: 1100);
 }
 
 class _Row extends StatelessWidget {

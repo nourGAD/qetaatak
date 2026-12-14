@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import '../config.dart';
 import 'package:flutter/material.dart';
 
@@ -290,7 +291,7 @@ class SearchScreenState extends State<SearchScreen> {
           ),
         ]),
       ),
-    );
+    ).webFrame(maxWidth: 1200);
   }
 }
 

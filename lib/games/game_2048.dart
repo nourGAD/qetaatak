@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -229,7 +230,7 @@ class _Game2048State extends State<Game2048> {
           ]),
         ),
       ),
-    );
+    ).webFrame(maxWidth: 860);
   }
 }
 

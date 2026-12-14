@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -185,7 +186,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
           ),
           _Composer(controller: _text, sending: _sending, onSend: _send),
         ]),
-      );
+      ).webFrame(maxWidth: 900);
 }
 
 const String askPhoneTemplate =
@@ -430,7 +431,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
             ),
           ),
         ]),
-      );
+      ).webFrame(maxWidth: 900);
 }
 
 String _initial(String? name) {

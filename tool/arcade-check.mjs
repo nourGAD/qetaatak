@@ -38,6 +38,9 @@ try {
       await page.locator('#home').click();
       console.log(name,mobile?'mobile':'desktop','OK');
     }
+    await page.goto(site+'/arcade/?game=bowling');
+    await page.locator('#player').waitFor({state:'visible'});
+    assert.equal(await page.locator('#game-nav button[data-game=bowling]').getAttribute('aria-pressed'),'true');
     assert.deepEqual(errors,[]);
     await page.close();
   }

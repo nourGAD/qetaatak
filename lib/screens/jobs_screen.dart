@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import '../external_links.dart';
 
@@ -200,7 +201,7 @@ class _JobsScreenState extends State<JobsScreen> {
               ]),
             ),
           ]),
-        ),
+        ).webFrame(maxWidth: 1160),
       );
 }
 

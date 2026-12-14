@@ -499,5 +499,5 @@
   $('language').onclick=()=>{lang=lang==='ar'?'en':'ar';put('lang',lang);translate()};
   $('sound').onclick=()=>{sound=!sound;put('sound',sound);$('sound').textContent=t(sound?'sound':'muted');if(sound)beep(500)};
   $('restart').onclick=restart;$('pause').onclick=togglePause;$('home').onclick=home;
-  translate();requestAnimationFrame(tick);
+  translate();const selected=new URLSearchParams(location.search).get("game");if(selected && Object.hasOwn(definitions,selected))openGame(selected);requestAnimationFrame(tick);
 })();

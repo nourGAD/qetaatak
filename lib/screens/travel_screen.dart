@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -206,7 +207,7 @@ class _TravelScreenState extends State<TravelScreen> {
           ),
         ]),
       ]),
-    );
+    ).webFrame(maxWidth: 1000);
   }
 }
 
@@ -260,7 +261,8 @@ class _SiteLogo extends StatelessWidget {
 
 /// Home row: two big tiles, outings & trips and travel.
 class TripsTravelRow extends StatelessWidget {
-  const TripsTravelRow({super.key});
+  const TripsTravelRow({super.key, this.webCompact = false});
+  final bool webCompact;
 
   @override
   Widget build(BuildContext context) {
@@ -309,26 +311,21 @@ class TripsTravelRow extends StatelessWidget {
       if (c != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c)));
     }
 
+    final tiles = [
+      tile('helpTile', 'helpTileSub', Icons.handyman, const [Color(0xFF1971C2), Color(0xFF74C0FC)], () => openCat('Help Nearby')),
+      tile('petTile', 'petTileSub', Icons.pets, const [Color(0xFFE8590C), Color(0xFFFFA94D)], () => openCat('Pet Care')),
+      tile('tripsTile', 'tripsTileSub', Icons.beach_access, const [Color(0xFF0B7285), Color(0xFF22B8CF)], () => openCat('Trips & Outings')),
+      tile('travelTile', 'travelTileSub', Icons.flight_takeoff, const [Color(0xFF364FC7), Color(0xFF748FFC)],
+        () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TravelScreen()))),
+    ];
+    Widget row(List<Widget> items) => Row(children: [
+      for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(width: 8), items[i]],
+    ]);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Column(children: [
-        Row(children: [
-          tile('helpTile', 'helpTileSub', Icons.handyman, const [Color(0xFF1971C2), Color(0xFF74C0FC)],
-              () => openCat('Help Nearby')),
-          const SizedBox(width: 8),
-          tile('petTile', 'petTileSub', Icons.pets, const [Color(0xFFE8590C), Color(0xFFFFA94D)], () => openCat('Pet Care')),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
-        tile('tripsTile', 'tripsTileSub', Icons.beach_access, const [Color(0xFF0B7285), Color(0xFF22B8CF)], () {
-          final c = Repo.categoryByNameEn('Trips & Outings');
-          if (c != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c)));
-        }),
-        const SizedBox(width: 8),
-        tile('travelTile', 'travelTileSub', Icons.flight_takeoff, const [Color(0xFF364FC7), Color(0xFF748FFC)],
-            () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TravelScreen()))),
-        ]),
-      ]),
+      padding: webCompact ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: LayoutBuilder(builder: (_, constraints) => webCompact && constraints.maxWidth >= 850
+        ? row(tiles)
+        : Column(children: [row(tiles.take(2).toList()), const SizedBox(height: 8), row(tiles.skip(2).toList())])),
     );
   }
 }

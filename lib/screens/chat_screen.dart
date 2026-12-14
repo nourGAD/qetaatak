@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -379,7 +380,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ),
       ]),
-    );
+    ).webFrame(maxWidth: 960);
   }
 }
 

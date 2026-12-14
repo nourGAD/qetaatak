@@ -1,3 +1,4 @@
+import '../web_page_frame.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -756,7 +757,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                 ],
               ),
             ),
-    );
+    ).webFrame(maxWidth: 830);
   }
 }
 

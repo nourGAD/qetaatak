@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
 import '../screens/shell.dart';
+import '../web_page_frame.dart';
 import 'chess_game.dart';
 import 'game_2048.dart';
 import 'memory_game.dart';
@@ -47,81 +48,94 @@ class GamesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final games = <(String, String, IconData, List<Color>, Widget)>[
-      ('arcade_hub', 'arcade_hub_desc', Icons.sports_esports_outlined, const [Color(0xFF173A56), Color(0xFF367F88)], const SizedBox.shrink()),
+    final classics = <(String, String, IconData, List<Color>, Widget)>[
       ('game_snake', 'game_snake_sub', Icons.gesture, const [Color(0xFF2B8A3E), Color(0xFF69DB7C)], const SnakeGame()),
       ('game_2048', 'game_2048_sub', Icons.grid_4x4, const [Color(0xFFE8590C), Color(0xFFFFA94D)], const Game2048()),
       ('game_xo', 'game_xo_sub', Icons.close, const [Color(0xFF1C4FB8), Color(0xFF74C0FC)], const TicTacToe()),
       ('game_memory', 'game_memory_sub', Icons.style, const [Color(0xFF862E9C), Color(0xFFDA77F2)], const MemoryGame()),
       ('game_chess', 'game_chess_sub', Icons.castle_outlined, const [Color(0xFF2B2A33), Color(0xFF8D6E63)], const ChessGame()),
     ];
+    final browser = <(String, String, String, IconData, Color)>[
+      ('race', 'arcade_race', 'arcade_race_desc', Icons.directions_car_filled, const Color(0xFFB94E20)),
+      ('build', 'arcade_build', 'arcade_build_desc', Icons.grid_view_rounded, const Color(0xFF287B55)),
+      ('dash', 'arcade_dash', 'arcade_dash_desc', Icons.terrain, const Color(0xFF98652B)),
+      ('soccer', 'arcade_soccer', 'arcade_soccer_desc', Icons.sports_soccer, const Color(0xFF236C58)),
+      ('speedball', 'arcade_speedball', 'arcade_speedball_desc', Icons.sports_tennis, const Color(0xFF1C718A)),
+      ('bowling', 'arcade_bowling', 'arcade_bowling_desc', Icons.sports_baseball, const Color(0xFF6750A4)),
+    ];
+    Future<void> browserGame(String id) async {
+      var opened = false;
+      try {
+        opened = await launchUrl(Uri.https('qetaatak.com', '/arcade/', {'game': id}), mode: LaunchMode.externalApplication);
+      } catch (_) {}
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('externalLinkFailed'))));
+      }
+    }
+    Widget tile(String title, String sub, IconData icon, Color color, VoidCallback tap) {
+      final scheme = Theme.of(context).colorScheme;
+      return Material(
+        color: scheme.surfaceContainer,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: tap, child: Padding(
+          padding: const EdgeInsets.all(13),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(width: 44, height: 44, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: Colors.white, size: 25)),
+            const Spacer(),
+            Text(context.tr(title), maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(context.tr(sub), maxLines: 3, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Row(children: [
+              Icon(Icons.play_circle_fill, size: 18, color: scheme.primary),
+              const SizedBox(width: 5),
+              Text(context.tr('play'), style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w800)),
+            ]),
+          ]),
+        )),
+      );
+    }
+    Widget heading(String title, String subtitle) => SliverToBoxAdapter(child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(context.tr(title), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        Text(context.tr(subtitle), style: Theme.of(context).textTheme.bodySmall),
+      ]),
+    ));
+    Widget grid(List<Widget> items) => SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 270, mainAxisSpacing: 12,
+          crossAxisSpacing: 12, mainAxisExtent: 205),
+        delegate: SliverChildListDelegate(items),
+      ));
     return Scaffold(
       appBar: AppBar(
-        title: Text('🎮 ${context.tr('games')}'),
-        actions: [
-          TextButton.icon(
-            onPressed: () async {
-              if (!await requireAuth(context) || !context.mounted) return;
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaderboardScreen()));
-            },
-            icon: const Icon(Icons.emoji_events_outlined),
-            label: Text(context.tr('leaderboard')),
-          ),
-        ],
+        title: Text(context.tr('games')),
+        actions: [TextButton.icon(
+          onPressed: () async {
+            if (!await requireAuth(context) || !context.mounted) return;
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaderboardScreen()));
+          },
+          icon: const Icon(Icons.emoji_events_outlined),
+          label: Text(context.tr('leaderboard')),
+        )],
       ),
-      body: GridView.builder(
-        padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 260, mainAxisSpacing: 14, crossAxisSpacing: 14, childAspectRatio: 0.85),
-        itemCount: games.length,
-        itemBuilder: (_, i) {
-          final (title, sub, icon, colors, page) = games[i];
-          return InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: () async {
-              if (i == 0) {
-                var opened = false;
-                try {
-                  opened = await launchUrl(Uri.parse('https://qetaatak.com/arcade/'), mode: LaunchMode.externalApplication);
-                } catch (_) {}
-                if (!opened && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('externalLinkFailed'))));
-                }
-                return;
-              }
-              // Games are linked to the account (email) so scores and the leaderboard follow the player.
-              if (!await requireAuth(context) || !context.mounted) return;
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-            },
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [BoxShadow(color: colors.first.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 6))],
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(14)),
-                  child: Icon(icon, color: Colors.white, size: 32),
-                ),
-                const Spacer(),
-                Text(context.tr(title), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 4),
-                Text(context.tr(sub), style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.4)),
-                const SizedBox(height: 8),
-                Row(children: [
-                  const Icon(Icons.play_circle_fill, color: Colors.white, size: 20),
-                  const SizedBox(width: 4),
-                  Text(context.tr('play'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                ]),
-              ]),
-            ),
-          );
-        },
-      ),
-    );
+      body: CustomScrollView(slivers: [
+        heading('games_classic', 'games_classic_desc'),
+        grid([for (final g in classics) tile(g.$1, g.$2, g.$3, g.$4.first, () async {
+          if (!await requireAuth(context) || !context.mounted) return;
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => g.$5));
+        })]),
+        heading('games_browser', 'games_browser_desc'),
+        grid([for (final g in browser) tile(g.$2, g.$3, g.$4, g.$5, () => browserGame(g.$1))]),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ]),
+    ).webFrame(maxWidth: 1100);
   }
 }
 

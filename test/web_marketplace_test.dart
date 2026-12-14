@@ -2,10 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qetaatak/app_state.dart';
 import 'package:qetaatak/screens/web_marketplace.dart';
+import 'package:qetaatak/web_page_frame.dart';
+import 'package:qetaatak/games/games_screen.dart';
 
 final _prodButtons = ThemeData(filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50))));
 
 void main() {
+  testWidgets('desktop frame bounds inner screen without affecting phone', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final width in [390.0, 1440.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 840));
+      await tester.pumpWidget(const MaterialApp(home: WebPageFrame(enabled: true, maxWidth: 820,
+        child: Scaffold(body: SizedBox.expand(key: ValueKey('frame-body'))))));
+      await tester.pump();
+      expect(tester.getSize(find.byKey(const ValueKey('frame-body'))).width, inInclusiveRange(width < 700 ? 390 : 818, width < 700 ? 390 : 820));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('all classic and new games are present in unified menu', (tester) async {
+    final controller = AppController();
+    addTearDown(controller.dispose);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1100, 1000));
+    await tester.pumpWidget(AppState(controller: controller, child: const MaterialApp(home: GamesScreen())));
+    await tester.pump();
+    expect(find.text('الألعاب الكلاسيكية'), findsOneWidget);
+    expect(find.text('التعبان'), findsOneWidget);
+    expect(find.text('شطرنج'), findsOneWidget);
+    expect(find.text('الألعاب الجديدة'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('بولينج'), 350);
+    expect(find.text('بولينج'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('official logo stays physically left in RTL and LTR at phone and desktop widths', (tester) async {
     final controller = AppController();
     addTearDown(controller.dispose);

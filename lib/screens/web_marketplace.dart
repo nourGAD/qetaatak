@@ -90,7 +90,7 @@ class WebMarketplaceHeader extends StatelessWidget {
                     TextButton(onPressed: () => onSelect(item.$1),
                       style: TextButton.styleFrom(foregroundColor: selected == item.$1 ? scheme.primary : scheme.onSurface),
                       child: _navLabel(context, item.$1, item.$2)),
-                  TextButton(onPressed: () => launchUrl(Uri.parse('https://qetaatak.com/arcade/'), mode: LaunchMode.externalApplication), child: Text(context.tr('arcade_hub'))),
+                  TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen())), child: Text(context.tr('games'))),
                   TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen())),
                     child: Text(context.tr('deals'))),
                 ] else
@@ -99,7 +99,7 @@ class WebMarketplaceHeader extends StatelessWidget {
                     icon: const Icon(Icons.menu),
                     onSelected: (v) {
                       if (v == 7) {
-                        launchUrl(Uri.parse('https://qetaatak.com/arcade/'), mode: LaunchMode.externalApplication);
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen()));
                       } else if (v == 6) {
                         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen()));
                       } else {
@@ -109,7 +109,7 @@ class WebMarketplaceHeader extends StatelessWidget {
                     itemBuilder: (_) => [for (final item in menu)
                       PopupMenuItem(value: item.$1, child: Row(children: [
                         Icon(item.$3), const SizedBox(width: 10), _navLabel(context, item.$1, item.$2),
-                      ])), PopupMenuItem(value: 6, child: Text(context.tr('deals'))), PopupMenuItem(value: 7, child: Text(context.tr('arcade_hub')))],
+                      ])), PopupMenuItem(value: 6, child: Text(context.tr('deals'))), PopupMenuItem(value: 7, child: Text(context.tr('games')))],
                   ),
                 IconButton(tooltip: context.tr('appearance'),
                   icon: Icon(Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
@@ -386,17 +386,39 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     );
   }
 
-  Widget _actions() => Wrap(spacing: 8, runSpacing: 8, children: [
-    ActionChip(avatar: const Icon(Icons.local_offer_outlined), label: Text(context.tr('deals')), onPressed: _deals),
-    ActionChip(avatar: const Icon(Icons.work_outline), label: Text(context.tr('jobs')), onPressed: () => _open(const JobsScreen())),
-    ActionChip(avatar: const Icon(Icons.school_outlined), label: Text(context.tr('lessons')), onPressed: () => _open(const LessonsScreen())),
-    ActionChip(avatar: const Icon(Icons.sports_esports_outlined), label: Text(context.tr('arcade_hub')), onPressed: () => _open(const GamesScreen())),
-    ActionChip(avatar: const Icon(Icons.support_agent), label: Text(context.tr('contactUs')), onPressed: () => _open(const ContactScreen())),
-    ActionChip(avatar: const Icon(Icons.directions_car_outlined), label: Text(context.tr('rides')), onPressed: () {
-      final c = Repo.topCategories.where((c) => c.nameEn == 'Rides & Carpool').firstOrNull;
-      if (c != null) _categoryPage(c);
-    }),
-  ]);
+  Widget _actions() => LayoutBuilder(builder: (context, bounds) {
+    final actions = <(IconData, String, VoidCallback)>[
+      (Icons.local_offer_outlined, 'deals', _deals),
+      (Icons.work_outline, 'jobs', () => _open(const JobsScreen())),
+      (Icons.school_outlined, 'lessons', () => _open(const LessonsScreen())),
+      (Icons.sports_esports_outlined, 'games', () => _open(const GamesScreen())),
+      (Icons.support_agent, 'contactUs', () => _open(const ContactScreen())),
+      (Icons.directions_car_outlined, 'rides', () {
+        final c = Repo.topCategories.where((c) => c.nameEn == 'Rides & Carpool').firstOrNull;
+        if (c != null) _categoryPage(c);
+      }),
+    ];
+    final columns = bounds.maxWidth >= 800 ? 6 : bounds.maxWidth >= 440 ? 3 : 2;
+    final width = (bounds.maxWidth - (columns - 1) * 8) / columns;
+    final scheme = Theme.of(context).colorScheme;
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final action in actions)
+        SizedBox(width: width, height: 65, child: Material(
+          color: scheme.surfaceContainer,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: scheme.outlineVariant)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(onTap: action.$3, child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            child: Row(children: [
+              Icon(action.$1, color: scheme.primary, size: 23),
+              const SizedBox(width: 8),
+              Expanded(child: Text(context.tr(action.$2), maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+            ]),
+          )),
+        )),
+    ]);
+  });
   Widget _dealSection() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _title(context.tr('webCouponsDeals'), more: _deals),
     Text(context.tr('autoDealAffiliateNotice'), style: Theme.of(context).textTheme.bodySmall),
@@ -464,6 +486,11 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         slivers: [
           section(Padding(padding: const EdgeInsets.only(top: 18), child: _hero(wide))),
           section(Padding(padding: const EdgeInsets.only(top: 16), child: _actions())),
+          section(const Padding(padding: EdgeInsets.only(top: 12), child: TripsTravelRow(webCompact: true))),
+          section(const UnderPriceRow(webCompact: true)),
+          if (widget.banners.isNotEmpty)
+            section(Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: BannerCarousel(banners: widget.banners))),
+          section(const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: DevelopmentServicesBanner(animated: true))),
           section(_title(context.tr('categories'), more: () => setState(() => _moreCategories = !_moreCategories))),
           if (widget.lookupsLoading && cats.isEmpty)
             section(const Center(child: CircularProgressIndicator()))
@@ -494,11 +521,6 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           section(_strip(context.tr('recentlyViewed'), widget.recent)),
           section(_strip(context.tr('partsForYourCar'), widget.myParts, more: () => _open(const GarageScreen()))),
           section(_strip(context.tr('fromFollowed'), widget.followed)),
-          section(const Padding(padding: EdgeInsets.only(top: 22), child: TripsTravelRow())),
-          section(const UnderPriceRow()),
-          if (widget.banners.isNotEmpty)
-            section(Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: BannerCarousel(banners: widget.banners))),
-          section(const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: DevelopmentServicesBanner(animated: true))),
           if (rest.isNotEmpty) ...[section(_title(context.tr('webMoreListings'))), listings(rest)],
           if (widget.loading && widget.listings.isNotEmpty) section(const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))),
           section(Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: TextButton.icon(
