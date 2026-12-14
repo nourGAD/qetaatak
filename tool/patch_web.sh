@@ -16,6 +16,7 @@ cp branding/web/terms.html web/terms.html
 cp branding/web/invite.html web/invite.html
 cp branding/web/invite.js web/invite.js
 cp branding/web/splash.js web/splash.js
+cp branding/web/app-ads.txt web/app-ads.txt
 mkdir -p web/arcade
 cp branding/web/arcade/* web/arcade/
 python3 tool/arcade_strings.py web/arcade/strings.js

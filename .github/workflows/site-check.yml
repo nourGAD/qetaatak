@@ -24,9 +24,10 @@ jobs:
           S=$SITE
           case "$S" in https://qetaatak.com|https://qatatak.web.app) ;; *) exit 1 ;; esac
           echo "== TLS: $(curl -sS -o /dev/null -w '%{http_code} %{ssl_verify_result}' $S/ 2>&1)"
-          for p in /sitemap.xml /robots.txt /blog/ /blog/sell-your-car-fast /c/1 /store/test; do
+          for p in /app-ads.txt /sitemap.xml /robots.txt /blog/ /blog/sell-your-car-fast /c/1 /store/test; do
             echo "== $p $(curl -s -o /dev/null -w '%{http_code} %{size_download}B' $S$p)"
           done
+          echo "== app-ads.txt: $(curl -s $S/app-ads.txt) | $(curl -sI $S/app-ads.txt | grep -i '^content-type' | tr -d '\r')"
           echo "== sitemap urls: $(curl -s $S/sitemap.xml | grep -c '<loc>')"
           echo "== www redirect: $(curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}' https://www.qetaatak.com/)"
           K=sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt
