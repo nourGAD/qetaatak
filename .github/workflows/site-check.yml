@@ -90,6 +90,16 @@ jobs:
           await d.addInitScript(() => { try { localStorage.setItem('flutter.theme_mode', JSON.stringify('dark')); localStorage.setItem('flutter.locale', JSON.stringify('en')); } catch (e) {} });
           await d.goto(S + '/', {waitUntil: 'commit'}); await d.waitForTimeout(11000);
           await d.screenshot({path: 'shots/14-desktop-dark-english.png'});
+          await p.goto(S + '/arcade/', {waitUntil: 'domcontentloaded'});
+          await p.locator('.game-card').first().waitFor();
+          if (await p.locator('.game-card').count() !== 6) throw new Error('Arcade missing games');
+          await p.screenshot({path: 'shots/15-arcade-menu.png', fullPage: true});
+          for (const key of ['race','build','dash','soccer','speedball','bowling']) {
+            await p.locator('.game-card[data-game="' + key + '"]').click();
+            await p.waitForTimeout(500);
+            await p.screenshot({path: 'shots/arcade-' + key + '.png', fullPage: true});
+            await p.locator('#home').click();
+          }
           await desktop.close();
           console.log('ERRORS', JSON.stringify(errors.slice(0, 15)));
           await b.close();

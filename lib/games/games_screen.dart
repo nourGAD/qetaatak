@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/strings.dart';
 import '../repo.dart';
@@ -47,6 +48,7 @@ class GamesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final games = <(String, String, IconData, List<Color>, Widget)>[
+      ('arcade_hub', 'arcade_hub_desc', Icons.sports_esports_outlined, const [Color(0xFF173A56), Color(0xFF367F88)], const SizedBox.shrink()),
       ('game_snake', 'game_snake_sub', Icons.gesture, const [Color(0xFF2B8A3E), Color(0xFF69DB7C)], const SnakeGame()),
       ('game_2048', 'game_2048_sub', Icons.grid_4x4, const [Color(0xFFE8590C), Color(0xFFFFA94D)], const Game2048()),
       ('game_xo', 'game_xo_sub', Icons.close, const [Color(0xFF1C4FB8), Color(0xFF74C0FC)], const TicTacToe()),
@@ -77,6 +79,16 @@ class GamesScreen extends StatelessWidget {
           return InkWell(
             borderRadius: BorderRadius.circular(20),
             onTap: () async {
+              if (i == 0) {
+                var opened = false;
+                try {
+                  opened = await launchUrl(Uri.parse('https://qetaatak.com/arcade/'), mode: LaunchMode.externalApplication);
+                } catch (_) {}
+                if (!opened && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('externalLinkFailed'))));
+                }
+                return;
+              }
               // Games are linked to the account (email) so scores and the leaderboard follow the player.
               if (!await requireAuth(context) || !context.mounted) return;
               Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));

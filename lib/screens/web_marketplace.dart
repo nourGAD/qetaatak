@@ -386,7 +386,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     ActionChip(avatar: const Icon(Icons.local_offer_outlined), label: Text(context.tr('deals')), onPressed: _deals),
     ActionChip(avatar: const Icon(Icons.work_outline), label: Text(context.tr('jobs')), onPressed: () => _open(const JobsScreen())),
     ActionChip(avatar: const Icon(Icons.school_outlined), label: Text(context.tr('lessons')), onPressed: () => _open(const LessonsScreen())),
-    ActionChip(avatar: const Icon(Icons.sports_esports_outlined), label: Text(context.tr('games')), onPressed: () => _open(const GamesScreen())),
+    ActionChip(avatar: const Icon(Icons.sports_esports_outlined), label: Text(context.tr('arcade_hub')), onPressed: () => _open(const GamesScreen())),
     ActionChip(avatar: const Icon(Icons.support_agent), label: Text(context.tr('contactUs')), onPressed: () => _open(const ContactScreen())),
     ActionChip(avatar: const Icon(Icons.directions_car_outlined), label: Text(context.tr('rides')), onPressed: () {
       final c = Repo.topCategories.where((c) => c.nameEn == 'Rides & Carpool').firstOrNull;

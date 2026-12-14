@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111a2e">
+<title>Qetaatak Arcade</title>
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="./arcade.css">
+<script src="./strings.js" defer></script>
+<script src="./arcade.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="Qetaatak">
+    <img src="/icons/Icon-192.png" alt="Qetaatak" width="44" height="44">
+    <span><strong>Qetaatak</strong><small>ARCADE</small></span>
+  </a>
+  <div class="top-actions"><button id="language" class="subtle">عربي</button><button id="sound" class="subtle" data-i18n="arcade_sound">Sound on</button><a href="/" data-i18n="arcade_back">Back to marketplace</a></div>
+</header>
+<main>
+  <section id="lobby">
+    <div class="intro"><p class="eyebrow">QETAATAK PLAY</p><h1 data-i18n="arcade_title">Your next high score.</h1><p data-i18n="arcade_intro">Six free browser games. No signup needed.</p></div>
+    <div id="cards" class="game-grid"></div>
+    <p class="local-note" data-i18n="arcade_local">Scores and builds stay on this browser. No purchases or real-money prizes.</p>
+  </section>
+  <section id="player" hidden>
+    <nav id="game-nav" class="game-nav" aria-label="Games"></nav>
+    <div class="game-heading"><div><h1 id="title"></h1><p id="instruction"></p></div><div class="toolbar"><button id="restart" data-i18n="arcade_restart">Restart</button><button id="pause" data-i18n="arcade_pause">Pause</button><button id="home" data-i18n="arcade_menu">All games</button></div></div>
+    <div class="hud" id="hud"></div>
+    <div class="stage" id="stage">
+      <canvas id="game" width="900" height="540" tabindex="0" aria-label="Game canvas"></canvas>
+      <div class="overlay" id="overlay" hidden><div><h2 id="overlay-title"></h2><p id="overlay-info"></p><button id="overlay-action" class="primary"></button></div></div>
+    </div>
+    <div id="game-tools" class="game-tools"></div>
+    <div id="controls" class="controls" aria-label="Game controls"></div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </section>
+</main>
+<footer><span>Qetaatak.com</span><span data-i18n="arcade_local">Scores and builds stay on this browser. No purchases or real-money prizes.</span></footer>
+</body>
+</html>
