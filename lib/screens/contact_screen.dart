@@ -50,11 +50,11 @@ class ContactScreen extends StatelessWidget {
       number: Contacts.pretty(Contacts.developer),
       buttons: [_Btn(context.tr('devServicesWhatsApp'), () => Contacts.whatsapp(Contacts.developer, context.tr('waDev')))],
     );
-    Widget panel(Widget child) => Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: scheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(18), border: Border.all(color: scheme.outlineVariant)),
-      child: child,
+    Widget panel(Widget child) => Material(
+      color: scheme.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     );
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('contactUs'))),
