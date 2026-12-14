@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qetaatak/app_state.dart';
 import 'package:qetaatak/screens/web_marketplace.dart';
 
+final _prodButtons = ThemeData(filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50))));
+
 void main() {
   testWidgets('official logo stays physically left in RTL and LTR at phone and desktop widths', (tester) async {
     final controller = AppController();
@@ -11,7 +13,7 @@ void main() {
     for (final width in [390.0, 1440.0]) {
       await tester.binding.setSurfaceSize(Size(width, 840));
       for (final direction in [TextDirection.rtl, TextDirection.ltr]) {
-        await tester.pumpWidget(AppState(controller: controller, child: MaterialApp(
+        await tester.pumpWidget(AppState(controller: controller, child: MaterialApp(theme: _prodButtons,
           home: Directionality(textDirection: direction, child: Scaffold(
             appBar: PreferredSize(preferredSize: const Size.fromHeight(70),
               child: WebMarketplaceHeader(selected: 0, onSelect: (_) {})),
@@ -32,11 +34,13 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(390, 840));
     var closed = false;
-    await tester.pumpWidget(AppState(controller: controller, child: MaterialApp(
+    await tester.pumpWidget(AppState(controller: controller, child: MaterialApp(theme: _prodButtons,
       home: MediaQuery(data: const MediaQueryData(size: Size(390, 840), disableAnimations: true),
-        child: Scaffold(bottomNavigationBar: WebDownloadBadge(onClose: () => closed = true))),
+        child: Scaffold(body: const SizedBox.expand(key: ValueKey('marketplace-body')), bottomNavigationBar: WebDownloadBadge(onClose: () => closed = true))),
     )));
     expect(find.text('Google Play'), findsOneWidget);
+    expect(tester.getSize(find.byKey(const ValueKey('marketplace-body'))).height, greaterThan(650));
+    expect(tester.getSize(find.byType(WebDownloadBadge)).height, lessThan(120));
     await tester.tap(find.byIcon(Icons.close));
     expect(closed, isTrue);
     expect(tester.takeException(), isNull);

@@ -90,6 +90,7 @@ class WebMarketplaceHeader extends StatelessWidget {
                     TextButton(onPressed: () => onSelect(item.$1),
                       style: TextButton.styleFrom(foregroundColor: selected == item.$1 ? scheme.primary : scheme.onSurface),
                       child: _navLabel(context, item.$1, item.$2)),
+                  TextButton(onPressed: () => launchUrl(Uri.parse('https://qetaatak.com/arcade/'), mode: LaunchMode.externalApplication), child: Text(context.tr('arcade_hub'))),
                   TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen())),
                     child: Text(context.tr('deals'))),
                 ] else
@@ -97,7 +98,9 @@ class WebMarketplaceHeader extends StatelessWidget {
                     tooltip: context.tr('webMenu'),
                     icon: const Icon(Icons.menu),
                     onSelected: (v) {
-                      if (v == 6) {
+                      if (v == 7) {
+                        launchUrl(Uri.parse('https://qetaatak.com/arcade/'), mode: LaunchMode.externalApplication);
+                      } else if (v == 6) {
                         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen()));
                       } else {
                         onSelect(v);
@@ -106,13 +109,13 @@ class WebMarketplaceHeader extends StatelessWidget {
                     itemBuilder: (_) => [for (final item in menu)
                       PopupMenuItem(value: item.$1, child: Row(children: [
                         Icon(item.$3), const SizedBox(width: 10), _navLabel(context, item.$1, item.$2),
-                      ])), PopupMenuItem(value: 6, child: Text(context.tr('deals')))],
+                      ])), PopupMenuItem(value: 6, child: Text(context.tr('deals'))), PopupMenuItem(value: 7, child: Text(context.tr('arcade_hub')))],
                   ),
                 IconButton(tooltip: context.tr('appearance'),
                   icon: Icon(Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
                   onPressed: () => app.setThemeMode(Theme.of(context).brightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark)),
                 TextButton(onPressed: app.toggle, child: Text(context.isAr ? 'EN' : 'ع')),
-                FilledButton.icon(onPressed: () => onSelect(2), icon: const Icon(Icons.add),
+                FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 12)), onPressed: () => onSelect(2), icon: const Icon(Icons.add),
                   label: Text(context.tr('sell'))),
               ]),
             ),
@@ -165,6 +168,7 @@ class _WebDownloadBadgeState extends State<WebDownloadBadge> {
       padding: EdgeInsets.fromLTRB(12, 4, 12, _raised ? 12 : 4),
       child: Align(
         alignment: Alignment.centerLeft,
+        heightFactor: 1,
         child: Container(
           constraints: const BoxConstraints(maxWidth: 510),
           padding: const EdgeInsets.all(8),
@@ -183,7 +187,7 @@ class _WebDownloadBadgeState extends State<WebDownloadBadge> {
             const SizedBox(width: 4),
             FilledButton.icon(
               onPressed: _open,
-              style: FilledButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8)),
+              style: FilledButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white, minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8)),
               icon: const Icon(Icons.play_arrow_rounded, color: Color(0xFF78E2A0), size: 19),
               label: const Text('Google Play', style: TextStyle(fontSize: 12)),
             ),
