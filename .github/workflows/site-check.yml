@@ -85,6 +85,10 @@ jobs:
           watch(d);
           await d.goto(S + '/', {waitUntil: 'commit'}); await d.waitForTimeout(11000);
           await d.screenshot({path: 'shots/04-desktop-home.png'});
+          // Switch the language live (header EN button) and check the page follows.
+          await d.mouse.click(1300, 35); await d.waitForTimeout(2500);
+          await d.screenshot({path: 'shots/04b-desktop-switched-en.png'});
+          await d.mouse.click(1300, 35); await d.waitForTimeout(2000);
           await d.mouse.move(700, 500); await d.mouse.wheel(0, 740); await d.waitForTimeout(1800);
           await d.screenshot({path: 'shots/05-desktop-deals.png'});
           await d.mouse.wheel(0, 750); await d.waitForTimeout(1800);
