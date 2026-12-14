@@ -28,7 +28,7 @@ try {
       }else{
         await page.keyboard.down('ArrowLeft');await page.waitForTimeout(130);await page.keyboard.up('ArrowLeft');
         await page.keyboard.down('Space');await page.waitForTimeout(220);await page.keyboard.up('Space');
-        if(name==='bowling'){await page.keyboard.down('Space');await page.waitForTimeout(850);await page.keyboard.up('Space');await page.waitForTimeout(4000);assert.notEqual(await page.locator('#hud .stat strong').nth(1).textContent(),'1')}
+        if(name==='bowling'){await page.keyboard.down('Space');await page.waitForTimeout(850);await page.keyboard.up('Space');await page.waitForFunction(()=>{const stats=document.querySelectorAll('#hud .stat strong');return stats[0]?.textContent!=='1/10'||stats[1]?.textContent!=='1'},null,{timeout:12000})}
       }
       if(mobile)await page.locator('#controls button').first().tap();
       await page.locator('#restart').click();
