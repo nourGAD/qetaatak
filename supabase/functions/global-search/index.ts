@@ -252,6 +252,8 @@ const SITES: Record<string, string> = {
   "adidas.com.eg": "adidas مصر",
   "lcwaikiki.eg": "LC Waikiki",
   "activ.eg": "Activ أبو العلا",
+  "zara.com": "ZARA",
+  "hm.com": "H&M",
 };
 
 /** A brand named in the search also looks in that brand's own Egyptian store. */
@@ -259,9 +261,18 @@ const BRAND_SITES: [RegExp, string][] = [
   [/adidas|اديداس|أديداس/i, "adidas.com.eg"],
   [/waikiki|lcw|\blc\b|وايكيكي|ال ?سي ?وايكيكي/i, "lcwaikiki.eg"],
   [/\bactiv\b|اكتيف|أكتيف|أبو ?العلا|ابو ?العلا/i, "activ.eg"],
+  [/\bzara\b|زارا/i, "zara.com/eg"],
+  [/h ?& ?m\b|\bhm\b|اتش ?اند ?ام|إتش ?آند ?إم/i, "eg.hm.com"],
+  [/shein|شي ?ان/i, "m.shein.com/ar"],
+  [/\bmax\b|ماكس/i, "maxfashion.com/eg"],
+  [/namshi|نمشي/i, "namshi.com"],
+  // Clothes searched from the home page (no section picked): the fashion stores.
+  [/ملابس|هدوم|لبس|تيشيرت|تي ?شيرت|قميص|بنطلون|جينز|فستان|عباي[ةه]|جاكيت|جاكت|هودي|بلوز[ةه]|جيب[ةه]|بيجام[ةه]|سويت ?شيرت|كوتشي|جزم[ةه]|حذاء|شوز|\b(t-?shirt|shirt|jeans|dress|hoodie|jacket|sneakers?|shoes)\b/i, "namshi.com"],
+  [/ملابس|هدوم|لبس|تيشيرت|بنطلون|جينز|فستان|جاكيت|هودي|بيجام[ةه]|\b(t-?shirt|jeans|dress|hoodie|jacket)\b/i, "lcwaikiki.eg"],
+  [/كوتشي|جزم[ةه]|حذاء|شوز|رياض[يى]|ترينج|\b(sneakers?|shoes|sportswear|tracksuit)\b/i, "activ.eg"],
 ];
 function brandSites(q: string): string[] {
-  return BRAND_SITES.filter(([re]) => re.test(q)).map(([, site]) => site);
+  return [...new Set(BRAND_SITES.filter(([re]) => re.test(q)).map(([, site]) => site))].slice(0, 4);
 }
 
 /** Which stores to look in, by the top category of the search (each store = 1 search). */
