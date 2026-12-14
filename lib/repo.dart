@@ -1057,14 +1057,36 @@ class Repo {
   }
 
   // ---------- Home banners ----------
-  static Future<List<HomeBanner>> banners({bool all = false}) async {
-    var q = db.from('banners').select();
-    if (!all) q = q.eq('active', true);
-    final rows = await q.order('sort', ascending: true).order('created_at', ascending: false);
-    final now = DateTime.now();
-    return rows
-        .map(HomeBanner.fromMap)
-        .where((b) => all || ((b.startsAt == null || !b.startsAt!.isAfter(now)) && (b.endsAt == null || b.endsAt!.isAfter(now))))
+  static List<HomeBanner>? _bannerCache;
+  static DateTime? _bannerCacheAt;
+
+  /// [inner]: banners for inner pages (every inner page, plus those for [categoryId]'s section).
+  static Future<List<HomeBanner>> banners({bool all = false, bool inner = false, int? categoryId}) async {
+    List<HomeBanner> list;
+    if (!all && _bannerCache != null && DateTime.now().difference(_bannerCacheAt!) < const Duration(minutes: 5)) {
+      list = _bannerCache!;
+    } else {
+      var q = db.from('banners').select();
+      if (!all) q = q.eq('active', true);
+      final rows = await q.order('sort', ascending: true).order('created_at', ascending: false);
+      final now = DateTime.now();
+      list = rows
+          .map(HomeBanner.fromMap)
+          .where((b) => all || ((b.startsAt == null || !b.startsAt!.isAfter(now)) && (b.endsAt == null || b.endsAt!.isAfter(now))))
+          .toList();
+      if (!all) {
+        _bannerCache = list;
+        _bannerCacheAt = DateTime.now();
+      }
+    }
+    if (all) return list;
+    if (!inner) return list.where((b) => b.placement == 'home' || b.placement == 'everywhere').toList();
+    final path = pathOf(categoryId).map((c) => c.id).toSet();
+    return list
+        .where((b) =>
+            b.placement == 'inner' ||
+            b.placement == 'everywhere' ||
+            (b.placement == 'section' && b.categoryId != null && path.contains(b.categoryId)))
         .toList();
   }
 
@@ -1085,6 +1107,7 @@ class Repo {
   }
 
   static Future<void> saveBanner(int? id, Map<String, dynamic> data) async {
+    _bannerCache = null;
     if (id == null) {
       await db.from('banners').insert(data);
     } else {

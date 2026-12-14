@@ -1260,6 +1260,8 @@ class _BannerEditorState extends State<_BannerEditor> {
   late final _days = TextEditingController(
       text: widget.banner?.endsAt == null ? '30' : '${widget.banner!.endsAt!.difference(DateTime.now()).inDays.clamp(0, 3650)}');
   late String _type = widget.banner?.linkType ?? 'whatsapp';
+  late String _placement = widget.banner?.placement ?? 'home';
+  late int? _bannerCat = widget.banner?.categoryId;
   late String? _image = widget.banner?.imageUrl;
   bool _busy = false;
 
@@ -1299,6 +1301,8 @@ class _BannerEditorState extends State<_BannerEditor> {
         'title': _title.text.trim().isEmpty ? null : _title.text.trim(),
         'image_url': _image,
         'link_type': _type,
+        'placement': _placement == 'section' && _bannerCat == null ? 'inner' : _placement,
+        'category_id': _placement == 'section' ? _bannerCat : null,
         'link_value': _value.text.trim().isEmpty ? null : _value.text.trim(),
         'ends_at': (days == null || days <= 0) ? null : DateTime.now().add(Duration(days: days)).toUtc().toIso8601String(),
         if (widget.banner == null) 'active': true,
@@ -1346,6 +1350,25 @@ class _BannerEditorState extends State<_BannerEditor> {
             ),
             const SizedBox(height: 12),
             TextField(controller: _title, decoration: InputDecoration(labelText: context.tr('bannerTitle'))),
+            const SizedBox(height: 12),
+            Text(context.tr('bannerWhere'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final p in const ['home', 'inner', 'everywhere', 'section'])
+                Pill(label: context.tr('bp_$p'), selected: _placement == p, onTap: () => setState(() => _placement = p)),
+            ]),
+            if (_placement == 'section') ...[
+              const SizedBox(height: 8),
+              PickerField(
+                label: context.tr('category'),
+                value: _bannerCat == null ? null : categoryPathLabel(context, _bannerCat!),
+                onTap: () async {
+                  final c = await pickCategory(context);
+                  if (c != null) setState(() => _bannerCat = c.id);
+                },
+                onClear: () => setState(() => _bannerCat = null),
+              ),
+            ],
             const SizedBox(height: 12),
             Text(context.tr('bannerOpens'), style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),

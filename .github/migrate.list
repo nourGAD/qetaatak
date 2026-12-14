@@ -1,3 +1,2 @@
 # One file per line, run in order (all are safe to re-run)
-054_new_domain.sql
-055_store_slugs.sql
+056_banner_placement.sql

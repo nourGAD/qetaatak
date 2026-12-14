@@ -500,8 +500,12 @@ class HomeBanner {
   final bool active;
   final int sort, views, clicks;
   final DateTime? startsAt, endsAt;
+
+  /// 'home', 'inner' (every inner page), 'everywhere', or 'section' (with [categoryId]).
+  final String placement;
+  final int? categoryId;
   HomeBanner(this.id, this.title, this.imageUrl, this.linkType, this.linkValue, this.active, this.sort, this.views,
-      this.clicks, this.startsAt, this.endsAt);
+      this.clicks, this.startsAt, this.endsAt, {this.placement = 'home', this.categoryId});
   factory HomeBanner.fromMap(Map<String, dynamic> m) => HomeBanner(
         m['id'] as int,
         m['title'] as String?,
@@ -514,6 +518,8 @@ class HomeBanner {
         (m['clicks'] as int?) ?? 0,
         m['starts_at'] == null ? null : DateTime.parse(m['starts_at'] as String),
         m['ends_at'] == null ? null : DateTime.parse(m['ends_at'] as String),
+        placement: (m['placement'] as String?) ?? 'home',
+        categoryId: (m['category_id'] as num?)?.toInt(),
       );
 }
 

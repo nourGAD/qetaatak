@@ -6,6 +6,7 @@ import '../config.dart';
 import '../details.dart';
 import '../ride_apps.dart';
 import '../l10n/strings.dart';
+import '../page_banners.dart';
 import '../models.dart';
 import '../repo.dart';
 import '../share.dart';
@@ -166,6 +167,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
       body: RefreshIndicator(
         onRefresh: _reload,
         child: CustomScrollView(controller: _scroll, slivers: [
+          // Moving banners: this section's ads, then our promos.
+          SliverToBoxAdapter(child: PageBanners(categoryId: c.id)),
           // Search inside this category
           SliverToBoxAdapter(
             child: Padding(

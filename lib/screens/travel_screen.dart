@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../external_links.dart';
 import '../l10n/strings.dart';
+import '../page_banners.dart';
 import '../repo.dart';
 import 'category_screen.dart';
 
@@ -130,6 +131,7 @@ class _TravelScreenState extends State<TravelScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('travelTitle'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        const PageBanners(skip: {'travel'}, padding: EdgeInsets.only(bottom: 12)),
         SegmentedButton<int>(
           showSelectedIcon: false,
           segments: [

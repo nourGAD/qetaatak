@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../category_widgets.dart';
 import '../l10n/strings.dart';
+import '../page_banners.dart';
 import '../models.dart';
 import '../repo.dart';
 import '../widgets.dart';
@@ -52,6 +53,7 @@ class _UnderPriceScreenState extends State<UnderPriceScreen> {
         body: RefreshIndicator(
           onRefresh: _load,
           child: CustomScrollView(slivers: [
+            const SliverToBoxAdapter(child: PageBanners()),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),

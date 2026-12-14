@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../category_widgets.dart';
 import '../compare_sheet.dart';
 import '../l10n/strings.dart';
+import '../page_banners.dart';
 import '../models.dart';
 import '../repo.dart';
 import '../theme.dart';
@@ -31,7 +32,10 @@ class DealsScreen extends StatelessWidget {
               Tab(text: context.tr('offersHere')),
             ]),
           ),
-          body: const TabBarView(children: [_Coupons(), _StoreDeals(), _LocalOffers()]),
+          body: const Column(children: [
+            PageBanners(skip: {'deals'}),
+            Expanded(child: TabBarView(children: [_Coupons(), _StoreDeals(), _LocalOffers()])),
+          ]),
         ).webFrame(maxWidth: 1160),
       );
 }
