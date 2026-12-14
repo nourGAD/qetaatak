@@ -58,6 +58,10 @@ jobs:
           const errors = [];
           p.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); });
           p.on('pageerror', e => errors.push('PAGE: ' + String(e).slice(0, 200)));
+          // Anything loaded over plain http makes the browser show "Not secure".
+          const insecure = new Set();
+          const watch = pg => { pg.on('request', r => { if (r.url().startsWith('http:')) insecure.add(r.url().slice(0, 160)); }); pg.on('console', m => { if (/mixed content/i.test(m.text())) insecure.add('MIXED: ' + m.text().slice(0, 200)); }); };
+          watch(p);
           const t0 = Date.now();
           // Don't count this robot in the app's visitor numbers.
           await p.addInitScript(() => { try { localStorage.setItem('flutter.no_track', 'true'); } catch (e) {} });
@@ -78,6 +82,7 @@ jobs:
           const d = await desktop.newPage();
           await d.addInitScript(() => { try { localStorage.setItem('flutter.no_track', 'true'); localStorage.setItem('flutter.locale', JSON.stringify('ar')); } catch (e) {} });
           d.on('pageerror', e => errors.push('DESKTOP PAGE: ' + String(e).slice(0, 200)));
+          watch(d);
           await d.goto(S + '/', {waitUntil: 'commit'}); await d.waitForTimeout(11000);
           await d.screenshot({path: 'shots/04-desktop-home.png'});
           await d.mouse.move(700, 500); await d.mouse.wheel(0, 740); await d.waitForTimeout(1800);
@@ -113,6 +118,7 @@ jobs:
           }
           await desktop.close();
           console.log('ERRORS', JSON.stringify(errors.slice(0, 15)));
+          console.log('INSECURE', JSON.stringify([...insecure].slice(0, 30)));
           await b.close();
           EOF
           mkdir -p shots && node shot.mjs
