@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'web_marketplace.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -43,6 +45,7 @@ class Shell extends StatefulWidget {
 
 class ShellState extends State<Shell> {
   int _index = 0;
+  bool _showWebDownload = true;
   final _notifKey = GlobalKey<NotificationsScreenState>();
   final _searchKey = GlobalKey<SearchScreenState>();
   late final StreamSubscription<AuthState> _authSub;
@@ -115,10 +118,10 @@ class ShellState extends State<Shell> {
   /// Jump to the search tab with a query and/or category preselected.
   void openHome() => setState(() => _index = 0);
 
-  void openSearch({String? query, int? categoryId}) {
+  void openSearch({String? query, int? categoryId, String? governorate}) {
     setState(() => _index = 1);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _searchKey.currentState?.applyExternal(query: query, categoryId: categoryId);
+      _searchKey.currentState?.applyExternal(query: query, categoryId: categoryId, governorate: governorate);
     });
   }
 
@@ -136,19 +139,26 @@ class ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
+    Widget webContent(Widget child) => kIsWeb
+      ? Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1320), child: child))
+      : child;
     return Scaffold(
+      appBar: kIsWeb ? PreferredSize(preferredSize: const Size.fromHeight(70),
+        child: WebMarketplaceHeader(selected: _index, onSelect: _onTap)) : null,
       body: IndexedStack(
         index: _index,
         children: [
           const HomeScreen(),
-          SearchScreen(key: _searchKey),
+          webContent(SearchScreen(key: _searchKey)),
           const SizedBox.shrink(), // "Sell" opens a full screen instead
-          ChatsScreen(key: ValueKey('chats-$myId')),
-          NotificationsScreen(key: _notifKey),
-          AccountScreen(key: ValueKey('account-$myId')),
+          webContent(ChatsScreen(key: ValueKey('chats-$myId'))),
+          webContent(NotificationsScreen(key: _notifKey)),
+          webContent(AccountScreen(key: ValueKey('account-$myId'))),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: kIsWeb
+        ? (_showWebDownload ? WebDownloadBadge(onClose: () => setState(() => _showWebDownload = false)) : null)
+        : NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _onTap,
         destinations: [

@@ -1,6 +1,8 @@
 import 'travel_screen.dart';
 import '../config.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'web_marketplace.dart';
 
 import '../app_state.dart';
 import '../l10n/strings.dart';
@@ -155,6 +157,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb) {
+      return WebMarketplaceHome(controller: _scroll, refresh: _refresh, listings: _items,
+        featured: _featured, forYou: _forYou, recent: _recent, myParts: _myParts,
+        followed: _followed, banners: _banners, loading: _loading, done: _done,
+        lookupsLoading: _lookupsLoading, error: _error);
+    }
     final app = AppState.of(context);
     final shell = Shell.of(context);
     return Scaffold(

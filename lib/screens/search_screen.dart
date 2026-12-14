@@ -47,9 +47,9 @@ class SearchScreenState extends State<SearchScreen> {
   }
 
   /// Called by the shell when the user searches / taps a category from Home.
-  void applyExternal({String? query, int? categoryId}) {
+  void applyExternal({String? query, int? categoryId, String? governorate}) {
     _query.text = query ?? '';
-    _filter = ListingFilter(query: query, categoryId: categoryId);
+    _filter = ListingFilter(query: query, categoryId: categoryId, governorate: governorate);
     _reload();
   }
 

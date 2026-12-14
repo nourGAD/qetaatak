@@ -1,6 +1,10 @@
 # Checks the live website: headers, pages, ad link preview, and phone-size screenshots (artifact).
 name: Site check
 on:
+  workflow_run:
+    workflows: ['Deploy website (Firebase Hosting)']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       site: { description: 'Site to check', default: 'https://qetaatak.com' }
@@ -10,6 +14,7 @@ permissions:
 
 jobs:
   check:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Pages and headers
@@ -17,6 +22,7 @@ jobs:
           SITE: ${{ inputs.site || 'https://qetaatak.com' }}
         run: |
           S=$SITE
+          case "$S" in https://qetaatak.com|https://qatatak.web.app) ;; *) exit 1 ;; esac
           echo "== TLS: $(curl -sS -o /dev/null -w '%{http_code} %{ssl_verify_result}' $S/ 2>&1)"
           for p in /sitemap.xml /robots.txt /blog/ /blog/sell-your-car-fast /c/1 /store/test; do
             echo "== $p $(curl -s -o /dev/null -w '%{http_code} %{size_download}B' $S$p)"
@@ -67,30 +73,24 @@ jobs:
             await p.goto(S + path, { waitUntil: 'commit' }); await p.waitForTimeout(8000);
             await p.screenshot({ path: `shots/${name}.png` });
           }
-          // Under-100 page and the rides page (taps on the home screen).
-          await p.goto(S + '/', { waitUntil: 'commit' }); await p.waitForTimeout(11000);
-          await p.mouse.click(332, 618); await p.waitForTimeout(7000); await p.screenshot({ path: 'shots/04-under.png' });
-          await p.goto(S + '/', { waitUntil: 'commit' }); await p.waitForTimeout(11000);
-          await p.mouse.click(225, 333); await p.waitForTimeout(7000); await p.screenshot({ path: 'shots/05-rides.png' });
-          // Help nearby, pet care and travel tiles.
-          for (const [x, y, name] of [[285, 418, '06-help'], [100, 418, '07-pets'], [100, 498, '08-travel']]) {
-            await p.goto(S + '/', { waitUntil: 'commit' }); await p.waitForTimeout(11000);
-            await p.mouse.click(x, y); await p.waitForTimeout(7000); await p.screenshot({ path: 'shots/' + name + '.png' });
-          }
-          // Travel tabs (the page is still open): buses, trains, hotels.
-          for (const [x, name] of [[240, '09-travel-buses'], [150, '10-travel-trains'], [60, '11-travel-hotels']]) {
-            await p.mouse.click(x, 92); await p.waitForTimeout(2500); await p.screenshot({ path: 'shots/' + name + '.png' });
-          }
-          // Empty section: the add button opens the login page for a visitor.
-          await p.goto(S + '/', { waitUntil: 'commit' }); await p.waitForTimeout(11000);
-          await p.mouse.click(100, 418); await p.waitForTimeout(7000);
-          await p.screenshot({ path: 'shots/12-pets-before-add.png' });
-          // Independent dark-mode smoke test (the app persists the choice in shared preferences).
+          // New responsive website: desktop and mobile views independently.
+          const desktop = await b.newContext({viewport: {width: 1440, height: 1000}, locale: 'ar-EG'});
+          const d = await desktop.newPage();
+          await d.addInitScript(() => { try { localStorage.setItem('flutter.no_track', 'true'); localStorage.setItem('flutter.locale', JSON.stringify('ar')); } catch (e) {} });
+          d.on('pageerror', e => errors.push('DESKTOP PAGE: ' + String(e).slice(0, 200)));
+          await d.goto(S + '/', {waitUntil: 'commit'}); await d.waitForTimeout(11000);
+          await d.screenshot({path: 'shots/04-desktop-home.png'});
+          await d.mouse.move(700, 500); await d.mouse.wheel(0, 740); await d.waitForTimeout(1800);
+          await d.screenshot({path: 'shots/05-desktop-deals.png'});
+          await d.mouse.wheel(0, 750); await d.waitForTimeout(1800);
+          await d.screenshot({path: 'shots/06-desktop-listings.png'});
           await p.addInitScript(() => { try { localStorage.setItem('flutter.theme_mode', JSON.stringify('dark')); } catch (e) {} });
-          await p.goto(S + '/', { waitUntil: 'commit' }); await p.waitForTimeout(11000);
-          await p.screenshot({ path: 'shots/13-dark-home.png' });
-          await p.mouse.click(35, 805); await p.waitForTimeout(1800);
-          await p.screenshot({ path: 'shots/14-dark-account.png' });
+          await p.goto(S + '/', {waitUntil: 'commit'}); await p.waitForTimeout(11000);
+          await p.screenshot({path: 'shots/13-dark-home.png'});
+          await d.addInitScript(() => { try { localStorage.setItem('flutter.theme_mode', JSON.stringify('dark')); localStorage.setItem('flutter.locale', JSON.stringify('en')); } catch (e) {} });
+          await d.goto(S + '/', {waitUntil: 'commit'}); await d.waitForTimeout(11000);
+          await d.screenshot({path: 'shots/14-desktop-dark-english.png'});
+          await desktop.close();
           console.log('ERRORS', JSON.stringify(errors.slice(0, 15)));
           await b.close();
           EOF
