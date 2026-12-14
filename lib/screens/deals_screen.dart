@@ -42,40 +42,68 @@ class DealsScreen extends StatelessWidget {
 
 // ---------------------------------------------------------------- coupons
 
-class _Coupons extends StatelessWidget {
+class _Coupons extends StatefulWidget {
   const _Coupons();
+  @override
+  State<_Coupons> createState() => _CouponsState();
+}
+
+class _CouponsState extends State<_Coupons> {
+  String _query = '';
+  bool _codesOnly = false;
+  late Future<(List<Coupon>, bool)> _future = _load();
+
+  Future<(List<Coupon>, bool)> _load() async {
+    final list = await Repo.coupons();
+    final admin = list.isEmpty && ((await Repo.myProfile().catchError((_) => null))?.isAdmin ?? false);
+    return (list, admin);
+  }
+
+  Future<void> _reload() async {
+    setState(() => _future = _load());
+    try { await _future; } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<(List<Coupon>, bool)>(
-        future: () async {
-          final list = await Repo.coupons();
-          final admin = list.isEmpty && ((await Repo.myProfile().catchError((_) => null))?.isAdmin ?? false);
-          return (list, admin);
-        }(),
-        builder: (context, s) {
-          if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-          final (list, admin) = s.data ?? (const <Coupon>[], false);
-          if (list.isEmpty) {
-            return EmptyState(
-              icon: Icons.confirmation_number_outlined,
-              text: context.tr(admin ? 'noCouponsAdmin' : 'noCoupons'),
-              action: admin
-                  ? FilledButton.icon(
-                      onPressed: () => Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 7))),
-                      icon: const Icon(Icons.add),
-                      label: Text(context.tr('addCoupon')),
-                    )
-                  : null,
-            );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: list.length,
-            itemBuilder: (_, i) => CouponCard(list[i]),
-          );
-        },
-      );
+    future: _future,
+    builder: (context, s) {
+      if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (s.hasError) return EmptyState(icon: Icons.error_outline, text: context.tr('error'),
+        action: OutlinedButton(onPressed: _reload, child: Text(context.tr('retry'))));
+      final (list, admin) = s.data ?? (const <Coupon>[], false);
+      if (list.isEmpty) {
+        return EmptyState(icon: Icons.confirmation_number_outlined,
+          text: context.tr(admin ? 'noCouponsAdmin' : 'noCoupons'),
+          action: admin
+            ? FilledButton.icon(onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 8)));
+                if (mounted) await _reload();
+              }, icon: const Icon(Icons.add), label: Text(context.tr('addCoupon')))
+            : OutlinedButton(onPressed: _reload, child: Text(context.tr('retry'))));
+      }
+      final filtered = list.where((c) =>
+        (!_codesOnly || (c.code?.isNotEmpty ?? false)) &&
+        '${c.store} ${c.title} ${c.code ?? ''}'.toLowerCase().contains(_query)).toList();
+      return Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), child: TextField(
+          onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: context.tr('couponSearch')),
+        )),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Align(alignment: AlignmentDirectional.centerStart,
+            child: FilterChip(label: Text(context.tr('couponCodesOnly')), selected: _codesOnly,
+              onSelected: (v) => setState(() => _codesOnly = v)))),
+        Expanded(child: RefreshIndicator(onRefresh: _reload, child: ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(12),
+          itemCount: filtered.isEmpty ? 1 : filtered.length,
+          itemBuilder: (_, i) => filtered.isEmpty
+            ? EmptyState(icon: Icons.search_off, text: context.tr('couponNoMatches'))
+            : CouponCard(filtered[i]),
+        ))),
+      ]);
+    },
+  );
 }
 
 class CouponCard extends StatelessWidget {
@@ -138,7 +166,7 @@ class CouponCard extends StatelessWidget {
                         if (c.code == null) Repo.couponUsed(c.id);
                         launchUrl(Uri.parse(c.url!), mode: LaunchMode.externalApplication);
                       },
-                      child: Text(context.tr('shopNow')),
+                      child: Text(context.tr('couponOfferLink')),
                     ),
                 ]),
               ]),

@@ -45,17 +45,22 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => ShellState();
 }
 
-class ShellState extends State<Shell> {
+class ShellState extends State<Shell> with WidgetsBindingObserver {
   int _index = 0;
   bool _showWebDownload = true;
   final _notifKey = GlobalKey<NotificationsScreenState>();
   final _searchKey = GlobalKey<SearchScreenState>();
   late final StreamSubscription<AuthState> _authSub;
+  Timer? _badgeTimer;
 
   @override
   void initState() {
     super.initState();
     Shell.current = this;
+    _badgeTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (myId != null) NotificationsCenter.refresh();
+    });
+    WidgetsBinding.instance.addObserver(this);
     if (kIsWeb) {
       _index = switch (Uri.base.queryParameters['view']) {
         'search' => 1,
@@ -128,8 +133,18 @@ class ShellState extends State<Shell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _badgeTimer?.cancel();
     _authSub.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      NotificationsCenter.incoming();
+      Push.register();
+    }
   }
 
   /// Jump to the search tab with a query and/or category preselected.

@@ -1,5 +1,6 @@
 import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/strings.dart';
 import '../push.dart';
@@ -10,21 +11,31 @@ import 'auth_screen.dart';
 /// Unread count for the bell in the bottom bar.
 class NotificationsCenter {
   static final unread = ValueNotifier<int>(0);
+  static final revision = ValueNotifier<int>(0);
 
-  /// Unread messages from "قطعتك" (badge on the Messages tab).
+  static void incoming() {
+    revision.value++;
+    refresh();
+  }
+
+  /// Unread support and marketplace messages (badge on the Messages tab).
   static final chatUnread = ValueNotifier<int>(0);
 
   static Future<void> refresh() async {
-    if (myId == null) {
+    final uid = myId;
+    if (uid == null) {
       unread.value = 0;
       chatUnread.value = 0;
       return;
     }
     try {
-      unread.value = await Repo.notificationsUnread();
+      final count = await Repo.notificationsUnread();
+      if (uid == myId) unread.value = count;
     } catch (_) {}
     try {
-      chatUnread.value = await Repo.supportUnread();
+      final count = await Repo.supportUnread();
+      final chat = await db.from('messages').count(CountOption.exact).neq('sender_id', uid).isFilter('read_at', null);
+      if (uid == myId) chatUnread.value = count + chat;
     } catch (_) {}
   }
 }
@@ -58,25 +69,54 @@ class NotificationsScreen extends StatefulWidget {
   State<NotificationsScreen> createState() => NotificationsScreenState();
 }
 
-class NotificationsScreenState extends State<NotificationsScreen> {
+class NotificationsScreenState extends State<NotificationsScreen> with WidgetsBindingObserver {
   List<Map<String, dynamic>>? _items;
+  bool _unreadOnly = false;
+  bool _error = false;
+  bool? _pushEnabled;
+  int _request = 0;
+
+  Future<void> _checkPush() async {
+    final enabled = await Push.notificationsEnabled();
+    if (mounted) setState(() => _pushEnabled = enabled);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkPush();
+      reload();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    NotificationsCenter.revision.removeListener(reload);
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    NotificationsCenter.revision.addListener(reload);
+    _checkPush();
     reload();
   }
 
   Future<void> reload() async {
-    if (myId == null) {
-      if (mounted) setState(() => _items = const []);
+    final request = ++_request;
+    final uid = myId;
+    if (uid == null) {
+      if (mounted) setState(() { _items = const []; _error = false; });
       return;
     }
     try {
       final items = await Repo.notifications();
-      if (mounted) setState(() => _items = items);
+      if (mounted && request == _request && uid == myId) setState(() { _items = items; _error = false; });
     } catch (_) {
-      if (mounted) setState(() => _items ??= const []);
+      if (mounted && request == _request && uid == myId) setState(() { _items ??= const []; _error = true; });
     }
     NotificationsCenter.refresh();
   }
@@ -92,8 +132,9 @@ class NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = _items;
-    final hasUnread = items?.any((n) => n['read_at'] == null) ?? false;
+    final scheme = Theme.of(context).colorScheme;
+    final items = _unreadOnly ? _items?.where((n) => n['read_at'] == null).toList() : _items;
+    final hasUnread = _items?.any((n) => n['read_at'] == null) ?? false;
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr('notifications')),
@@ -108,7 +149,20 @@ class NotificationsScreenState extends State<NotificationsScreen> {
             ),
         ],
       ),
-      body: myId == null
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_pushEnabled != null)
+          ListTile(
+            leading: Icon(_pushEnabled! ? Icons.notifications_active_outlined : Icons.notifications_off_outlined),
+            title: Text(context.tr(_pushEnabled! ? 'pushEnabled' : 'pushDisabled')),
+            trailing: IconButton(tooltip: context.tr('pushSettings'), icon: const Icon(Icons.settings), onPressed: () async { await Push.openNotificationSettings(); _checkPush(); }),
+            onTap: () async { await Push.openNotificationSettings(); _checkPush(); },
+          ),
+        if (myId != null)
+          Padding(padding: const EdgeInsets.all(12), child: Wrap(spacing: 8, runSpacing: 8, children: [
+            ChoiceChip(label: Text(context.tr('notifFilterAll')), selected: !_unreadOnly, onSelected: (_) => setState(() => _unreadOnly = false)),
+            ChoiceChip(label: Text(context.tr('notifFilterUnread')), selected: _unreadOnly, onSelected: (_) => setState(() => _unreadOnly = true)),
+          ])),
+        Expanded(child: myId == null
           ? EmptyState(
               icon: Icons.notifications_none,
               text: context.tr('notificationsLogin'),
@@ -119,44 +173,50 @@ class NotificationsScreenState extends State<NotificationsScreen> {
             )
           : items == null
               ? const Center(child: CircularProgressIndicator())
-              : RefreshIndicator(
+              : _error
+                ? EmptyState(icon: Icons.error_outline, text: context.tr('error'), action: OutlinedButton(onPressed: reload, child: Text(context.tr('retry'))))
+                : RefreshIndicator(
                   onRefresh: reload,
                   child: items.isEmpty
-                      ? ListView(children: [
+                      ? ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
                           EmptyState(icon: Icons.notifications_none, text: context.tr('notificationsEmpty')),
                         ])
                       : ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(12),
                           itemCount: items.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
                           itemBuilder: (_, i) {
                             final n = items[i];
                             final unread = n['read_at'] == null;
                             final data = Map<String, dynamic>.from((n['data'] as Map?) ?? const {});
                             return Material(
-                              color: unread ? const Color(0xFFFFF4E6) : Colors.transparent,
+                              color: unread ? scheme.secondaryContainer : scheme.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(16),
                               child: ListTile(
                                 leading: CircleAvatar(
-                                  backgroundColor: const Color(0xFFFFE8D6),
-                                  child: Icon(_iconFor(data), color: const Color(0xFFE8590C)),
+                                  backgroundColor: scheme.primaryContainer,
+                                  child: Icon(_iconFor(data), color: scheme.onPrimaryContainer),
                                 ),
                                 title: Text('${n['title']}',
-                                    style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w600)),
+                                    style: TextStyle(color: unread ? scheme.onSecondaryContainer : scheme.onSurface, fontWeight: unread ? FontWeight.w800 : FontWeight.w600)),
                                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  if ('${n['body']}'.isNotEmpty)
-                                    Text('${n['body']}', maxLines: 3, overflow: TextOverflow.ellipsis),
+                                  if ((n['body'] ?? '').toString().isNotEmpty)
+                                    Text('${n['body']}', style: TextStyle(color: unread ? scheme.onSecondaryContainer : scheme.onSurface), maxLines: 3, overflow: TextOverflow.ellipsis),
                                   const SizedBox(height: 2),
                                   Text(context.timeAgo(DateTime.parse('${n['created_at']}')),
                                       style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                 ]),
                                 trailing: unread
-                                    ? const CircleAvatar(radius: 5, backgroundColor: Color(0xFFE8590C))
+                                    ? CircleAvatar(radius: 5, backgroundColor: scheme.primary)
                                     : null,
                                 onTap: () => _open(n),
                               ),
                             );
                           },
                         ),
-                ),
+                )),
+      ]),
     ).webFrame(maxWidth: 900);
   }
 }

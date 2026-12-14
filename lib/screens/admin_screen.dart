@@ -16,45 +16,118 @@ import 'support_screen.dart';
 import '../external_links.dart';
 
 /// Admin panel (only shown to admins; every action is checked again in the database).
-class AdminScreen extends StatelessWidget {
+class AdminScreen extends StatefulWidget {
   final int initialTab;
   const AdminScreen({super.key, this.initialTab = 0});
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-        length: 15,
-        initialIndex: initialTab,
-        child: Scaffold(
-          appBar: AppBar(
-            title: Text(context.tr('adminPanel')),
-            bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
-              Tab(text: context.tr('adminStats')),
-              Tab(text: context.tr('adminReview')),
-              Tab(text: context.tr('adminRequests')),
-              Tab(text: context.tr('adminReports')),
-              Tab(text: context.tr('adminListings')),
-              Tab(text: context.tr('adminUsers')),
-              Tab(text: context.tr('adminSupportTab')),
-              Tab(text: context.tr('adminBanners')),
-              Tab(text: context.tr('coupons')),
-              Tab(text: context.tr('adminTools')),
-              Tab(text: context.tr('adminQualityTab')),
-              Tab(text: context.tr('adminActivityTab')),
-              Tab(text: context.tr('adminMarketTab')),
-              Tab(text: context.tr('adminAutoDealsTab')),
-              Tab(text: context.tr('adminRevenue')),
-            ]),
-          ),
-          body: const TabBarView(
-              children: [_Stats(), _Review(), _Requests(), _Reports(), _Listings(), _Users(), AdminSupportInbox(), _Banners(), _CouponsAdmin(), _Tools(),
-                _MetricPanel(title: 'adminQualityTab', keys: ['searches_today', 'searchers_today', 'online_searches_today', 'cached_searches', 'empty_searches', 'avg_results']),
-                _MetricPanel(title: 'adminActivityTab', keys: ['devices_today', 'opens_today', 'installs_today', 'installs_7d', 'android_active_30d', 'devices_total', 'web_today', 'web_new_7d', 'web_facebook_7d', 'active_today', 'active_7d', 'users', 'new_users_7d', 'messages_7d']),
-                _MetricPanel(title: 'adminMarketTab', keys: ['listings_active', 'new_listings_7d', 'listings_sold', 'listings_removed', 'views_7d', 'featured_now', 'stores', 'pending_featured', 'pending_stores', 'listing_reports', 'user_reports']),
-                _AutoDealsAdmin(),
-                _RevenueAdmin(),
-              ]),
+  State<AdminScreen> createState() => _AdminScreenState();
+}
+
+class _AdminScreenState extends State<AdminScreen> {
+  late int _index = widget.initialTab.clamp(0, 15).toInt();
+  late Future<Profile?> _profile = Repo.myProfile();
+  static const _labels = [
+    'adminStats', 'adminReview', 'adminRequests', 'adminReports',
+    'adminListings', 'adminUsers', 'adminSupportTab', 'adminBanners',
+    'coupons', 'adminTools', 'adminQualityTab', 'adminActivityTab',
+    'adminMarketTab', 'adminAutoDealsTab', 'adminRevenue', 'adminSecurity',
+  ];
+  static const _icons = [
+    Icons.dashboard_outlined, Icons.fact_check_outlined, Icons.assignment_outlined,
+    Icons.flag_outlined, Icons.storefront_outlined, Icons.people_outline,
+    Icons.support_agent, Icons.image_outlined, Icons.confirmation_number_outlined,
+    Icons.notifications_outlined, Icons.search, Icons.timeline,
+    Icons.insights, Icons.discount_outlined, Icons.payments_outlined,
+    Icons.security,
+  ];
+  static const _groups = {
+    'adminGroupOverview': [0, 11, 12, 10],
+    'adminGroupManagement': [1, 2, 3, 4, 5, 15],
+    'adminGroupCommunication': [6, 9],
+    'adminGroupMarketing': [7, 8, 13, 14],
+  };
+  static const _pages = <Widget>[
+    _Stats(), _Review(), _Requests(), _Reports(), _Listings(), _Users(),
+    AdminSupportInbox(), _Banners(), _CouponsAdmin(), _Tools(),
+    _MetricPanel(title: 'adminQualityTab', keys: ['searches_today', 'searchers_today', 'online_searches_today', 'cached_searches', 'empty_searches', 'avg_results']),
+    _MetricPanel(title: 'adminActivityTab', keys: ['devices_today', 'opens_today', 'installs_today', 'installs_7d', 'android_active_30d', 'devices_total', 'web_today', 'web_new_7d', 'web_facebook_7d', 'active_today', 'active_7d', 'users', 'new_users_7d', 'messages_7d']),
+    _MetricPanel(title: 'adminMarketTab', keys: ['listings_active', 'new_listings_7d', 'listings_sold', 'listings_removed', 'views_7d', 'featured_now', 'stores', 'pending_featured', 'pending_stores', 'listing_reports', 'user_reports']),
+    _AutoDealsAdmin(), _RevenueAdmin(), _Tools(securityOnly: true),
+  ];
+
+  Widget _menu({bool sheet = false}) => ListView(
+    padding: const EdgeInsets.all(12),
+    children: [
+      for (final group in _groups.entries) ...[
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 18, 12, 6),
+          child: Text(context.tr(group.key), style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.bold)),
         ),
-      );
+        for (final i in group.value)
+          ListTile(
+            dense: true,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            selected: _index == i,
+            selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+            leading: Icon(_icons[i]),
+            title: Text(context.tr(_labels[i])),
+            onTap: () {
+              if (sheet) Navigator.of(context).pop();
+              setState(() => _index = i);
+            },
+          ),
+      ],
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(context.tr('adminPanel'))),
+    body: FutureBuilder<Profile?>(
+      future: _profile,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return EmptyState(icon: Icons.error_outline, text: context.tr('error'),
+            action: OutlinedButton(onPressed: () => setState(() => _profile = Repo.myProfile()), child: Text(context.tr('retry'))));
+        }
+        if (snapshot.data?.isAdmin != true || snapshot.data?.id != myId) {
+          return EmptyState(icon: Icons.lock_outline, text: context.tr('adminAccessDenied'));
+        }
+        return LayoutBuilder(builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 900;
+          return Row(children: [
+            if (wide) ...[
+              SizedBox(width: 248, child: _menu()),
+              const VerticalDivider(width: 1),
+            ],
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: wide
+                  ? Text(context.tr(_labels[_index]), style: Theme.of(context).textTheme.headlineSmall)
+                  : OutlinedButton.icon(
+                      onPressed: () => showModalBottomSheet<void>(
+                        context: context, isScrollControlled: true,
+                        builder: (_) => SafeArea(child: FractionallySizedBox(heightFactor: .85, child: _menu(sheet: true)))),
+                      icon: Icon(_icons[_index]),
+                      label: Row(children: [
+                        Expanded(child: Text(context.tr(_labels[_index]))),
+                        const Icon(Icons.expand_more),
+                      ]),
+                    ),
+              ),
+              Expanded(child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index])),
+            ])),
+          ]);
+        });
+      },
+    ),
+  );
 }
 
 /// Shared loader: shows a spinner, an error with retry, or the content.
@@ -1013,7 +1086,8 @@ class _UserCard extends StatelessWidget {
 
 /// Message everybody, blocked words, app errors.
 class _Tools extends StatefulWidget {
-  const _Tools();
+  final bool securityOnly;
+  const _Tools({this.securityOnly = false});
   @override
   State<_Tools> createState() => _ToolsState();
 }
@@ -1029,6 +1103,7 @@ class _ToolsState extends State<_Tools> {
   @override
   void initState() {
     super.initState();
+    if (!widget.securityOnly) return;
     _loadWords();
     Repo.adminErrors().then((e) {
       if (mounted) setState(() => _errors = e);
@@ -1086,7 +1161,7 @@ class _ToolsState extends State<_Tools> {
 
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
-        _card(context.tr('broadcast'), Icons.campaign_outlined, [
+        if (!widget.securityOnly) _card(context.tr('broadcast'), Icons.campaign_outlined, [
           Text(context.tr('broadcastHint'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),
           TextField(controller: _title, maxLength: 80, decoration: InputDecoration(labelText: context.tr('notifTitle'))),
@@ -1112,10 +1187,10 @@ class _ToolsState extends State<_Tools> {
             label: Text(context.tr('sendToAll')),
           ),
         ]),
-        _card(context.tr('forceUpdate'), Icons.system_update, const [_UpdateSettings()]),
-        _card(context.tr('waVerifyNumber'), Icons.verified_user_outlined, const [_WhatsappSetting()]),
-        _card(context.tr('dailyPushes'), Icons.notifications_active_outlined, const [_DailyPushes()]),
-        _card(context.tr('blockedWords'), Icons.block, [
+        if (!widget.securityOnly) _card(context.tr('forceUpdate'), Icons.system_update, const [_UpdateSettings()]),
+        if (widget.securityOnly) _card(context.tr('waVerifyNumber'), Icons.verified_user_outlined, const [_WhatsappSetting()]),
+        if (!widget.securityOnly) _card(context.tr('dailyPushes'), Icons.notifications_active_outlined, const [_DailyPushes()]),
+        if (widget.securityOnly) _card(context.tr('blockedWords'), Icons.block, [
           Text(context.tr('blockedWordsHint'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),
           Row(children: [
@@ -1139,7 +1214,7 @@ class _ToolsState extends State<_Tools> {
               for (final w in _words!) InputChip(label: Text(w), onDeleted: () => _loadWords(remove: w)),
             ]),
         ]),
-        _card(context.tr('appErrors'), Icons.bug_report_outlined, [
+        if (widget.securityOnly) _card(context.tr('appErrors'), Icons.bug_report_outlined, [
           if (_errors == null)
             const Center(child: CircularProgressIndicator())
           else if (_errors!.isEmpty)

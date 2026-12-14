@@ -309,28 +309,34 @@ async function sendPush(userId: string, title: string, body: string, data: Recor
   if (!access) return 0;
   let sent = 0;
   for (const d of devices) {
-    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        message: {
-          token: d.token,
-          notification: { title, body },
-          data,
-          android: { priority: "high", notification: { sound: "default", channel_id: "qetaatak_default" } },
-        },
-      }),
-    });
-    if (res.ok) {
-      sent++;
-    } else {
-      const text = await res.text();
-      // App uninstalled or token replaced: forget it.
-      if (res.status === 404 || text.includes("UNREGISTERED") || text.includes("INVALID_ARGUMENT")) {
-        await supabase.from("device_tokens").delete().eq("token", d.token);
+    try {
+      const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+        method: "POST",
+        signal: AbortSignal.timeout(10000),
+        headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          message: {
+            token: d.token,
+            notification: { title, body },
+            data,
+            android: { priority: "high", notification: { sound: "default", channel_id: "qetaatak_default", visibility: "PRIVATE" } },
+          },
+        }),
+      });
+      if (res.ok) {
+        sent++;
       } else {
-        console.error("FCM send error", res.status, text);
+        const error = await res.json().catch(() => ({}));
+        const details = error?.error?.details;
+        // Only delete a token when FCM explicitly says it is unregistered.
+        if (Array.isArray(details) && details.some((detail) => detail.errorCode === "UNREGISTERED")) {
+          await supabase.from("device_tokens").delete().eq("token", d.token).eq("user_id", userId);
+        } else {
+          console.error("FCM send error", res.status, error?.error?.status ?? "");
+        }
       }
+    } catch (_) {
+      console.error("FCM device delivery failed");
     }
   }
   return sent;
@@ -408,7 +414,9 @@ async function newMessage(messageId: number) {
   if (!m) return { sent: 0 };
   // deno-lint-ignore no-explicit-any
   const c = (m as any).conversations as { buyer_id: string; seller_id: string; listings: { title: string } | null };
+  if (!c || ![c.buyer_id, c.seller_id].includes(m.sender_id)) return { sent: 0 };
   const to = m.sender_id === c.buyer_id ? c.seller_id : c.buyer_id;
+  if (to === m.sender_id) return { sent: 0 };
   const { data: sender } = await supabase.from("profiles").select("name").eq("id", m.sender_id).single();
   const { data: rcpt } = await supabase.from("profiles").select("locale").eq("id", to).single();
   const ar = (rcpt?.locale ?? "ar") !== "en";

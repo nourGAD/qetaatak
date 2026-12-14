@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'l10n/strings.dart';
 
 import 'firebase_config.dart';
 import 'games/games_screen.dart';
@@ -32,6 +33,31 @@ class Push {
   Push._();
   static bool _ready = false;
   static String? _token;
+  static Future<bool?> notificationsEnabled() async {
+    if (!supported || !_ready) return null;
+    try {
+      final status = await FirebaseMessaging.instance.getNotificationSettings();
+      return status.authorizationStatus == AuthorizationStatus.authorized ||
+          status.authorizationStatus == AuthorizationStatus.provisional;
+    } catch (_) { return null; }
+  }
+
+  static Future<void> openNotificationSettings() async {
+    if (!supported || !_ready) return;
+    try { await FirebaseMessaging.instance.requestPermission(); } catch (_) {}
+    final context = navigatorKey.currentContext;
+    if (context != null && context.mounted && await notificationsEnabled() == false) {
+      if (!context.mounted) return;
+      messengerKey.currentState?.showSnackBar(SnackBar(content: Text(context.tr('pushSettingsManual'))));
+    }
+  }
+
+  static Future<void> _openWhenReady(Map<String, dynamic> data) async {
+    for (var i = 0; i < 30 && navigatorKey.currentState == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    await openData(data);
+  }
 
   static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android && FirebaseConfig.enabled;
 
@@ -49,24 +75,24 @@ class Push {
       _ready = true;
       final fm = FirebaseMessaging.instance;
 
-      // App open: show a small banner instead of a system notification.
+      // Foreground: refresh the inbox and display an actionable in-app alert.
       FirebaseMessaging.onMessage.listen((m) {
-        NotificationsCenter.refresh();
+        NotificationsCenter.incoming();
         final n = m.notification;
         if (n == null) return;
+        final context = navigatorKey.currentContext;
         messengerKey.currentState?.showSnackBar(SnackBar(
           content: Text([n.title, n.body].whereType<String>().join('\n')),
-          action: SnackBarAction(label: '↗', onPressed: () => openData(m.data)),
+          action: SnackBarAction(label: context?.tr('notifOpen') ?? '↗', onPressed: () => openData(m.data)),
           duration: const Duration(seconds: 5),
         ));
       });
-      // Tapped a notification while the app was in the background / closed.
-      FirebaseMessaging.onMessageOpenedApp.listen((m) => openData(m.data));
+      FirebaseMessaging.onMessageOpenedApp.listen((m) {
+        NotificationsCenter.incoming();
+        unawaited(_openWhenReady(m.data));
+      });
       final initial = await fm.getInitialMessage();
-      if (initial != null) {
-        // Wait for the first screen to be built.
-        WidgetsBinding.instance.addPostFrameCallback((_) => openData(initial.data));
-      }
+      if (initial != null) unawaited(_openWhenReady(initial.data));
       fm.onTokenRefresh.listen((t) {
         _token = t;
         if (myId != null) Repo.registerDevice(t).catchError((_) {});
@@ -113,7 +139,6 @@ class Push {
   static Future<void> register() async {
     if (!_ready || myId == null) return;
     try {
-      await FirebaseMessaging.instance.requestPermission();
       _token ??= await FirebaseMessaging.instance.getToken();
       if (_token != null) await Repo.registerDevice(_token!);
     } catch (e) {
@@ -155,12 +180,14 @@ class Push {
       case 'support':
         if (myId != null) nav.push(MaterialPageRoute(builder: (_) => const SupportChatScreen()));
       case 'admin_support':
+        if ((await Repo.myProfile().catchError((_) => null))?.isAdmin != true || !nav.mounted) return;
         final uid = '${data['user_id'] ?? ''}';
         if (uid.isNotEmpty) {
           nav.push(MaterialPageRoute(
               builder: (_) => AdminSupportScreen(userId: uid, name: '${data['name'] ?? ''}')));
         }
       case 'admin_review':
+        if ((await Repo.myProfile().catchError((_) => null))?.isAdmin != true || !nav.mounted) return;
         nav.push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 1)));
       case 'points':
         if (myId != null) nav.push(MaterialPageRoute(builder: (_) => const PointsScreen()));
