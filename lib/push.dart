@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'l10n/strings.dart';
 
 import 'firebase_config.dart';
@@ -59,6 +60,30 @@ class Push {
     await openData(data);
   }
 
+
+  static const _native = MethodChannel('qetaatak/native');
+
+  /// App open: show it in the phone's notification bar too (like when the app is closed).
+  /// Falls back to an in-app banner if notifications are off.
+  static Future<void> _showForeground(RemoteMessage m, RemoteNotification n) async {
+    bool shown = false;
+    try {
+      shown = await _native.invokeMethod<bool>('notify', {
+            'title': n.title ?? 'قطعتك',
+            'body': n.body ?? '',
+            'data': m.data.map((k, v) => MapEntry(k, '$v')),
+          }) ??
+          false;
+    } catch (_) {}
+    if (shown) return;
+    final context = navigatorKey.currentContext;
+    messengerKey.currentState?.showSnackBar(SnackBar(
+      content: Text([n.title, n.body].whereType<String>().join('\n')),
+      action: SnackBarAction(label: context?.tr('notifOpen') ?? '↗', onPressed: () => openData(m.data)),
+      duration: const Duration(seconds: 5),
+    ));
+  }
+
   static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android && FirebaseConfig.enabled;
 
   static Future<void> init() async {
@@ -80,16 +105,17 @@ class Push {
         NotificationsCenter.incoming();
         final n = m.notification;
         if (n == null) return;
-        final context = navigatorKey.currentContext;
-        messengerKey.currentState?.showSnackBar(SnackBar(
-          content: Text([n.title, n.body].whereType<String>().join('\n')),
-          action: SnackBarAction(label: context?.tr('notifOpen') ?? '↗', onPressed: () => openData(m.data)),
-          duration: const Duration(seconds: 5),
-        ));
+        unawaited(_showForeground(m, n));
       });
       FirebaseMessaging.onMessageOpenedApp.listen((m) {
         NotificationsCenter.incoming();
         unawaited(_openWhenReady(m.data));
+      });
+      _native.setMethodCallHandler((call) async {
+        if (call.method == 'openPush' && call.arguments is Map) {
+          NotificationsCenter.incoming();
+          await openData((call.arguments as Map).map((k, v) => MapEntry('$k', v)));
+        }
       });
       final initial = await fm.getInitialMessage();
       if (initial != null) unawaited(_openWhenReady(initial.data));

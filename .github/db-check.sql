@@ -1,5 +1,9 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'coupon_sync', (select left(content::text, 400) from net._http_response
+                   where created > now() - interval '3 hours' and content::text like '%admitad%' order by id desc limit 1),
+  'coupons_by_source', (select json_agg(x) from (select coalesce(source, 'manual') src, region, count(*) n
+                         from public.coupons where active and (expires_at is null or expires_at > now()) group by 1, 2 order by 3 desc) x),
   'dec_update', json_build_object(
      'messages', (select count(*) from public.support_messages where kind = 'dec_update'),
      'users_with_phone_token', (select count(distinct s.user_id) from public.support_messages s
