@@ -38,7 +38,7 @@ export async function refreshAdmitadCoupons(db: any) {
   const tokenRes = await fetch("https://api.admitad.com/token/", {
     method: "POST",
     headers: { Authorization: "Basic " + btoa(`${id}:${secret}`), "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "client_credentials", client_id: id, scope: "coupons coupons_for_website" }),
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: id, scope: "coupons coupons_for_website websites" }),
     signal: AbortSignal.timeout(10000),
   });
   if (!tokenRes.ok) return { admitad: `token ${tokenRes.status}` };
@@ -49,7 +49,19 @@ export async function refreshAdmitadCoupons(db: any) {
     const r = await fetch(`https://api.admitad.com/coupons/website/${encodeURIComponent(site)}/?limit=200&offset=${offset}`, {
       headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000),
     });
-    if (!r.ok) return { admitad: `coupons ${r.status}` };
+    if (!r.ok) {
+      // Usually a wrong ADMITAD_WEBSITE_ID: report which ad spaces this account really has (ids and status only).
+      let spaces = "";
+      try {
+        const w = await fetch("https://api.admitad.com/websites/v2/?limit=20", {
+          headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000),
+        });
+        // deno-lint-ignore no-explicit-any
+        const list = ((await w.json())?.results ?? []) as any[];
+        spaces = list.map((x) => `${x.id}:${x.status}`).join(",") || `websites ${w.status}`;
+      } catch (_) { /* ignore */ }
+      return { admitad: `coupons ${r.status}`, set_id_length: String(site).length, ad_spaces: spaces };
+    }
     const json = await r.json();
     // deno-lint-ignore no-explicit-any
     const items = (json?.results ?? []) as any[];
