@@ -675,6 +675,73 @@ async function favoriteAdded(listingId: number) {
   return { sent };
 }
 
+// ---------------------------------------------------------------- one-off announcement email
+/** December update email to every user (once per person; opted-out and banned users skipped). */
+async function decemberUpdateEmail(limit = 280) {
+  const campaign = "dec_update_2026";
+  const people: { id: string; email: string }[] = [];
+  for (let page = 1; page < 50; page++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    for (const u of data.users) if (u.email) people.push({ id: u.id, email: u.email });
+    if (data.users.length < 1000) break;
+  }
+  const { data: profs } = await supabase.from("profiles").select("id, name, locale, email_opt_out, is_banned");
+  const byId = new Map((profs ?? []).map((p: Record<string, unknown>) => [String(p.id), p]));
+  const { data: done } = await supabase.from("email_campaign_sends").select("user_id").eq("campaign", campaign);
+  const already = new Set((done ?? []).map((d: { user_id: string }) => d.user_id));
+  const site = "https://qetaatak.com";
+  let sent = 0, skipped = 0;
+  for (const u of people) {
+    if (sent >= limit) break;
+    const p = byId.get(u.id) as Record<string, unknown> | undefined;
+    if (!p || p.email_opt_out === true || p.is_banned === true || already.has(u.id)) { skipped++; continue; }
+    const lang: Lang = p.locale === "en" ? "en" : "ar";
+    const btn = (href: string, text: string) =>
+      `<a href="${href}" style="display:inline-block;background:#e8590c;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:bold;margin:4px 0">${text}</a>`;
+    const html = lang === "ar" ? `
+      <p>عندنا أخبار حلوة كتير في قطعتك 🎉</p>
+      <p><b>🏷️ كوبونات خصم حقيقية اتفعّلت:</b> أكواد شغالة لأمازون وكارفور وطلبات وغيرهم. ادخل التطبيق ← عروض ← كوبونات، انسخ الكود واستخدمه قبل ما العرض يخلص (أغلبها لحد 31 ديسمبر).</p>
+      <p><b>📂 أقسام جديدة:</b></p>
+      <ul style="padding-inline-start:18px;margin:0 0 12px">
+        <li>✈️ سفر وتذاكر: قارن أسعار الطيران والأتوبيسات والقطارات والفنادق</li>
+        <li>🏖️ خروجات ورحلات: عروض شركات الرحلات والأنشطة</li>
+        <li>🐾 رعاية الحيوانات: حد يرعى أليفك وانت مسافر أو مشغول</li>
+        <li>🛠️ ساعدني في منطقتي: تصليح وتركيب وجنينة ومشاوير</li>
+        <li>🚗 مشاوير وتوصيل، 💼 وظائف، 🎓 دروس، 🎟️ تذاكر وكوبونات</li>
+      </ul>
+      <p><b>🎮 ألعاب ببلاش:</b> ٦ ألعاب سريعة جوه قطعتك تتسلّى بيها.</p>
+      <p><b>🌐 موقعنا الجديد شغال:</b> افتح قطعتك من أي موبايل أو كمبيوتر على <a href="${site}">qetaatak.com</a></p>
+      <p>${btn(site, "افتح قطعتك")}&nbsp; ${btn("https://play.google.com/store/apps/details?id=com.Qetaatak", "حمّل التطبيق")}</p>
+      <p>تابعنا عشان العروض والمسابقات الجاية (ومتابعة إنستجرام من التطبيق = 10 نقط 🎁):<br>
+      <a href="https://www.instagram.com/qetaatak/">Instagram</a> · <a href="https://www.facebook.com/qatatak">Facebook</a> · <a href="https://www.tiktok.com/@qetaatak">TikTok</a> · <a href="https://youtube.com/@qatatak">YouTube</a></p>
+      <p>أي سؤال؟ ابعتلنا على <a href="mailto:support@qetaatak.com">support@qetaatak.com</a></p>` : `
+      <p>Lots of good news at Qetaatak 🎉</p>
+      <p><b>🏷️ Real discount coupons are live:</b> working codes for Amazon, Carrefour, Talabat and more. Open the app → Offers → Coupons, copy a code and use it before it expires (most run until 31 December).</p>
+      <p><b>📂 New sections:</b></p>
+      <ul style="padding-inline-start:18px;margin:0 0 12px">
+        <li>✈️ Travel & tickets: compare flights, buses, trains and hotels</li>
+        <li>🏖️ Trips & outings: offers from travel companies and activities</li>
+        <li>🐾 Pet care: someone to look after your pet while you're away</li>
+        <li>🛠️ Help nearby: repairs, installs, garden and errands</li>
+        <li>🚗 Rides, 💼 Jobs, 🎓 Lessons, 🎟️ Tickets & coupons</li>
+      </ul>
+      <p><b>🎮 Free games:</b> 6 quick games inside Qetaatak.</p>
+      <p><b>🌐 Our new website is live:</b> open Qetaatak from any phone or computer at <a href="${site}">qetaatak.com</a></p>
+      <p>${btn(site, "Open Qetaatak")}&nbsp; ${btn("https://play.google.com/store/apps/details?id=com.Qetaatak", "Get the app")}</p>
+      <p>Follow us for upcoming offers and competitions (following on Instagram from the app = 10 points 🎁):<br>
+      <a href="https://www.instagram.com/qetaatak/">Instagram</a> · <a href="https://www.facebook.com/qatatak">Facebook</a> · <a href="https://www.tiktok.com/@qetaatak">TikTok</a> · <a href="https://youtube.com/@qatatak">YouTube</a></p>
+      <p>Questions? Write to <a href="mailto:support@qetaatak.com">support@qetaatak.com</a></p>`;
+    const subject = lang === "ar" ? "🎁 كوبونات خصم حقيقية + أقسام وألعاب جديدة في قطعتك" : "🎁 Real coupons + new sections and games on Qetaatak";
+    const { error } = await supabase.from("email_campaign_sends").insert({ campaign, user_id: u.id });
+    if (error) { skipped++; continue; } // already sent by a parallel run
+    if (await sendEmail({ email: u.email, name: (p.name as string) ?? null, locale: lang }, subject,
+      layout(lang, hello(lang, (p.name as string) ?? null), html))) sent++;
+    else await supabase.from("email_campaign_sends").delete().eq("campaign", campaign).eq("user_id", u.id);
+  }
+  return { users: people.length, sent, skipped, remaining: Math.max(0, people.length - skipped - sent) };
+}
+
 // ---------------------------------------------------------------- entry
 
 Deno.serve(async (req) => {
@@ -708,6 +775,9 @@ Deno.serve(async (req) => {
         break;
       case "cleanup":
         result = await cleanupPhotos();
+        break;
+      case "december_update_email":
+        result = await decemberUpdateEmail(Number(body.limit ?? 280));
         break;
       case "broadcast":
         result = await broadcast(String(body.title ?? ""), String(body.body ?? ""),
