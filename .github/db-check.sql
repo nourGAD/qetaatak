@@ -28,5 +28,9 @@ select json_build_object(
                          from public.support_messages s join public.profiles p on p.id = s.user_id
                         where s.kind = 'welcome' and s.body like any (array['أهلاً بيك%', 'Welcome to%']) group by 1, 2) x),
   'locales', (select json_agg(x) from (select locale, count(*) n from public.profiles group by locale) x),
+  'users_total', (select count(*) from public.profiles where not is_banned),
+  'users_with_email', (select count(*) from public.profiles p join auth.users u on u.id = p.id
+                       where not p.is_banned and u.email is not null and u.email not like '%@phone.%' and not coalesce(p.email_opt_out, false)),
+  'emails_24h', (select count(*) from net._http_response where created > now() - interval '24 hours' and content::text like '%messageId%'),
   'countries', (select json_agg(x) from (select country, count(*) n from public.app_devices group by country order by 2 desc limit 10) x)
 ) as report;
