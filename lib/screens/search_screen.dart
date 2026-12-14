@@ -24,6 +24,7 @@ class SearchScreenState extends State<SearchScreen> {
   final _items = <Listing>[];
   int _page = 0;
   bool _loading = false, _done = false;
+  int _storeCount = 0;
   Object? _error;
   int _generation = 0; // ignores stale responses when the filter changes quickly
   String? _myCity; // for the "in my governorate" shortcut
@@ -236,6 +237,7 @@ class SearchScreenState extends State<SearchScreen> {
                       query: _filter.query!.trim(),
                       categoryId: _filter.categoryId,
                       sort: _filter.sort,
+                      onResults: (n) { if (mounted && n != _storeCount) setState(() => _storeCount = n); },
                     ),
                   ),
                 if ((_filter.query ?? '').trim().length >= 2 && _items.isNotEmpty)
@@ -254,6 +256,24 @@ class SearchScreenState extends State<SearchScreen> {
                     icon: Icons.wifi_off, text: context.tr('error'),
                     action: OutlinedButton(onPressed: _reload, child: Text(context.tr('retry'))),
                   ))
+                else if (_items.isEmpty && _done && _storeCount > 0 && (_filter.query ?? '').trim().length >= 2)
+                  // Store results are showing above: just offer the alert, don't say "no results".
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      child: Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.people_alt_outlined),
+                          title: Text(context.tr('noPeopleAdsYet'), style: const TextStyle(fontSize: 13.5)),
+                          trailing: TextButton.icon(
+                            onPressed: _saveAlert,
+                            icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                            label: Text(context.tr('notifyMe')),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
                 else if (_items.isEmpty && _done)
                   SliverFillRemaining(
                     hasScrollBody: false,

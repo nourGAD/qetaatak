@@ -1211,8 +1211,72 @@ async function userMaySearch(req: Request, body: Record<string, unknown>): Promi
   return device ? await take(`d:${device}`, GUEST_DAILY_LIMIT) : true;
 }
 
+// ---------- Per-IP rate limit (every call, cached or not) ----------
+const RATE_PER_MINUTE = Number(Deno.env.get("RATE_PER_MINUTE") ?? "20");
+
+async function rateOk(req: Request): Promise<boolean> {
+  if (RATE_PER_MINUTE <= 0) return true;
+  const secret = Deno.env.get("NOTIFY_SECRET") ?? "";
+  if (secret && req.headers.get("x-notify-secret") === secret) return true; // our own scheduled jobs
+  const { data, error } = await supabase.rpc("take_rate", { p_key: `gs:${clientIp(req)}`, p_limit: RATE_PER_MINUTE, p_seconds: 60 });
+  if (error) { console.error("rate check failed", error.message); return true; } // the paid part has its own caps
+  return data === true;
+}
+
+// ---------- Store photos are copied to our own storage ----------
+// Google thumbnails and some store CDNs expire or refuse other sites, which shows as empty boxes.
+// After answering, the photos of the returned products are copied to listing-images/ext/ and the
+// rows point at our copy from then on.
+const OUR_IMAGES = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/listing-images/`;
+
+async function sha1(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function mirrorOne(src: string): Promise<void> {
+  try {
+    const r = await fetch(src, {
+      signal: AbortSignal.timeout(6000),
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; QetaatakBot/1.0; +https://qetaatak.com)", "Accept": "image/*" },
+    });
+    const type = (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!r.ok || !/^image\/(jpeg|png|webp|gif|avif)$/.test(type)) { await r.body?.cancel(); return; }
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (buf.length < 200 || buf.length > 2_500_000) return;
+    const path = `ext/${await sha1(src)}.${type.split("/")[1].replace("jpeg", "jpg")}`;
+    const up = await supabase.storage.from("listing-images").upload(path, buf, { contentType: type, upsert: true, cacheControl: "2592000" });
+    if (up.error) { console.error("mirror upload", up.error.message); return; }
+    await supabase.from("external_products").update({ image_url: OUR_IMAGES + path }).eq("image_url", src);
+  } catch (_) { /* slow or blocked: the app shows a placeholder */ }
+}
+
+function mirrorImages(products: unknown): void {
+  if (!Array.isArray(products)) return;
+  const todo = [...new Set(products.map((p) => String((p as Record<string, unknown>)?.image_url ?? ""))
+    .filter((u) => u.startsWith("https://") && !u.startsWith(OUR_IMAGES)))].slice(0, 24);
+  if (!todo.length) return;
+  const job = (async () => {
+    for (let i = 0; i < todo.length; i += 6) await Promise.allSettled(todo.slice(i, i + 6).map(mirrorOne));
+  })();
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(job);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (!(await rateOk(req))) {
+    return Response.json({ products: [], error: "rate_limited" }, { status: 429, headers: { ...cors, "Retry-After": "60" } });
+  }
+  const res = await handle(req);
+  if (res.ok) {
+    try { mirrorImages((await res.clone().json())?.products); } catch (_) { /* not json */ }
+  }
+  return res;
+});
+
+async function handle(req: Request): Promise<Response> {
   try {
     const body = await req.json().catch(() => ({}));
     const q = normalise(String(body.q ?? ""));
@@ -1400,4 +1464,4 @@ Deno.serve(async (req) => {
     console.error(e);
     return Response.json({ products: [], error: "search unavailable" }, { status: 500, headers: cors });
   }
-});
+}

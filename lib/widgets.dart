@@ -76,8 +76,13 @@ class NetImage extends StatelessWidget {
       if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return placeholder;
       // A native browser image can display public images without requiring CORS read access.
       // No proxy, re-upload, or extra external service is used.
+      // Until the picture has really loaded (or if it never does: expired or blocked link),
+      // the placeholder shows instead of an empty white box.
       return IgnorePointer(child: Image.network(url!, fit: fit,
         webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+        frameBuilder: (_, child, frame, sync) => frame == null && !sync
+            ? Stack(fit: StackFit.expand, children: [placeholder, Opacity(opacity: 0, child: child)])
+            : child,
         errorBuilder: (_, __, ___) => placeholder,
       ));
     }

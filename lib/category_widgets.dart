@@ -472,7 +472,9 @@ class StoreSearchSection extends StatefulWidget {
   final int? categoryId;
   final bool browse; // category page browsing by the category name
   final String sort;
-  const StoreSearchSection({super.key, required this.query, this.categoryId, this.browse = false, required this.sort});
+  /// Told how many store results are showing (so the page doesn't also say "no results").
+  final ValueChanged<int>? onResults;
+  const StoreSearchSection({super.key, required this.query, this.categoryId, this.browse = false, required this.sort, this.onResults});
 
   @override
   State<StoreSearchSection> createState() => _StoreSearchSectionState();
@@ -514,6 +516,7 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
       _guest = r.guest;
       _error = r.error;
     });
+    widget.onResults?.call(_products.length);
   }
 
   @override

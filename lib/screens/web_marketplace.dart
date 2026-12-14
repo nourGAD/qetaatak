@@ -361,27 +361,14 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     );
   }
   Widget _categoryCard(Category c) {
-    final cats = {for (final x in Repo.categories) x.id: x};
-    bool belongs(Listing l) {
-      int? id = l.categoryId;
-      final visited = <int>{};
-      while (id != null && visited.add(id)) {
-        if (id == c.id) return true;
-        id = cats[id]?.parentId;
-      }
-      return false;
-    }
-    final photo = widget.listings.where((l) => l.cover != null && belongs(l)).firstOrNull?.cover;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: () => _categoryPage(c), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(child: photo != null
-          ? NetImage(photo)
-          : DecoratedBox(decoration: const BoxDecoration(gradient: LinearGradient(colors: [_navy, Color(0xFF34506F)])),
-              child: Center(child: Icon(categoryIcon(c), color: const Color(0xFFFFB47A), size: 40)))),
-        Padding(padding: const EdgeInsets.all(10), child: Text(context.isAr ? c.nameAr : c.nameEn,
-          maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+        Expanded(child: DecoratedBox(decoration: const BoxDecoration(gradient: LinearGradient(colors: [_navy, Color(0xFF34506F)])),
+              child: Center(child: Icon(categoryIcon(c), color: const Color(0xFFFFB47A), size: 30)))),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8), child: Text(context.isAr ? c.nameAr : c.nameEn,
+          maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5))),
       ])),
     );
   }
@@ -497,8 +484,8 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           else
             SliverPadding(padding: EdgeInsets.symmetric(horizontal: pad),
               sliver: SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: wide ? 200 : 135,
-                  mainAxisExtent: 135, crossAxisSpacing: 10, mainAxisSpacing: 10),
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: wide ? 165 : 120,
+                  mainAxisExtent: 104, crossAxisSpacing: 10, mainAxisSpacing: 10),
                 itemCount: shown.length, itemBuilder: (_, i) => _categoryCard(shown[i]),
               )),
           if (cats.length > shown.length)

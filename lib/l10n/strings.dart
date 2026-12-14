@@ -1422,6 +1422,7 @@ const Map<String, Map<String, String>> _strings = {
   'bp_inner': {'ar': 'كل الصفحات الداخلية', 'en': 'All inner pages'},
   'bp_everywhere': {'ar': 'في كل حتة', 'en': 'Everywhere'},
   'bp_section': {'ar': 'قسم معيّن', 'en': 'One section'},
+  'noPeopleAdsYet': {'ar': 'لسه مفيش إعلانات من الناس للبحث ده. فعّل التنبيه ونبلغك أول ما ينزل.', 'en': 'No ads from people for this yet. Turn on an alert and we will tell you when one is posted.'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

@@ -261,11 +261,11 @@ class _CategoryScreenState extends State<CategoryScreen> {
           if (children.isNotEmpty)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-              sliver: SliverGrid.count(
-                crossAxisCount: 4,
+              sliver: SliverGrid.extent(
+                maxCrossAxisExtent: 120,
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 4,
-                childAspectRatio: 0.78,
+                childAspectRatio: 0.86,
                 children: [
                   for (final sub in children)
                     CategoryTile(
