@@ -12,6 +12,7 @@ import 'screens/contact_screen.dart';
 import 'screens/deals_screen.dart';
 import 'screens/edit_listing_screen.dart';
 import 'screens/points_screen.dart';
+import 'screens/shell.dart';
 import 'screens/travel_screen.dart';
 import 'widgets.dart';
 
