@@ -249,7 +249,20 @@ const SITES: Record<string, string> = {
   "maharatech.gov.eg": "Mahara-Tech",
   "khanacademy.org": "Khan Academy",
   "sigma-computer.com": "Sigma Computer",
+  "adidas.com.eg": "adidas مصر",
+  "lcwaikiki.eg": "LC Waikiki",
+  "activ.eg": "Activ أبو العلا",
 };
+
+/** A brand named in the search also looks in that brand's own Egyptian store. */
+const BRAND_SITES: [RegExp, string][] = [
+  [/adidas|اديداس|أديداس/i, "adidas.com.eg"],
+  [/waikiki|lcw|\blc\b|وايكيكي|ال ?سي ?وايكيكي/i, "lcwaikiki.eg"],
+  [/\bactiv\b|اكتيف|أكتيف|أبو ?العلا|ابو ?العلا/i, "activ.eg"],
+];
+function brandSites(q: string): string[] {
+  return BRAND_SITES.filter(([re]) => re.test(q)).map(([, site]) => site);
+}
 
 /** Which stores to look in, by the top category of the search (each store = 1 search). */
 const BASE_SITES = ["noon.com", "jumia.com.eg", "dubizzle.com.eg", "eg.opensooq.com"];
@@ -258,7 +271,9 @@ const EXTRA_SITES: Record<string, string[]> = {
   "Mobiles & Electronics": ["btech.com", "2b.com.eg", "mobileshop.eg", "dubaiphone.net"],
   "Home Appliances": ["btech.com", "2b.com.eg", "raneen.com", "cairosales.com"],
   "Furniture & Home": ["homzmart.com", "ikea.com/eg", "raneen.com"],
-  "Fashion": ["namshi.com", "maxfashion.com/eg"],
+  "Fashion": ["namshi.com", "lcwaikiki.eg", "maxfashion.com/eg"],
+  "Sports & Fitness": ["activ.eg", "adidas.com.eg"],
+  "Software & Apps": ["2b.com.eg", "sigma-computer.com"],
   "Watches & Jewelry": ["namshi.com"],
   "Beauty & Personal Care": ["namshi.com", "el-ezaby.com"],
   "Health & Medical": ["el-ezaby.com"],
@@ -356,12 +371,18 @@ const SPECIAL: Record<string, Special> = {
   "Laptops & Computers": { sites: ["sigma-computer.com", "2b.com.eg", "btech.com", "noon.com", "jumia.com.eg"], strict: true },
   "Home Appliances": { sites: ["btech.com", "2b.com.eg", "raneen.com", "cairosales.com", "noon.com", "jumia.com.eg"], strict: true },
   "Furniture & Home": { sites: ["homzmart.com", "ikea.com/eg", "raneen.com", "dubizzle.com.eg", "eg.opensooq.com"], amazon: false, strict: true },
-  "Fashion": { sites: ["namshi.com", "maxfashion.com/eg", "m.shein.com/ar", "noon.com", "jumia.com.eg"], amazon: false, strict: true },
+  "Fashion": { sites: ["namshi.com", "lcwaikiki.eg", "maxfashion.com/eg", "m.shein.com/ar", "noon.com", "jumia.com.eg"], amazon: false, strict: true },
   "Watches & Jewelry": { sites: ["namshi.com", "noon.com", "jumia.com.eg"], strict: true },
   "Beauty & Personal Care": { sites: ["el-ezaby.com", "namshi.com", "noon.com", "jumia.com.eg"], strict: true },
   "Health & Medical": { sites: ["el-ezaby.com", "noon.com", "jumia.com.eg"], strict: true },
   "Kids & Baby": { sites: ["mumzworld.com", "noon.com", "jumia.com.eg"] },
-  "Sports & Fitness": { sites: ["noon.com", "jumia.com.eg", "dubizzle.com.eg"], strict: true },
+  "Sports & Fitness": { sites: ["activ.eg", "adidas.com.eg", "noon.com", "jumia.com.eg", "dubizzle.com.eg"], strict: true },
+  "Software & Apps": { q: "برامج كمبيوتر ومفاتيح تفعيل software license", sites: ["jumia.com.eg", "noon.com", "2b.com.eg", "sigma-computer.com"], amazon: true },
+  "PC & Laptop Software": { q: "ويندوز أوفيس مفتاح تفعيل Windows Office license" },
+  "Antivirus & Security": { q: "برنامج حماية أنتي فيروس Kaspersky ESET Norton" },
+  "Design & Editing Software": { q: "اشتراك Adobe برامج تصميم ومونتاج" },
+  "Mobile Apps & Subscriptions": { q: "كروت اشتراك تطبيقات Google Play App Store" },
+  "Games & Gaming Subscriptions": { q: "اشتراك بلايستيشن بلس إكس بوكس جيم باس كروت ألعاب", sites: ["noon.com", "jumia.com.eg", "2b.com.eg"] },
   "Pets": { sites: ANIMAL_SITES, amazon: false, strict: true },
   "Pet Supplies": { q: "مستلزمات قطط وكلاب", sites: ["noon.com", "jumia.com.eg"], amazon: true },
   "Birds": { q: "طيور زينة للبيع" },
@@ -475,7 +496,7 @@ function specialFor(names: string[], q: string, hasCategory: boolean): Special |
   return { q: own, sites: pick("sites"), amazon: pick("amazon"), strict: pick("strict") };
 }
 
-interface SearchCtx { cars: boolean; parts: boolean; root: string; names: string[]; special: Special | null }
+interface SearchCtx { cars: boolean; parts: boolean; root: string; names: string[]; special: Special | null; brands: string[] }
 
 async function searchContext(q: string, categoryId: number | null): Promise<SearchCtx> {
   const names = await categoryNames(categoryId);
@@ -484,7 +505,7 @@ async function searchContext(q: string, categoryId: number | null): Promise<Sear
   const cars = !toyQuery && (root === "Vehicles" || (!categoryId && CAR_WORDS.test(q)));
   const parts = cars && (names.some((n) => /Parts/i.test(n)) || PART_WORDS.test(q));
   const special = cars ? null : specialFor(names, q, !!categoryId);
-  return { cars, parts, root, names, special };
+  return { cars, parts, root, names, special, brands: cars ? [] : brandSites(q) };
 }
 
 /** What to look for when someone opens a car category (its English name alone finds books and toys). */
@@ -528,6 +549,12 @@ const CAR_SITES = ["hatla2ee.com", "contactcars.com", "dubizzle.com.eg", "eg.ope
 const PART_SITES = ["dubizzle.com.eg", "eg.opensooq.com", "jumia.com.eg", "noon.com"];
 
 async function sitesFor(categoryId: number | null, ctx?: SearchCtx): Promise<string[]> {
+  const list = await baseSitesFor(categoryId, ctx);
+  const brands = ctx?.brands ?? [];
+  return brands.length ? [...new Set([...brands, ...list])].slice(0, MAX_SITES) : list;
+}
+
+async function baseSitesFor(categoryId: number | null, ctx?: SearchCtx): Promise<string[]> {
   const env = Deno.env.get("GOOGLE_SITES");
   if (env) return env.split(",").map((d) => d.trim()).filter(Boolean);
   if (ctx?.cars) return ctx.parts ? PART_SITES : CAR_SITES;
