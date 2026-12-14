@@ -1,5 +1,14 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'dec_update', json_build_object(
+     'messages', (select count(*) from public.support_messages where kind = 'dec_update'),
+     'users_with_phone_token', (select count(distinct s.user_id) from public.support_messages s
+                                 join public.device_tokens d on d.user_id = s.user_id where s.kind = 'dec_update'),
+     'emails_sent', (select count(*) from public.email_campaign_sends where campaign = 'dec_update_2026'),
+     'notify_calls_1h', (select json_agg(x) from (select status_code, count(*) n from net._http_response
+                          where created > now() - interval '1 hour' group by status_code) x),
+     'email_call', (select left(content::text, 200) from net._http_response
+                     where created > now() - interval '1 hour' and content::text like '%"skipped"%' order by id desc limit 1)),
   'profiles_table_grants', (select json_agg(x) from (select grantee, privilege_type from information_schema.role_table_grants
                            where table_schema = 'public' and table_name = 'profiles' and grantee in ('anon', 'authenticated')) x),
   'profiles_column_grants', (select json_agg(x) from (select grantee, string_agg(column_name, ',' order by column_name) cols
