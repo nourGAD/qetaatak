@@ -61,52 +61,78 @@ class _DevelopmentServicesBannerState extends State<DevelopmentServicesBanner> {
   @override
   Widget build(BuildContext context) {
     final (title, body, icon, picture) = _slides[_index];
-    return Card(
-      color: _navy,
-      clipBehavior: Clip.antiAlias,
-      // Only as tall as its content (else the empty part below the banner isn't tappable).
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        MouseRegion(
-          onEnter: (_) => _touching = true,
-          onExit: (_) => _touching = false,
-          child: InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevelopmentServicesScreen())),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 450),
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(position: Tween<Offset>(begin: Offset(0.12 * _direction, 0), end: Offset.zero).animate(animation), child: child),
+    final accent = const Color(0xFFFFB477);
+    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevelopmentServicesScreen()));
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 740;
+      final visualWidth = wide ? (constraints.maxWidth * .34).clamp(240.0, 420.0).toDouble() : 80.0;
+      return Material(
+        color: _navy,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          decoration: const BoxDecoration(gradient: LinearGradient(
+            colors: [Color(0xFF172638), Color(0xFF243D59)],
+            begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            MouseRegion(
+              onEnter: (_) => _touching = true,
+              onExit: (_) => _touching = false,
+              child: InkWell(
+                onTap: open,
+                child: Padding(
+                  padding: EdgeInsets.all(wide ? 24 : 14),
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 400),
+                    transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child:
+                      SlideTransition(position: Tween<Offset>(begin: Offset(.06 * _direction, 0), end: Offset.zero).animate(animation), child: child)),
+                    child: Row(key: ValueKey(_index), children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(context.tr(title), style: TextStyle(color: Colors.white, fontSize: wide ? 25 : 17, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 6),
+                        Text(context.tr(body), style: TextStyle(color: Colors.white70, fontSize: wide ? 15 : 12, height: 1.4)),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(10)),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Flexible(child: Text(context.tr('devServicesCta'), style: const TextStyle(color: _navy, fontWeight: FontWeight.w800, fontSize: 12))),
+                            const SizedBox(width: 5),
+                            const Icon(Icons.arrow_forward, color: _navy, size: 16),
+                          ]),
+                        ),
+                      ])),
+                      SizedBox(width: wide ? 30 : 12),
+                      Container(
+                        width: visualWidth, height: wide ? 154 : 94,
+                        padding: EdgeInsets.all(wide ? 10 : 6),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .08),
+                          borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white24)),
+                        child: picture == null
+                          ? Icon(icon, size: wide ? 86 : 42, color: accent)
+                          : Image.asset('assets/brand/portfolio/$picture', fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Icon(icon, size: 42, color: accent)),
+                      ),
+                    ]),
+                  ),
                 ),
-                child: Row(key: ValueKey(_index), children: [
-                  if (picture == null)
-                    Icon(icon, color: const Color(0xFFFFB477), size: 42)
-                  else
-                    ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/brand/portfolio/$picture', width: 62, height: 70, fit: BoxFit.contain)),
-                  const SizedBox(width: 14),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(context.tr(title), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text(context.tr(body), style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                    const SizedBox(height: 8),
-                    Text(context.tr('devServicesCta'), style: const TextStyle(color: Color(0xFFFFB477), fontWeight: FontWeight.w700)),
-                  ])),
-                  const Icon(Icons.chevron_right, color: Colors.white),
-                ]),
               ),
             ),
-          ),
-        ),
-        if (widget.animated)
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IconButton(tooltip: context.tr('devServicesPrev'), color: Colors.white, onPressed: () => setState(() { _direction = -1; _index = (_index - 1 + _slides.length) % _slides.length; }), icon: const Icon(Icons.chevron_left)),
-            Text('${_index + 1} / ${_slides.length}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white70)),
-            IconButton(tooltip: context.tr('devServicesNext'), color: Colors.white, onPressed: () => setState(() { _direction = 1; _index = (_index + 1) % _slides.length; }), icon: const Icon(Icons.chevron_right)),
-            IconButton(tooltip: context.tr(_paused ? 'devServicesPlay' : 'devServicesPause'), color: Colors.white, onPressed: () => setState(() => _paused = !_paused), icon: Icon(_paused ? Icons.play_arrow : Icons.pause)),
+            if (widget.animated) Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: Colors.white24))),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                IconButton(tooltip: context.tr('devServicesPrev'), color: Colors.white, onPressed: () => setState(() { _direction = -1; _index = (_index - 1 + _slides.length) % _slides.length; }), icon: const Icon(Icons.chevron_left)),
+                Text('${_index + 1} / ${_slides.length}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white70)),
+                IconButton(tooltip: context.tr('devServicesNext'), color: Colors.white, onPressed: () => setState(() { _direction = 1; _index = (_index + 1) % _slides.length; }), icon: const Icon(Icons.chevron_right)),
+                const SizedBox(width: 8),
+                IconButton(tooltip: context.tr(_paused ? 'devServicesPlay' : 'devServicesPause'), color: Colors.white, onPressed: () => setState(() => _paused = !_paused), icon: Icon(_paused ? Icons.play_arrow : Icons.pause)),
+              ]),
+            ),
           ]),
-      ]),
-    );
+        ),
+      );
+    });
   }
 }
 

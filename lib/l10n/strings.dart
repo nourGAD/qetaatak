@@ -1402,7 +1402,8 @@ const Map<String, Map<String, String>> _strings = {
   'games_classic_desc': {'ar': 'سجّل دخولك علشان تحفظ نتيجتك وتنافس في لوحة المتصدرين.', 'en': 'Sign in to save scores and compete on the leaderboard.'},
   'games_browser': {'ar': 'الألعاب الجديدة', 'en': 'New games'},
   'games_browser_desc': {'ar': 'العب فوراً من المتصفح، ونتيجتك بتتحفظ على جهازك.', 'en': 'Play in your browser; scores stay on your device.'},
-  'arcade_all_games': {'ar': 'كل الألعاب والكلاسيكيات', 'en': 'All games and classics'},
+  'arcade_all_games': {'ar': 'كل الألعاب', 'en': 'All games'},
+  'gamesPlayIntro': {'ar': 'اختار أي لعبة والعب فوراً. سجّل دخولك للمنافسة على لوحة المتصدرين.', 'en': 'Pick any game and play instantly. Sign in to compete on the leaderboard.'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

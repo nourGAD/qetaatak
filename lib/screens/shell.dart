@@ -18,6 +18,7 @@ import '../repo.dart';
 import 'account_screen.dart';
 import 'auth_screen.dart';
 import 'chats_screen.dart';
+import 'contact_screen.dart';
 import 'edit_listing_screen.dart';
 import 'home_screen.dart';
 import 'notifications_screen.dart';
@@ -67,6 +68,9 @@ class ShellState extends State<Shell> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (kIsWeb && Uri.base.queryParameters['games'] == '1' && mounted) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen()));
+      }
+      if (kIsWeb && Uri.base.queryParameters['view'] == 'contact' && mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen()));
       }
       await AppUpdate.check(context);
       if (mounted) RateApp.countOpen(context);

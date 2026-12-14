@@ -7,7 +7,6 @@ import '../rate.dart';
 import '../repo.dart';
 import '../share.dart';
 import '../widgets.dart';
-import '../theme.dart';
 
 /// Contact numbers (WhatsApp). The first one is for ads, admin and support.
 class Contacts {
@@ -33,75 +32,89 @@ class ContactScreen extends StatelessWidget {
   const ContactScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(context.tr('contactUs'))),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(22),
-              child: Image.asset('assets/brand/logo.png', width: 96, height: 96),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final support = _Card(
+      color: const Color(0xFF147D52), icon: Icons.support_agent,
+      title: context.tr('contactSupport'), name: context.tr('supportName'),
+      subtitle: context.tr('contactSupportSub'), number: Contacts.pretty(Contacts.support),
+      buttons: [
+        _Btn(context.tr('ctAds'), () => Contacts.whatsapp(Contacts.support, context.tr('waAds'))),
+        _Btn(context.tr('ctAdmin'), () => Contacts.whatsapp(Contacts.support, context.tr('waAdmin'))),
+        _Btn(context.tr('ctHelp'), () => Contacts.whatsapp(Contacts.support, context.tr('waHelp'))),
+      ],
+    );
+    final developer = _Card(
+      color: const Color(0xFF315BA3), icon: Icons.code,
+      title: context.tr('contactDeveloper'), name: context.tr('developerName'),
+      number: Contacts.pretty(Contacts.developer),
+      buttons: [_Btn(context.tr('devServicesWhatsApp'), () => Contacts.whatsapp(Contacts.developer, context.tr('waDev')))],
+    );
+    Widget panel(Widget child) => Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(18), border: Border.all(color: scheme.outlineVariant)),
+      child: child,
+    );
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('contactUs'))),
+      body: LayoutBuilder(builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 720;
+        return ListView(padding: EdgeInsets.all(wide ? 24 : 16), children: [
+          Container(
+            padding: EdgeInsets.all(wide ? 26 : 20),
+            decoration: BoxDecoration(color: const Color(0xFF172638), borderRadius: BorderRadius.circular(20)),
+            child: Row(children: [
+              ClipRRect(borderRadius: BorderRadius.circular(16),
+                child: Image.asset('assets/brand/logo.png', width: wide ? 86 : 64, height: wide ? 86 : 64)),
+              const SizedBox(width: 16),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.tr('contactUs'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: wide ? 27 : 21)),
+                const SizedBox(height: 4),
+                Text(context.tr('contactIntro'), style: const TextStyle(color: Colors.white70, height: 1.5)),
+              ])),
+            ]),
+          ),
+          const SizedBox(height: 16),
+          if (wide) IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: support), const SizedBox(width: 14), Expanded(child: developer),
+          ])) else ...[support, const SizedBox(height: 12), developer],
+          const SizedBox(height: 16),
+          panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(context.tr('followUs'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            const SizedBox(height: 12),
+            const SocialRow(),
+          ])),
+          const SizedBox(height: 16),
+          panel(Column(children: [
+            ListTile(
+              leading: const Icon(Icons.star_rate_rounded, color: Color(0xFFF59F00)),
+              title: Text(context.tr('rateApp')), trailing: const Icon(Icons.chevron_right),
+              onTap: () => RateApp.ask(context, force: true),
             ),
-          ),
-          const SizedBox(height: 10),
-          Text(context.tr('contactIntro'), textAlign: TextAlign.center, style: const TextStyle(height: 1.6)),
-          const SizedBox(height: 16),
-
-          // 1) Ads / admin / support
-          _Card(
-            color: const Color(0xFF25D366),
-            icon: Icons.support_agent,
-            title: context.tr('contactSupport'),
-            name: context.tr('supportName'),
-            subtitle: context.tr('contactSupportSub'),
-            number: Contacts.pretty(Contacts.support),
-            buttons: [
-              _Btn(context.tr('ctAds'), () => Contacts.whatsapp(Contacts.support, context.tr('waAds'))),
-              _Btn(context.tr('ctAdmin'), () => Contacts.whatsapp(Contacts.support, context.tr('waAdmin'))),
-              _Btn(context.tr('ctHelp'), () => Contacts.whatsapp(Contacts.support, context.tr('waHelp'))),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // 2) Developer
-          _Card(
-            color: const Color(0xFF13286B),
-            icon: Icons.code,
-            title: context.tr('contactDeveloper'),
-            name: context.tr('developerName'),
-            number: Contacts.pretty(Contacts.developer),
-            buttons: [
-              _Btn('WhatsApp', () => Contacts.whatsapp(Contacts.developer, context.tr('waDev'))),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(context.tr('followUs'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          const SizedBox(height: 8),
-          const SocialRow(),
-          const SizedBox(height: 12),
-
-          ListTile(
-            leading: const Icon(Icons.star_rate_rounded, color: Color(0xFFF59F00)),
-            title: Text(context.tr('rateApp')),
-            onTap: () => RateApp.ask(context, force: true),
-          ),
-          ListTile(
-            leading: const Icon(Icons.share_outlined, color: AppColors.primary),
-            title: Text(context.tr('inviteFriends')),
-            onTap: () => shareLink(context, Contacts.playLink, context.tr('inviteText')),
-          ),
-          ListTile(
-            leading: const Icon(Icons.shield_outlined, color: AppColors.primary),
-            title: Text(context.tr('safetyTips')),
-            onTap: () => showSafetyTips(context),
-          ),
-          ListTile(
-            leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.primary),
-            title: Text(context.tr('privacy')),
-            onTap: () => launchUrl(Uri.parse('https://qetaatak.com/privacy.html'),
-                mode: LaunchMode.externalApplication),
-          ),
-        ]),
-      ).webFrame(maxWidth: 760);
+            const Divider(height: 1),
+            ListTile(
+              leading: Icon(Icons.share_outlined, color: scheme.primary),
+              title: Text(context.tr('inviteFriends')), trailing: const Icon(Icons.chevron_right),
+              onTap: () => shareLink(context, Contacts.playLink, context.tr('inviteText')),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: Icon(Icons.shield_outlined, color: scheme.primary),
+              title: Text(context.tr('safetyTips')), trailing: const Icon(Icons.chevron_right),
+              onTap: () => showSafetyTips(context),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: Icon(Icons.privacy_tip_outlined, color: scheme.primary),
+              title: Text(context.tr('privacy')), trailing: const Icon(Icons.chevron_right),
+              onTap: () => launchUrl(Uri.parse('https://qetaatak.com/privacy.html'), mode: LaunchMode.externalApplication),
+            ),
+          ])),
+        ]);
+      }),
+    ).webFrame(maxWidth: 1040);
+  }
 }
 
 void showSafetyTips(BuildContext context) => showModalBottomSheet(
@@ -166,7 +179,7 @@ class _Card extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                 // Name on its own line, the description on the next line.
-                Text(name, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 14)),
+                Text(name, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 14)),
                 if (subtitle != null)
                   Text(subtitle!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.4)),
               ]),
@@ -181,7 +194,7 @@ class _Card extends StatelessWidget {
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final b in buttons)
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: color, minimumSize: const Size(0, 40)),
+                style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white, minimumSize: const Size(0, 40)),
                 onPressed: b.onTap,
                 icon: const Icon(Icons.chat, size: 18),
                 label: Text(b.label),

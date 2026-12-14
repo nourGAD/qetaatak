@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -66,7 +67,8 @@ class GamesScreen extends StatelessWidget {
     Future<void> browserGame(String id) async {
       var opened = false;
       try {
-        opened = await launchUrl(Uri.https('qetaatak.com', '/arcade/', {'game': id}), mode: LaunchMode.externalApplication);
+        final uri = kIsWeb ? Uri.base.resolve('/arcade/?game=$id') : Uri.https('qetaatak.com', '/arcade/', {'game': id});
+        opened = await launchUrl(uri, mode: LaunchMode.externalApplication, webOnlyWindowName: '_self');
       } catch (_) {}
       if (!opened && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('externalLinkFailed'))));
@@ -83,12 +85,12 @@ class GamesScreen extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(width: 44, height: 44, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
               child: Icon(icon, color: Colors.white, size: 25)),
-            const Spacer(),
+            const SizedBox(height: 12),
             Text(context.tr(title), maxLines: 2, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
-            Text(context.tr(sub), maxLines: 3, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+            Expanded(child: Text(context.tr(sub), maxLines: 3, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
             const SizedBox(height: 8),
             Row(children: [
               Icon(Icons.play_circle_fill, size: 18, color: scheme.primary),
@@ -99,18 +101,10 @@ class GamesScreen extends StatelessWidget {
         )),
       );
     }
-    Widget heading(String title, String subtitle) => SliverToBoxAdapter(child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(context.tr(title), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
-        const SizedBox(height: 4),
-        Text(context.tr(subtitle), style: Theme.of(context).textTheme.bodySmall),
-      ]),
-    ));
     Widget grid(List<Widget> items) => SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16),
       sliver: SliverGrid(
         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 270, mainAxisSpacing: 12,
-          crossAxisSpacing: 12, mainAxisExtent: 205),
+          crossAxisSpacing: 12, mainAxisExtent: 190),
         delegate: SliverChildListDelegate(items),
       ));
     return Scaffold(
@@ -126,13 +120,16 @@ class GamesScreen extends StatelessWidget {
         )],
       ),
       body: CustomScrollView(slivers: [
-        heading('games_classic', 'games_classic_desc'),
-        grid([for (final g in classics) tile(g.$1, g.$2, g.$3, g.$4.first, () async {
-          if (!await requireAuth(context) || !context.mounted) return;
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => g.$5));
-        })]),
-        heading('games_browser', 'games_browser_desc'),
-        grid([for (final g in browser) tile(g.$2, g.$3, g.$4, g.$5, () => browserGame(g.$1))]),
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          child: Text(context.tr('gamesPlayIntro'), style: Theme.of(context).textTheme.bodyMedium),
+        )),
+        grid([
+          for (final g in classics) tile(g.$1, g.$2, g.$3, g.$4.first, () {
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => g.$5));
+          }),
+          for (final g in browser) tile(g.$2, g.$3, g.$4, g.$5, () => browserGame(g.$1)),
+        ]),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ]),
     ).webFrame(maxWidth: 1100);

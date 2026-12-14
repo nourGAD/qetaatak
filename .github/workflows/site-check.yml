@@ -89,6 +89,10 @@ jobs:
             await d.waitForTimeout(8500);
             await d.screenshot({path: 'shots/' + shot + '.png'});
           }
+          await d.goto(S + '/?view=contact', {waitUntil: 'commit'}); await d.waitForTimeout(9000);
+          await d.screenshot({path: 'shots/21-contact-desktop.png'});
+          await p.goto(S + '/?view=contact', {waitUntil: 'commit'}); await p.waitForTimeout(9000);
+          await p.screenshot({path: 'shots/22-contact-mobile.png'});
           await d.goto(S + '/?games=1', {waitUntil: 'commit'}); await d.waitForTimeout(9500);
           await d.screenshot({path: 'shots/20-games-all.png'});
           await p.addInitScript(() => { try { localStorage.setItem('flutter.theme_mode', JSON.stringify('dark')); } catch (e) {} });
