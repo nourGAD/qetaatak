@@ -21,7 +21,6 @@ import 'development_services_screen.dart';
 import 'garage_screen.dart';
 import 'jobs_screen.dart';
 import 'lessons_screen.dart';
-import '../compare_sheet.dart';
 import 'listing_screen.dart';
 import 'shell.dart';
 import 'travel_screen.dart';
