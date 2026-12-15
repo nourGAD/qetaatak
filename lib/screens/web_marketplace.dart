@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../banners.dart';
 import '../category_widgets.dart';
 import '../games/games_screen.dart';
+import '../widgets/home_auto_carousel.dart';
 import '../external_links.dart';
 import 'notifications_screen.dart';
 import '../l10n/strings.dart';
@@ -589,11 +590,10 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         leading: const Icon(Icons.local_offer_outlined, color: _orange),
         title: Text(context.tr('webBrowseDeals')),
         trailing: const Icon(Icons.chevron_right), onTap: () => _open(const DealsScreen(initialTab: 1)),
-      )) else SizedBox(height: 310, child: ListView.separated(
-        scrollDirection: Axis.horizontal, itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
+      )) else HomeAutoCarousel(key: const ValueKey('home-store-offers'),
+        itemCount: items.length, cardHeight: 310, cardWidth: 205, spacing: 12,
         itemBuilder: (_, i) => StoreProductCard(product: items[i], width: 205),
-      )),
+      ),
       Text(context.tr('storesNote'), style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(height: 12),
     ]);
@@ -628,10 +628,9 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           if (widget.lookupsLoading && cats.isEmpty)
             section(const Center(child: CircularProgressIndicator()))
           else if (!_moreCategories)
-            section(SizedBox(height: 104, child: ListView.separated(
-              scrollDirection: Axis.horizontal, itemCount: cats.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => SizedBox(width: wide ? 150 : 112, child: _categoryCard(cats[i])))))
+            section(HomeAutoCarousel(key: const ValueKey('home-categories'),
+              itemCount: cats.length, cardHeight: 104, cardWidth: wide ? 150 : 112, spacing: 10,
+              itemBuilder: (_, i) => _categoryCard(cats[i])))
           else
             SliverPadding(padding: EdgeInsets.symmetric(horizontal: pad),
               sliver: SliverGrid.builder(

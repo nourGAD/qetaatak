@@ -1489,6 +1489,8 @@ const Map<String, Map<String, String>> _strings = {
   'homePriceDropTitle': {'ar': 'سعر منتج بتراقبه نزل', 'en': 'A watched product\'s price dropped'},
   'homePriceDropBody': {'ar': '{product}: {old} ← {new} {currency}', 'en': '{product}: {old} → {new} {currency}'},
   'homeLastPrice': {'ar': 'آخر سعر متاح', 'en': 'Last available price'},
+  'homeCarouselPrevious': {'ar': 'السابق', 'en': 'Previous'},
+  'homeCarouselNext': {'ar': 'التالي', 'en': 'Next'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},
