@@ -19,8 +19,6 @@ import 'contact_screen.dart';
 import 'deals_screen.dart';
 import 'development_services_screen.dart';
 import 'garage_screen.dart';
-import 'jobs_screen.dart';
-import 'lessons_screen.dart';
 import 'listing_screen.dart';
 import 'shell.dart';
 import 'travel_screen.dart';
@@ -422,25 +420,27 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     final content = Padding(
       padding: EdgeInsets.all(wide ? 32 : 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(height: wide ? 100 : 78, child: AnimatedSwitcher(
+        SizedBox(height: wide ? 100 : 62, child: AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 420),
           child: Align(key: ValueKey(_heroSlide), alignment: AlignmentDirectional.centerStart,
             child: Text(context.tr(_heroKeys[_heroSlide]), maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Colors.white, fontSize: wide ? 36 : 27, height: 1.18, fontWeight: FontWeight.w900))),
+              style: TextStyle(color: Colors.white, fontSize: wide ? 36 : 22, height: 1.18, fontWeight: FontWeight.w900))),
         )),
-        Text(context.tr('appName'), style: TextStyle(color: _orange, fontSize: wide ? 47 : 33, height: 1.2, fontWeight: FontWeight.w900)),
+        Text(context.tr('appName'), style: TextStyle(color: _orange, fontSize: wide ? 47 : 28, height: 1.2, fontWeight: FontWeight.w900)),
         const SizedBox(height: 12),
-        Text(context.tr('webHeroBody'), style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.5)),
-        const SizedBox(height: 20),
+        if (wide) ...[
+          Text(context.tr('webHeroBody'), style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.5)),
+          const SizedBox(height: 20),
+        ] else const SizedBox(height: 10),
         Material(
           color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(18),
           child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
             _searchField(), const SizedBox(height: 10),
-            if (wide) Row(children: [
+            Row(children: [
               Expanded(child: _categoryFilter()), const SizedBox(width: 8),
               Expanded(child: _regionFilter()),
-            ]) else ...[_categoryFilter(), const SizedBox(height: 8), _regionFilter()],
+            ]),
             const SizedBox(height: 10),
             SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _search,
               icon: const Icon(Icons.search), label: Text(context.tr('search')))),
@@ -456,7 +456,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
               icon: Icon(_heroPaused ? Icons.play_arrow : Icons.pause, color: Colors.white, size: 18),
               onPressed: () { setState(() => _heroPaused = !_heroPaused); _startHeroTimer(); }),
         ]),
-        Text(context.tr('webRegionNote'), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        if (wide) Text(context.tr('webRegionNote'), style: const TextStyle(color: Colors.white70, fontSize: 12)),
       ]),
     );
     final image = Image.asset('assets/brand/web-marketplace.webp', fit: BoxFit.cover,
@@ -466,7 +466,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           Expanded(flex: 6, child: content),
           Expanded(flex: 5, child: AspectRatio(aspectRatio: 1.1, child: image)),
         ])
-      : Column(children: [AspectRatio(aspectRatio: 2.2, child: image), content]);
+      : content; // phones: the search comes first, no big picture
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(24)),
@@ -491,39 +491,6 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     );
   }
 
-  Widget _actions() => LayoutBuilder(builder: (context, bounds) {
-    final actions = <(IconData, String, VoidCallback)>[
-      (Icons.local_offer_outlined, 'deals', _deals),
-      (Icons.work_outline, 'jobs', () => _open(const JobsScreen())),
-      (Icons.school_outlined, 'lessons', () => _open(const LessonsScreen())),
-      (Icons.sports_esports_outlined, 'games', () => _open(const GamesScreen())),
-      (Icons.support_agent, 'contactUs', () => _open(const ContactScreen())),
-      (Icons.directions_car_outlined, 'rides', () {
-        final c = Repo.topCategories.where((c) => c.nameEn == 'Rides & Carpool').firstOrNull;
-        if (c != null) _categoryPage(c);
-      }),
-    ];
-    final columns = bounds.maxWidth >= 800 ? 6 : bounds.maxWidth >= 320 ? 3 : 2;
-    final width = (bounds.maxWidth - (columns - 1) * 8) / columns;
-    final scheme = Theme.of(context).colorScheme;
-    return Wrap(spacing: 8, runSpacing: 8, children: [
-      for (final action in actions)
-        SizedBox(width: width, height: 65, child: Material(
-          color: scheme.surfaceContainer,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: scheme.outlineVariant)),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(onTap: action.$3, child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            child: Row(children: [
-              Icon(action.$1, color: scheme.primary, size: 23),
-              const SizedBox(width: 8),
-              Expanded(child: Text(context.tr(action.$2), maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
-            ]),
-          )),
-        )),
-    ]);
-  });
   Widget _couponSection() => FutureBuilder<List<Coupon>>(future: _coupons, builder: (context, s) {
     if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
     final now = DateTime.now();
@@ -580,7 +547,6 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     final wide = width >= 880;
     final pad = width > 1360 ? (width - 1312) / 2 : (wide ? 24.0 : 12.0);
     final cats = Repo.topCategories;
-    final shown = _moreCategories ? cats : cats.take(wide ? 12 : 8).toList();
     final first = widget.listings.take(8).toList();
     final rest = widget.listings.skip(8).toList();
     final trending = [...widget.listings]..sort((a, b) => b.views.compareTo(a.views));
@@ -600,28 +566,33 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           section(Padding(padding: const EdgeInsets.only(top: 18), child: _hero(wide))),
-          section(Padding(padding: const EdgeInsets.only(top: 16), child: _actions())),
-          section(const Padding(padding: EdgeInsets.only(top: 12), child: TripsTravelRow(webCompact: true))),
-          if (widget.banners.isNotEmpty)
-            section(Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: BannerCarousel(banners: widget.banners))),
-          section(const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: DevelopmentServicesBanner(animated: true))),
-          section(_couponSection()),
+          // Sections: one row that scrolls sideways (all of them opens the full grid).
           section(_title(context.tr('categories'), more: () => setState(() => _moreCategories = !_moreCategories))),
           if (widget.lookupsLoading && cats.isEmpty)
             section(const Center(child: CircularProgressIndicator()))
+          else if (!_moreCategories)
+            section(SizedBox(height: 104, child: ListView.separated(
+              scrollDirection: Axis.horizontal, itemCount: cats.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => SizedBox(width: wide ? 150 : 112, child: _categoryCard(cats[i])))))
           else
             SliverPadding(padding: EdgeInsets.symmetric(horizontal: pad),
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: wide ? 165 : 120,
                   mainAxisExtent: 104, crossAxisSpacing: 10, mainAxisSpacing: 10),
-                itemCount: shown.length, itemBuilder: (_, i) => _categoryCard(shown[i]),
+                itemCount: cats.length, itemBuilder: (_, i) => _categoryCard(cats[i]),
               )),
-          if (cats.length > shown.length)
-            section(Align(alignment: AlignmentDirectional.centerEnd,
-              child: TextButton.icon(onPressed: () => setState(() => _moreCategories = true),
-                icon: const Icon(Icons.expand_more), label: Text(context.tr('webAllCategories'))))),
+          // What people come for: discounts and price comparison.
+          section(Padding(padding: const EdgeInsets.only(top: 8), child: _couponSection())),
           section(const UnderPriceRow(webCompact: true)),
           section(_dealSection()),
+          section(const Padding(padding: EdgeInsets.only(bottom: 8), child: TripsTravelRow(webCompact: true))),
+          if (widget.banners.isNotEmpty)
+            section(Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: BannerCarousel(banners: widget.banners))),
+          section(_strip(context.tr('recentlyViewed'), widget.recent)),
+          section(_strip(context.tr('partsForYourCar'), widget.myParts, more: () => _open(const GarageScreen()))),
+          section(_strip(context.tr('fromFollowed'), widget.followed)),
+          // People's ads come last for now.
           section(_title(context.tr('latest'), more: () => Shell.of(context)?.openSearch())),
           if (widget.listings.isEmpty && widget.loading)
             SliverPadding(padding: EdgeInsets.symmetric(horizontal: pad),
@@ -634,11 +605,9 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           section(_strip(context.tr('featuredListings'), widget.featured)),
           section(_strip(context.tr('webPopular'), popular)),
           section(_strip(context.tr('forYou'), widget.forYou)),
-          section(_strip(context.tr('recentlyViewed'), widget.recent)),
-          section(_strip(context.tr('partsForYourCar'), widget.myParts, more: () => _open(const GarageScreen()))),
-          section(_strip(context.tr('fromFollowed'), widget.followed)),
           if (rest.isNotEmpty) ...[section(_title(context.tr('webMoreListings'))), listings(rest)],
           if (widget.loading && widget.listings.isNotEmpty) section(const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))),
+          section(const Padding(padding: EdgeInsets.only(top: 20), child: DevelopmentServicesBanner(animated: true))),
           section(Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: TextButton.icon(
             onPressed: () => _open(const ContactScreen()), icon: const Icon(Icons.support_agent), label: Text(context.tr('contactUs')))))),
         ],
