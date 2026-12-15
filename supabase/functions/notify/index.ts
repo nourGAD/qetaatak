@@ -746,7 +746,7 @@ async function decemberUpdateEmail(limit = 280) {
       <p><b>🌐 موقعنا الجديد شغال:</b> افتح قطعتك من أي موبايل أو كمبيوتر على <a href="${site}">qetaatak.com</a></p>
       <p>${btn(site, "افتح قطعتك")}&nbsp; ${btn("https://play.google.com/store/apps/details?id=com.Qetaatak", "حمّل التطبيق")}</p>
       <p>تابعنا عشان العروض والمسابقات الجاية (ومتابعة إنستجرام من التطبيق = 10 نقط 🎁):<br>
-      <a href="https://www.instagram.com/qetaatak/">Instagram</a> · <a href="https://www.facebook.com/qatatak">Facebook</a> · <a href="https://www.tiktok.com/@qetaatak">TikTok</a> · <a href="https://youtube.com/@qatatak">YouTube</a></p>
+      <a href="https://www.instagram.com/qetaatak/">Instagram</a> · <a href="https://www.facebook.com/Qetaatak/">Facebook</a> · <a href="https://www.tiktok.com/@qetaatak">TikTok</a> · <a href="https://youtube.com/@qatatak">YouTube</a></p>
       <p>أي سؤال؟ ابعتلنا على <a href="mailto:support@qetaatak.com">support@qetaatak.com</a></p>` : `
       <p>Lots of good news at Qetaatak 🎉</p>
       <p><b>🏷️ Real discount coupons are live:</b> working codes for Amazon, Carrefour, Talabat and more. Open the app → Offers → Coupons, copy a code and use it before it expires (most run until 31 December).</p>
@@ -762,7 +762,7 @@ async function decemberUpdateEmail(limit = 280) {
       <p><b>🌐 Our new website is live:</b> open Qetaatak from any phone or computer at <a href="${site}">qetaatak.com</a></p>
       <p>${btn(site, "Open Qetaatak")}&nbsp; ${btn("https://play.google.com/store/apps/details?id=com.Qetaatak", "Get the app")}</p>
       <p>Follow us for upcoming offers and competitions (following on Instagram from the app = 10 points 🎁):<br>
-      <a href="https://www.instagram.com/qetaatak/">Instagram</a> · <a href="https://www.facebook.com/qatatak">Facebook</a> · <a href="https://www.tiktok.com/@qetaatak">TikTok</a> · <a href="https://youtube.com/@qatatak">YouTube</a></p>
+      <a href="https://www.instagram.com/qetaatak/">Instagram</a> · <a href="https://www.facebook.com/Qetaatak/">Facebook</a> · <a href="https://www.tiktok.com/@qetaatak">TikTok</a> · <a href="https://youtube.com/@qatatak">YouTube</a></p>
       <p>Questions? Write to <a href="mailto:support@qetaatak.com">support@qetaatak.com</a></p>`;
     const subject = lang === "ar" ? "🎁 كوبونات خصم حقيقية + أقسام وألعاب جديدة في قطعتك" : "🎁 Real coupons + new sections and games on Qetaatak";
     const { error } = await supabase.from("email_campaign_sends").insert({ campaign, user_id: u.id });

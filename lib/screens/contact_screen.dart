@@ -14,7 +14,7 @@ class Contacts {
   static const support = '201099967350'; // +20 109 996 7350 — ads / admin / support
   static const developer = '201040056434'; // +20 104 005 6434 — the developer
   static const playLink = 'https://play.google.com/store/apps/details?id=com.Qetaatak';
-  static const facebook = 'https://www.facebook.com/qatatak';
+  static const facebook = 'https://www.facebook.com/Qetaatak/';
   static const website = 'https://qetaatak.com';
   static const youtube = 'https://youtube.com/@qatatak';
   static const tiktok = 'https://www.tiktok.com/@qetaatak';

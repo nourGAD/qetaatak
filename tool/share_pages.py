@@ -115,7 +115,7 @@ ld = {
          "publisher": {"@id": f"{SITE}/#org"}},
         {"@type": "Organization", "@id": f"{SITE}/#org", "name": "قطعتك", "alternateName": "Qetaatak", "url": f"{SITE}/",
          "logo": f"{SITE}/icons/Icon-512.png", "email": "support@qetaatak.com",
-         "sameAs": ["https://www.facebook.com/qatatak", "https://www.instagram.com/qetaatak/",
+         "sameAs": ["https://www.facebook.com/Qetaatak/", "https://www.instagram.com/qetaatak/",
                     "https://www.tiktok.com/@qetaatak", "https://youtube.com/@qatatak",
                     "https://play.google.com/store/apps/details?id=com.Qetaatak"]},
         {"@type": "MobileApplication", "name": "قطعتك | Qetaatak", "operatingSystem": "ANDROID",
