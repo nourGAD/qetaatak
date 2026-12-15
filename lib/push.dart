@@ -254,6 +254,8 @@ class Push {
     switch (screen) {
       case 'lessons':
         page = const LessonsScreen();
+      case 'priceWatch':
+        page = const DealsScreen(initialTab: 3);
       case 'deals':
         page = const DealsScreen();
       case 'jobs':

@@ -328,21 +328,22 @@ class StoreProductCard extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             AspectRatio(
               aspectRatio: 1.1,
-              child: Container(
-                color: Colors.white,
-                padding: const EdgeInsets.all(8),
-                child: NetImage(p.imageUrl, fit: BoxFit.contain),
-              ),
+              child: Stack(fit: StackFit.expand, children: [
+                Container(color: Colors.white, padding: const EdgeInsets.all(8),
+                  child: NetImage(p.imageUrl, fit: BoxFit.contain)),
+                if (p.id > 0 && (p.price ?? 0) > 0)
+                  PositionedDirectional(top: 4, end: 4, child: _StoreWatchButton(key: ValueKey(p.id), product: p)),
+              ]),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (p.price != null && p.originalPrice != null && p.originalPrice! > p.price!)
+                if (p.price != null && (p.previousPrice ?? p.originalPrice ?? 0) > p.price!)
                   Row(children: [
-                    Expanded(child: Text('${p.originalPrice} ${p.currency}',
+                    Expanded(child: Text('${p.previousPrice ?? p.originalPrice} ${p.currency}',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(decoration: TextDecoration.lineThrough, fontSize: 11))),
-                    Text('-${((1 - p.price! / p.originalPrice!) * 100).floor()}%',
+                    Text('-${((1 - p.price! / (p.previousPrice ?? p.originalPrice)!) * 100).floor()}%',
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF168A62), fontSize: 11)),
                   ]),
                 if (p.price != null)
@@ -372,6 +373,53 @@ class StoreProductCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _StoreWatchButton extends StatefulWidget {
+  final ExternalProduct product;
+  const _StoreWatchButton({super.key, required this.product});
+  @override
+  State<_StoreWatchButton> createState() => _StoreWatchButtonState();
+}
+
+class _StoreWatchButtonState extends State<_StoreWatchButton> {
+  bool _watching = false, _busy = false;
+  @override
+  void initState() {
+    super.initState();
+    Repo.isWatchingStorePrice(widget.product.id).then((v) {
+      if (mounted && !_busy) setState(() => _watching = v);
+    }).catchError((_) {});
+  }
+  Future<void> _toggle() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (!await requireAuth(context) || !mounted) return;
+      final current = await Repo.isWatchingStorePrice(widget.product.id);
+      await Repo.setStorePriceWatch(widget.product.id, !current);
+      if (mounted) {
+        setState(() => _watching = !current);
+        showSnack(context, context.tr(current ? 'homeWatchRemoved' : 'homeWatchAdded'));
+      }
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surfaceContainer,
+    shape: const CircleBorder(),
+    child: IconButton(
+      visualDensity: VisualDensity.compact,
+      tooltip: context.tr(_watching ? 'homeWatchOff' : 'homeWatch'),
+      onPressed: _busy ? null : _toggle,
+      icon: Icon(_watching ? Icons.notifications_active : Icons.notifications_none,
+        color: Theme.of(context).colorScheme.primary, size: 20),
+    ),
+  );
 }
 
 /// Store products in a two-column grid (6 first, then "show more"), sorted by the user's choice.

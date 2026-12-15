@@ -19,6 +19,9 @@ import 'contact_screen.dart';
 import 'deals_screen.dart';
 import 'development_services_screen.dart';
 import 'garage_screen.dart';
+import 'jobs_screen.dart';
+import 'lessons_screen.dart';
+import '../compare_sheet.dart';
 import 'listing_screen.dart';
 import 'shell.dart';
 import 'travel_screen.dart';
@@ -230,24 +233,23 @@ class _WebDownloadBadgeState extends State<WebDownloadBadge> {
         alignment: Alignment.centerLeft,
         heightFactor: 1,
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 510),
-          padding: const EdgeInsets.all(8),
+          constraints: BoxConstraints(maxWidth: compact ? 360 : 430),
+          padding: EdgeInsets.all(compact ? 4 : 6),
           decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(16),
             border: Border.all(color: _orange, width: 1.5)),
           child: Row(children: [
-            ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/brand/logo.png', width: 39, height: 39)),
+            ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/brand/logo.png', width: compact ? 30 : 34, height: compact ? 30 : 34)),
             const SizedBox(width: 8),
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(context.tr('webGetApp'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
               if (!compact) Text(context.tr('webAppPromo'), maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),
-              if (compact) Text(context.tr('webAppShort'), maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white70, fontSize: 10)),
+              
             ])),
             const SizedBox(width: 4),
             FilledButton.icon(
               onPressed: _open,
-              style: FilledButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white, minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8)),
+              style: FilledButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white, minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5)),
               icon: const Icon(Icons.play_arrow_rounded, color: Color(0xFF78E2A0), size: 19),
               label: const Text('Google Play', style: TextStyle(fontSize: 12)),
             ),
@@ -296,7 +298,8 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
 
   String? _language;
   Future<List<Coupon>>? _coupons;
-  Future<List<ExternalProduct>>? _offers;
+  Future<List<ExternalProduct>>? _offers, _drops;
+  Future<List<String>>? _trending;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -311,6 +314,8 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     _coupons = Repo.coupons();
     // Only saved offers. Browsing the homepage must never spend search credits.
     _offers = Repo.storeDeals(context.tr('dq_offers'), live: false);
+    _drops = Repo.homePriceDrops();
+    _trending = Repo.homeTrendingSearches();
   }
   Future<void> _refresh() async {
     setState(_loadDeals);
@@ -326,6 +331,10 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     final q = _query.text.trim();
     Repo.trackSearch(q, _category);
     Shell.of(context)?.openSearch(query: q, categoryId: _category, governorate: _governorate);
+  }
+  void _compareQuery(String query) {
+    Repo.trackSearch(query, null);
+    Shell.of(context)?.openSearch(query: query);
   }
   void _open(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   void _listing(Listing l) => _open(ListingScreen(listingId: l.id));
@@ -408,7 +417,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           ]),
           const SizedBox(height: 8),
           SizedBox(width: double.infinity, child: FilledButton.icon(
-            onPressed: _search, icon: const Icon(Icons.search), label: Text(context.tr('search')))),
+            onPressed: _search, icon: const Icon(Icons.compare_arrows), label: Text(context.tr('homeCompareHint')))),
           Text(context.tr('webRegionNote'), style: Theme.of(context).textTheme.bodySmall, maxLines: 3),
         ])),
       ]),
@@ -418,19 +427,19 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
   Widget _hero(bool wide) {
     if (!kIsWeb && !wide) return _mobileHero();
     final content = Padding(
-      padding: EdgeInsets.all(wide ? 32 : 20),
+      padding: EdgeInsets.all(wide ? 20 : 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(height: wide ? 100 : 62, child: AnimatedSwitcher(
+        SizedBox(height: wide ? 82 : 52, child: AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 420),
           child: Align(key: ValueKey(_heroSlide), alignment: AlignmentDirectional.centerStart,
             child: Text(context.tr(_heroKeys[_heroSlide]), maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Colors.white, fontSize: wide ? 36 : 22, height: 1.18, fontWeight: FontWeight.w900))),
+              style: TextStyle(color: Colors.white, fontSize: wide ? 32 : 21, height: 1.18, fontWeight: FontWeight.w900))),
         )),
-        Text(context.tr('appName'), style: TextStyle(color: _orange, fontSize: wide ? 47 : 28, height: 1.2, fontWeight: FontWeight.w900)),
+        Text(context.tr('appName'), style: TextStyle(color: _orange, fontSize: wide ? 38 : 25, height: 1.2, fontWeight: FontWeight.w900)),
         const SizedBox(height: 12),
         if (wide) ...[
-          Text(context.tr('webHeroBody'), style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.5)),
-          const SizedBox(height: 20),
+          Text(context.tr('webHeroBody'), style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.4)),
+          const SizedBox(height: 10),
         ] else const SizedBox(height: 10),
         Material(
           color: Theme.of(context).colorScheme.surfaceContainer,
@@ -443,7 +452,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
             ]),
             const SizedBox(height: 10),
             SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _search,
-              icon: const Icon(Icons.search), label: Text(context.tr('search')))),
+              icon: const Icon(Icons.compare_arrows), label: Text(context.tr('homeCompareHint')))),
           ])),
         ),
         Row(mainAxisSize: MainAxisSize.min, children: [
@@ -464,7 +473,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     final child = wide
       ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Expanded(flex: 6, child: content),
-          Expanded(flex: 5, child: AspectRatio(aspectRatio: 1.1, child: image)),
+          Expanded(flex: 5, child: AspectRatio(aspectRatio: 1.65, child: image)),
         ])
       : content; // phones: the search comes first, no big picture
     return Container(
@@ -484,9 +493,9 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
       child: InkWell(onTap: () => _categoryPage(c), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(child: DecoratedBox(decoration: const BoxDecoration(gradient: LinearGradient(colors: [_navy, Color(0xFF34506F)])),
               child: Center(child: Icon(categoryIcon(c), color: const Color(0xFFFFB47A), size: 30)))),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8), child: Text(context.isAr ? c.nameAr : c.nameEn,
-          maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5))),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5), child: Text(context.isAr ? c.nameAr : c.nameEn,
+          maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, height: 1.15))),
       ])),
     );
   }
@@ -513,24 +522,113 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     ]);
   });
 
-  Widget _dealSection() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    _title(context.tr('storeOffers'), more: _deals),
-    FutureBuilder<List<ExternalProduct>>(future: _offers, builder: (context, s) {
-      if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-      final items = (s.data ?? const <ExternalProduct>[]).take(8).toList();
-      if (items.isEmpty) return Card(child: ListTile(
+
+  Widget _trendingSection() => FutureBuilder<List<String>>(future: _trending, builder: (context, snapshot) {
+    final terms = snapshot.data ?? [];
+    if (terms.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(context.tr('homeTrending')),
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        for (final q in terms) ActionChip(avatar: const Icon(Icons.trending_up, size: 18),
+          label: Text(q), onPressed: () => _compareQuery(q)),
+      ]),
+    ]);
+  });
+
+  Widget _priceDropsSection() => FutureBuilder<List<ExternalProduct>>(future: _drops, builder: (context, snapshot) {
+    final products = (snapshot.data ?? <ExternalProduct>[]).where((p) => p.hasObservedPriceDrop).toList();
+    if (products.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(context.tr('homePriceDrops')),
+      Text(context.tr('homeDropNote'), style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 8),
+      SizedBox(height: 310, child: ListView.separated(scrollDirection: Axis.horizontal,
+        itemCount: products.length, separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) => StoreProductCard(product: products[i], width: 190))),
+    ]);
+  });
+
+  Widget _expiringSection() => FutureBuilder<List<Coupon>>(future: _coupons, builder: (context, snapshot) {
+    final now = DateTime.now();
+    final soon = (snapshot.data ?? <Coupon>[]).where((c) => c.expiresSoon(now))
+      .toList()..sort((a,b) => a.expiresAt!.compareTo(b.expiresAt!));
+    if (soon.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(context.tr('homeExpiring'), more: _deals),
+      for (final c in soon.take(3)) Card(child: ListTile(
+        leading: const Icon(Icons.schedule, color: _orange),
+        title: Text(c.store, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(context.tr('validUntil', args: {'d': MaterialLocalizations.of(context).formatMediumDate(c.expiresAt!.toLocal())})),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _open(DealsScreen(initialStore: c.store)),
+      )),
+    ]);
+  });
+
+  Widget _storesSection() => FutureBuilder<List<Coupon>>(future: _coupons, builder: (context, couponSnapshot) {
+    return FutureBuilder<List<ExternalProduct>>(future: _offers, builder: (context, offerSnapshot) {
+      final names = <String, String>{};
+      for (final coupon in couponSnapshot.data ?? <Coupon>[]) {
+        if (coupon.store.trim().isNotEmpty) names.putIfAbsent(coupon.store.toLowerCase(), () => coupon.store);
+      }
+      for (final offer in offerSnapshot.data ?? <ExternalProduct>[]) {
+        if (offer.source.trim().isNotEmpty) names.putIfAbsent(offer.source.toLowerCase(), () => offer.source);
+      }
+      if (names.isEmpty) return const SizedBox.shrink();
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _title(context.tr('homeShopByStore'), more: _deals),
+        SizedBox(height: 64, child: ListView.separated(scrollDirection: Axis.horizontal,
+          itemCount: names.length, separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (_, i) {
+            final name = names.values.elementAt(i);
+            final hasCoupon = (couponSnapshot.data ?? <Coupon>[]).any((c) => c.store.toLowerCase() == name.toLowerCase());
+            final (bg, fg) = storeColors(name);
+            return SizedBox(width: 122, child: Material(color: bg, borderRadius: BorderRadius.circular(14),
+              child: InkWell(borderRadius: BorderRadius.circular(14),
+                onTap: () => _open(DealsScreen(initialTab: hasCoupon ? 0 : 1, initialStore: name)),
+                child: Center(child: Padding(padding: const EdgeInsets.all(8),
+                  child: Text(name, maxLines: 2, textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontWeight: FontWeight.w900)))))));
+          })),
+      ]);
+    });
+  });
+
+  Widget _servicesSection() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _title(context.tr('homeServices')),
+    Wrap(spacing: 8, runSpacing: 6, children: [
+      ActionChip(avatar: const Icon(Icons.work_outline), label: Text(context.tr('jobs')), onPressed: () => _open(const JobsScreen())),
+      ActionChip(avatar: const Icon(Icons.school_outlined), label: Text(context.tr('lessons')), onPressed: () => _open(const LessonsScreen())),
+      ActionChip(avatar: const Icon(Icons.sports_esports_outlined), label: Text(context.tr('games')), onPressed: () => _open(const GamesScreen())),
+      ActionChip(avatar: const Icon(Icons.notifications_active_outlined), label: Text(context.tr('homeWatchList')),
+        onPressed: () => _open(const DealsScreen(initialTab: 3))),
+      ActionChip(avatar: const Icon(Icons.support_agent), label: Text(context.tr('contactUs')), onPressed: () => _open(const ContactScreen())),
+    ]),
+  ]);
+
+  Widget _dealSection() => FutureBuilder<List<ExternalProduct>>(future: _offers, builder: (context, s) {
+    final all = s.data ?? const <ExternalProduct>[];
+    final now = DateTime.now();
+    final today = all.where((p) => p.updatedAt != null && p.updatedAt!.toLocal().year == now.year &&
+      p.updatedAt!.toLocal().month == now.month && p.updatedAt!.toLocal().day == now.day).toList();
+    final items = (today.isNotEmpty ? today : all).take(8).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(context.tr(today.isNotEmpty ? 'homeTodayOffers' : 'storeOffers'),
+        more: () => _open(const DealsScreen(initialTab: 1))),
+      if (s.connectionState != ConnectionState.done) const LinearProgressIndicator()
+      else if (items.isEmpty) Card(child: ListTile(
         leading: const Icon(Icons.local_offer_outlined, color: _orange),
         title: Text(context.tr('webBrowseDeals')),
-        trailing: const Icon(Icons.chevron_right), onTap: _deals,
-      ));
-      return SizedBox(height: 310, child: ListView.separated(
+        trailing: const Icon(Icons.chevron_right), onTap: () => _open(const DealsScreen(initialTab: 1)),
+      )) else SizedBox(height: 310, child: ListView.separated(
         scrollDirection: Axis.horizontal, itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (_, i) => StoreProductCard(product: items[i], width: 205),
-      ));
-    }),
-    const SizedBox(height: 20),
-  ]);
+      )),
+      Text(context.tr('storesNote'), style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 12),
+    ]);
+  });
 
   Widget _strip(String title, List<Listing> items, {VoidCallback? more}) => items.isEmpty
     ? const SizedBox.shrink()
@@ -565,7 +663,8 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         controller: widget.controller,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          section(Padding(padding: const EdgeInsets.only(top: 18), child: _hero(wide))),
+          section(Padding(padding: const EdgeInsets.only(top: 12), child: _hero(wide))),
+          section(_couponSection()),
           // Sections: one row that scrolls sideways (all of them opens the full grid).
           section(_title(context.tr('categories'), more: () => setState(() => _moreCategories = !_moreCategories))),
           if (widget.lookupsLoading && cats.isEmpty)
@@ -583,9 +682,13 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
                 itemCount: cats.length, itemBuilder: (_, i) => _categoryCard(cats[i]),
               )),
           // What people come for: discounts and price comparison.
-          section(Padding(padding: const EdgeInsets.only(top: 8), child: _couponSection())),
           section(const UnderPriceRow(webCompact: true)),
           section(_dealSection()),
+          section(_trendingSection()),
+          section(_priceDropsSection()),
+          section(_expiringSection()),
+          section(_storesSection()),
+          section(_servicesSection()),
           section(const Padding(padding: EdgeInsets.only(bottom: 8), child: TripsTravelRow(webCompact: true))),
           if (widget.banners.isNotEmpty)
             section(Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: BannerCarousel(banners: widget.banners))),
@@ -599,8 +702,8 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
               sliver: SliverGrid.builder(gridDelegate: grid, itemCount: 4, itemBuilder: (_, __) => const SkeletonCard()))
           else if (widget.listings.isEmpty)
             section(EmptyState(icon: widget.error != null ? Icons.wifi_off : Icons.inventory_2_outlined,
-              text: context.tr(widget.error != null ? 'error' : 'noListings'),
-              action: OutlinedButton(onPressed: _refresh, child: Text(context.tr('retry')))))
+              text: context.tr(widget.error != null ? 'error' : 'homeNoAdsYet'),
+              action: OutlinedButton(onPressed: widget.error != null ? _refresh : _deals, child: Text(context.tr(widget.error != null ? 'retry' : 'storeOffers')))))
           else listings(first),
           section(_strip(context.tr('featuredListings'), widget.featured)),
           section(_strip(context.tr('webPopular'), popular)),

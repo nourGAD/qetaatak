@@ -20,11 +20,14 @@ import 'shell.dart';
 
 /// Offers: promo codes (Amazon & others), offers from Waffarha / supermarkets, and offers stores post here.
 class DealsScreen extends StatelessWidget {
-  const DealsScreen({super.key});
+  final int initialTab;
+  final String? initialStore;
+  const DealsScreen({super.key, this.initialTab = 0, this.initialStore});
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 3,
+        length: 4,
+        initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
             title: Text('🏷️ ${context.tr('deals')}'),
@@ -32,11 +35,12 @@ class DealsScreen extends StatelessWidget {
               Tab(text: context.tr('coupons')),
               Tab(text: context.tr('storeOffers')),
               Tab(text: context.tr('offersHere')),
+              Tab(text: context.tr('homeWatchList')),
             ]),
           ),
-          body: const Column(children: [
-            PageBanners(skip: {'deals'}),
-            Expanded(child: TabBarView(children: [_Coupons(), _StoreDeals(), _LocalOffers()])),
+          body: Column(children: [
+            const PageBanners(skip: {'deals'}),
+            Expanded(child: TabBarView(children: [_Coupons(initialStore: initialStore), _StoreDeals(initialStore: initialStore), const _LocalOffers(), const _WatchedPrices()])),
           ]),
         ).webFrame(maxWidth: 1160),
       );
@@ -45,23 +49,29 @@ class DealsScreen extends StatelessWidget {
 // ---------------------------------------------------------------- coupons
 
 class _Coupons extends StatefulWidget {
-  const _Coupons();
+  final String? initialStore;
+  const _Coupons({this.initialStore});
   @override
   State<_Coupons> createState() => _CouponsState();
 }
 
 class _CouponsState extends State<_Coupons> {
   String _query = '';
+  late final TextEditingController _searchController = TextEditingController(text: widget.initialStore ?? '');
   bool _codesOnly = false;
   String? _country;
 
   @override
   void initState() {
     super.initState();
+    _query = (widget.initialStore ?? '').toLowerCase();
     Repo.shoppingCountryOverride().then((v) {
       if (mounted) setState(() => _country = v);
     });
   }
+  @override
+  void dispose() { _searchController.dispose(); super.dispose(); }
+
   Widget _countryPicker() => Padding(
     padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
     child: DropdownButtonFormField<String>(
@@ -119,6 +129,7 @@ class _CouponsState extends State<_Coupons> {
       return Column(children: [
         _countryPicker(),
         Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), child: TextField(
+          controller: _searchController,
           onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
           decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: context.tr('couponSearch')),
         )),
@@ -261,12 +272,13 @@ class _CouponTicket extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Flexible(child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
               child: Text(c.store, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: fg, fontWeight: FontWeight.w800)))),
             const Spacer(),
-            Icon(Icons.confirmation_number_outlined, size: 20, color: scheme.primary),
+            if (c.expiresAt != null) Flexible(child: Text(MaterialLocalizations.of(context).formatShortDate(c.expiresAt!.toLocal()),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelSmall)),
           ]),
           const SizedBox(height: 8),
           Expanded(child: Text(c.title.split('\n')[context.isAr || !c.title.contains('\n') ? 0 : 1],
@@ -388,13 +400,15 @@ class CouponCard extends StatelessWidget {
 // ---------------------------------------------------------------- Waffarha / supermarkets
 
 class _StoreDeals extends StatefulWidget {
-  const _StoreDeals();
+  final String? initialStore;
+  const _StoreDeals({this.initialStore});
   @override
   State<_StoreDeals> createState() => _StoreDealsState();
 }
 
 class _StoreDealsState extends State<_StoreDeals> {
   final _q = TextEditingController();
+  String? _store;
   List<ExternalProduct> _items = const [];
   bool _loading = true;
 
@@ -403,7 +417,8 @@ class _StoreDealsState extends State<_StoreDeals> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _store = widget.initialStore;
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _load(); });
   }
 
   @override
@@ -427,9 +442,14 @@ class _StoreDealsState extends State<_StoreDeals> {
   }
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
+  Widget build(BuildContext context) {
+    final shown = _items.where((p) => _store == null || p.source.toLowerCase() == _store!.toLowerCase()).toList();
+    return RefreshIndicator(
         onRefresh: () => _load(),
         child: ListView(padding: const EdgeInsets.all(12), children: [
+          if (_store != null) Align(alignment: AlignmentDirectional.centerStart,
+            child: InputChip(label: Text(context.tr('homeStoreFilter', args: {'store': _store!})),
+              onDeleted: () => setState(() => _store = null))),
           TextField(
             controller: _q,
             textInputAction: TextInputAction.search,
@@ -468,7 +488,7 @@ class _StoreDealsState extends State<_StoreDeals> {
           const SizedBox(height: 8),
           if (_loading)
             const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-          else if (_items.isEmpty)
+          else if (shown.isEmpty)
             EmptyState(icon: Icons.local_offer_outlined, text: context.tr('noStoreDealsYet'))
           else
             GridView.builder(
@@ -476,11 +496,52 @@ class _StoreDealsState extends State<_StoreDeals> {
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 220, mainAxisExtent: 320, crossAxisSpacing: 10, mainAxisSpacing: 10),
-              itemCount: _items.length,
-              itemBuilder: (_, i) => StoreProductCard(product: _items[i]),
+              itemCount: shown.length,
+              itemBuilder: (_, i) => StoreProductCard(product: shown[i]),
             ),
         ]),
       );
+  }
+}
+
+class _WatchedPrices extends StatefulWidget {
+  const _WatchedPrices();
+  @override
+  State<_WatchedPrices> createState() => _WatchedPricesState();
+}
+class _WatchedPricesState extends State<_WatchedPrices> {
+  late Future<List<ExternalProduct>> _future = Repo.watchedStorePrices();
+  Future<void> _reload() async {
+    setState(() => _future = Repo.watchedStorePrices());
+    try { await _future; } catch (_) {}
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (myId == null) return EmptyState(icon: Icons.notifications_outlined, text: context.tr('loginToContinue'),
+      action: FilledButton(onPressed: () async { if (await requireAuth(context) && mounted) await _reload(); },
+        child: Text(context.tr('login'))));
+    return FutureBuilder<List<ExternalProduct>>(future: _future, builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError) return EmptyState(icon: Icons.error_outline, text: context.tr('error'),
+        action: OutlinedButton(onPressed: _reload, child: Text(context.tr('retry'))));
+      final items = snapshot.data ?? [];
+      return RefreshIndicator(onRefresh: _reload, child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(12), children: [
+          Text(context.tr('homeWatchNote'), style: Theme.of(context).textTheme.bodySmall),
+          if (items.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(context.tr('homeWatchEmpty'))),
+          for (final p in items) Card(child: ListTile(
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${p.source} · ${context.tr('homeLastPrice')}: ${p.price ?? '—'} ${p.currency}'),
+            onTap: () => openExternalLink(context, p.productUrl),
+            trailing: IconButton(tooltip: context.tr('homeWatchOff'), icon: const Icon(Icons.notifications_off_outlined), onPressed: () async {
+              try { await Repo.setStorePriceWatch(p.id, false); if (mounted) await _reload(); }
+              catch (_) { if (context.mounted) showSnack(context, context.tr('error')); }
+            }),
+          )),
+        ]));
+    });
+  }
 }
 
 // ---------------------------------------------------------------- offers posted in the app

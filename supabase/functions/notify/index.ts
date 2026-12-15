@@ -802,6 +802,18 @@ Deno.serve(async (req) => {
       case "listing_removed":
         result = await listingRemoved(Number(body.listing_id));
         break;
+      case "external_price_drop_push": {
+        const { data: n, error } = await supabase.from("notifications")
+          .select("user_id,title,body,data,group_key").eq("id", Number(body.notification_id)).maybeSingle();
+        if (error) throw error;
+        if (!n || !String(n.group_key).startsWith("external-price:")) {
+          result = { sent: 0 };
+          break;
+        }
+        result = { sent: await sendPush(n.user_id, n.title, n.body,
+          { type: "open", screen: "priceWatch" }, false) };
+        break;
+      }
       case "price_drop":
         result = await priceDrop(Number(body.listing_id), Number(body.old_price));
         break;

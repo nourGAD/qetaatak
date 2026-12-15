@@ -75,6 +75,20 @@ class _UnderPriceScreenState extends State<UnderPriceScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Text(context.tr('underStores'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: _store.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(_loading ? '' : context.tr('underNoStore'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    )
+                  : StoreProductsStrip(products: _store, sort: 'price_asc'),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
                 child: Text(context.tr('underPeople'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               ),
             ),
@@ -100,20 +114,6 @@ class _UnderPriceScreenState extends State<UnderPriceScreen> {
                         ),
                 ),
               ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                child: Text(context.tr('underStores'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: _store.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(_loading ? '' : context.tr('underNoStore'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    )
-                  : StoreProductsStrip(products: _store, sort: 'price_asc'),
-            ),
             const SliverToBoxAdapter(child: SizedBox(height: 32)),
           ]),
         ),

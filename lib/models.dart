@@ -38,7 +38,9 @@ class ExternalProduct {
   final String source, title, productUrl, currency;
   final String? provider;
   bool get isAutoDeal => provider?.startsWith('auto-deals:') ?? false;
-  final num? price, rating, originalPrice;
+  final num? price, rating, originalPrice, previousPrice;
+  final DateTime? priceDroppedAt, updatedAt;
+  bool get hasObservedPriceDrop => price != null && price! > 0 && previousPrice != null && previousPrice! > price! && priceDroppedAt != null;
   final int? reviewsCount;
   final String? imageUrl;
 
@@ -51,6 +53,9 @@ class ExternalProduct {
     this.provider,
     this.price,
     this.originalPrice,
+    this.previousPrice,
+    this.priceDroppedAt,
+    this.updatedAt,
     this.rating,
     this.reviewsCount,
     this.imageUrl,
@@ -65,6 +70,9 @@ class ExternalProduct {
         provider: m['provider'] as String?,
         price: m['price'] as num?,
         originalPrice: m['original_price'] as num?,
+        previousPrice: m['previous_price'] as num?,
+        priceDroppedAt: DateTime.tryParse(m['price_dropped_at'] as String? ?? ''),
+        updatedAt: DateTime.tryParse(m['updated_at'] as String? ?? ''),
         rating: m['rating'] as num?,
         reviewsCount: m['reviews_count'] as int?,
         imageUrl: m['image_url'] as String?,
@@ -537,6 +545,8 @@ class Coupon {
   final String? code, url;
   final bool active;
   final DateTime? expiresAt, verifiedAt;
+  bool expiresSoon(DateTime now) => active && expiresAt != null && expiresAt!.isAfter(now) &&
+      expiresAt!.isBefore(now.add(const Duration(days: 7)));
   Coupon(this.id, this.store, this.title, this.code, this.url, this.active, this.expiresAt, this.copies, this.sort, {this.verifiedAt});
   factory Coupon.fromMap(Map<String, dynamic> m) => Coupon(
         m['id'] as int,

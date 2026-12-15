@@ -1204,6 +1204,38 @@ class Repo {
 
   static Future<void> deleteCoupon(int id) => db.from('coupons').delete().eq('id', id);
 
+  // Home discovery reads saved data only; no automatic paid searches.
+  static Future<List<String>> homeTrendingSearches() async {
+    final rows = await db.rpc('home_trending_searches', params: {'p_lang': lang}) as List;
+    return rows.map((v) => v as String).toList();
+  }
+
+  static Future<List<ExternalProduct>> homePriceDrops() async {
+    const currencies = {'EG':'EGP','SA':'SAR','AE':'AED','KW':'KWD','QA':'QAR','US':'USD','GB':'GBP','DE':'EUR','FR':'EUR'};
+    final currency = currencies[await shoppingCountry() ?? 'EG'];
+    if (currency == null) return [];
+    final rows = await db.rpc('home_price_drops', params: {'p_currency': currency}) as List;
+    return rows.cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
+  }
+
+  static Future<bool> isWatchingStorePrice(int id) async {
+    if (myId == null) return false;
+    return await db.from('external_price_watches').select('product_id').eq('user_id', myId!)
+      .eq('product_id', id).maybeSingle() != null;
+  }
+
+  static Future<void> setStorePriceWatch(int id, bool enabled) async {
+    await db.rpc('set_external_price_watch', params: {'p_product': id, 'p_enabled': enabled});
+  }
+
+  static Future<List<ExternalProduct>> watchedStorePrices() async {
+    if (myId == null) return [];
+    final rows = await db.from('external_price_watches').select('external_products(*)')
+      .eq('user_id', myId!).order('created_at', ascending: false);
+    return rows.map((r) => r['external_products']).whereType<Map<String,dynamic>>()
+      .map(ExternalProduct.fromMap).toList();
+  }
+
   /// Offers from Waffarha / supermarkets (saved results; live=true searches again, max once every 3 days).
   static Future<List<ExternalProduct>> storeDeals(String query, {bool live = false}) async {
     final res = await db.functions
