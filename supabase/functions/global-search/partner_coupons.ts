@@ -25,7 +25,7 @@ export function admitadRow(c: any): Row | null {
   return {
     external_id: String(c.id), store: store.slice(0, 80), title: title.slice(0, 200), code,
     url: c.goto_link, expires_at: Number.isFinite(end) ? new Date(end).toISOString() : null,
-    region: regions.length ? regions.join(",") : null,
+    region: titleRegion(String(c.name ?? "") + " " + String(c.description ?? "")) ?? (regions.length ? regions.join(",") : null),
     image_url: typeof c.image === "string" && c.image.startsWith("https://") ? c.image : null,
   };
 }
@@ -78,4 +78,17 @@ export async function refreshAdmitadCoupons(db: any) {
   const { data, error } = await db.rpc("replace_source_coupons", { p_source: "admitad", p_rows: rows });
   if (error) return { admitad: "save failed: " + error.message };
   return { admitad: "ok", coupons: rows.length, saved: data };
+}
+
+/** Worldwide programs often carry country-only codes ("US New User Code", "UK only"):
+ * keep those for that country instead of showing them in Egypt. */
+const TITLE_COUNTRIES: [RegExp, string][] = [
+  [/\b(US|USA|United States)\b/i, "US"], [/\b(UK|United Kingdom)\b/i, "GB"],
+  [/\b(KSA|Saudi)\b/i, "SA"], [/\b(UAE|Emirates)\b/i, "AE"], [/\b(EU|Europe)\b/i, "DE,FR,IT,ES,NL"],
+  [/\b(Canada|CA)\b/, "CA"], [/\b(Australia|AU)\b/, "AU"], [/\b(Brazil|BR)\b/, "BR"],
+];
+export function titleRegion(text: string): string | null {
+  if (/\b(egypt|EG)\b|مصر/i.test(text)) return null;
+  const hit = TITLE_COUNTRIES.filter(([re]) => re.test(text)).map(([, r]) => r);
+  return hit.length ? hit.join(",") : null;
 }
