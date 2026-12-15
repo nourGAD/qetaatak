@@ -1,4 +1,4 @@
-import { cacheKey, categoryTitleMatches, coursePage, matchesSite, safeExternalUrl, uniqueLinks, youtubeVideo } from "./search_rules.ts";
+import { boatQuery, relevantWebTitle, cacheKey, categoryTitleMatches, coursePage, matchesSite, safeExternalUrl, uniqueLinks, youtubeVideo } from "./search_rules.ts";
 const assert = (ok: boolean) => { if (!ok) throw new Error("assertion failed"); };
 Deno.test("cache isolates section and browse mode", () => {
   assert(cacheKey("apple", 1, false) !== cacheKey("apple", 2, false));
@@ -75,4 +75,16 @@ Deno.test("Awin only imports joined, active and geographically eligible promo co
   assert(!awinRow({ ...sample, regions: { all: false } }, now));
   assert(awinPage({ promotions: [sample] })?.length === 1);
   assert(awinPage({ unexpected: [sample] }) === null);
+});
+
+Deno.test("general marine search matches boats, not unrelated shopping results", () => {
+  assert(boatQuery("مركب"));
+  assert(boatQuery("boat for sale"));
+  assert(!boatQuery("مركب كيميائي"));
+  assert(relevantWebTitle("مركب", "مراكب للبيع في مصر"));
+  assert(relevantWebTitle("مركب", "مركبات بحرية للبيع"));
+  assert(!relevantWebTitle("مركب", "لعبة قارب للأطفال"));
+  assert(!relevantWebTitle("مركب", "موبايل للبيع"));
+  assert(relevantWebTitle("ايفون 15", "آيفون 15 للبيع"));
+  assert(!relevantWebTitle("ايفون 15", "آيفون 14 للبيع"));
 });

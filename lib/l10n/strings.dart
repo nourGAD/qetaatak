@@ -1491,6 +1491,12 @@ const Map<String, Map<String, String>> _strings = {
   'homeLastPrice': {'ar': 'آخر سعر متاح', 'en': 'Last available price'},
   'homeCarouselPrevious': {'ar': 'السابق', 'en': 'Previous'},
   'homeCarouselNext': {'ar': 'التالي', 'en': 'Next'},
+  'relatedStoreLinks': {'ar': 'نتايج وروابط من مواقع خارجية', 'en': 'External results and store links'},
+  'relatedStoreLinksNote': {'ar': 'افتح الموقع عشان تشوف البيانات والأسعار الحالية. الروابط دي مش أسعار منتجات مؤكدة.', 'en': 'Open the source for current details and prices. These links are not confirmed product prices.'},
+  'directStoreSearch': {'ar': 'دوّر مباشرة في {store}', 'en': 'Search directly on {store}'},
+  'noPricedStoreResults': {'ar': 'مفيش أسعار منتجات مؤكدة؛ شوف الروابط الخارجية تحت.', 'en': 'No confirmed product prices; see the external links below.'},
+  'bannerAdLabel': {'ar': 'إعلان', 'en': 'Ad'},
+  'illustrativeProductImage': {'ar': 'صورة توضيحية', 'en': 'Illustration only'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

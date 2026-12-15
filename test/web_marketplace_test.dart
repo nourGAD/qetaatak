@@ -89,6 +89,11 @@ void main() {
         await tester.pump();
         final logo = find.byType(Image).first;
         expect(tester.getTopLeft(logo).dx, lessThan(80));
+        if (width > 1260) {
+          final home = tester.getCenter(find.text('الرئيسية')).dx;
+          final compare = tester.getCenter(find.text('قارن الأسعار')).dx;
+          expect(direction == TextDirection.rtl ? home > compare : home < compare, isTrue);
+        }
         expect(tester.takeException(), isNull);
       }
     }

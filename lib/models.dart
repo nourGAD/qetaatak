@@ -24,12 +24,13 @@ class Category {
 
 class StoreSearchResult {
   final List<ExternalProduct> products;
+  final List<ExternalProduct> links;
   final bool limited; // daily outside-search limit reached
   final int? userLimit; // set when this person used their own daily searches
   final bool guest; // ...and isn't logged in (logging in gives more)
   final bool error;
   const StoreSearchResult(this.products,
-      {this.limited = false, this.userLimit, this.guest = false, this.error = false});
+      {this.links = const [], this.limited = false, this.userLimit, this.guest = false, this.error = false});
 }
 
 /// A product found in an online store (noon, Jumia, ...). Opens the store's page.
@@ -42,6 +43,7 @@ class ExternalProduct {
   final DateTime? priceDroppedAt, updatedAt;
   bool get hasObservedPriceDrop => price != null && price! > 0 && previousPrice != null && previousPrice! > price! && priceDroppedAt != null;
   final int? reviewsCount;
+  final int? categoryId;
   final String? imageUrl;
 
   ExternalProduct({
@@ -58,6 +60,7 @@ class ExternalProduct {
     this.updatedAt,
     this.rating,
     this.reviewsCount,
+    this.categoryId,
     this.imageUrl,
   });
 
@@ -75,6 +78,7 @@ class ExternalProduct {
         updatedAt: DateTime.tryParse(m['updated_at'] as String? ?? ''),
         rating: m['rating'] as num?,
         reviewsCount: m['reviews_count'] as int?,
+        categoryId: (m['category_id'] as num?)?.toInt(),
         imageUrl: m['image_url'] as String?,
       );
 }

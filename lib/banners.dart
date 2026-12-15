@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'models.dart';
+import 'l10n/strings.dart';
 import 'repo.dart';
 import 'screens/category_screen.dart';
 import 'screens/contact_screen.dart';
@@ -99,7 +100,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                           decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(6)),
-                          child: const Text('Ad', style: TextStyle(color: Colors.white, fontSize: 10)),
+                          child: Text(context.tr('bannerAdLabel'), style: const TextStyle(color: Colors.white, fontSize: 10)),
                         ),
                       ),
                     ]),

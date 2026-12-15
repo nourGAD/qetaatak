@@ -25,6 +25,7 @@ class SearchScreenState extends State<SearchScreen> {
   int _page = 0;
   bool _loading = false, _done = false;
   int _storeCount = 0;
+  int _liveRequest = 0;
   Object? _error;
   int _generation = 0; // ignores stale responses when the filter changes quickly
   String? _myCity; // for the "in my governorate" shortcut
@@ -49,8 +50,10 @@ class SearchScreenState extends State<SearchScreen> {
   }
 
   /// Called by the shell when the user searches / taps a category from Home.
-  void applyExternal({String? query, int? categoryId, String? governorate}) {
+  void applyExternal({String? query, int? categoryId, String? governorate, bool live = false}) {
     _query.text = query ?? '';
+    _storeCount = 0;
+    _liveRequest = live && (query ?? '').trim().length >= 2 ? _liveRequest + 1 : 0;
     _filter = ListingFilter(query: query, categoryId: categoryId, governorate: governorate);
     _reload();
   }
@@ -86,6 +89,19 @@ class SearchScreenState extends State<SearchScreen> {
     } finally {
       if (mounted && gen == _generation) setState(() => _loading = false);
     }
+  }
+
+  void _submitSearch() {
+    final q = _query.text.trim();
+    if (_filter.query != q) _storeCount = 0;
+    _filter.query = q.isEmpty ? null : q;
+    if (q.length >= 2) {
+      _liveRequest++;
+      Repo.trackSearch(q, _filter.categoryId);
+    } else {
+      _liveRequest = 0;
+    }
+    _reload();
   }
 
   /// Saves the current search so the user gets an email when a match is posted.
@@ -139,19 +155,18 @@ class SearchScreenState extends State<SearchScreen> {
                             icon: const Icon(Icons.close),
                             onPressed: () {
                               _query.clear();
+                              _liveRequest = 0;
+                              _storeCount = 0;
                               _filter.query = null;
                               _reload();
                             }),
                   ),
                   onChanged: (_) => setState(() {}),
-                  onSubmitted: (q) {
-                    _filter.query = q;
-                    Repo.trackSearch(q, _filter.categoryId);
-                    _reload();
-                  },
+                  onSubmitted: (_) => _submitSearch(),
                 ),
               ),
               const SizedBox(width: 4),
+              IconButton.filled(onPressed: _submitSearch, icon: const Icon(Icons.search), tooltip: context.tr('search')),
               IconButton(
                 onPressed: _saveAlert,
                 icon: const Icon(Icons.notifications_active_outlined),
@@ -237,6 +252,7 @@ class SearchScreenState extends State<SearchScreen> {
                       query: _filter.query!.trim(),
                       categoryId: _filter.categoryId,
                       sort: _filter.sort,
+                      liveRequest: _liveRequest,
                       onResults: (n) { if (mounted && n != _storeCount) setState(() => _storeCount = n); },
                     ),
                   ),

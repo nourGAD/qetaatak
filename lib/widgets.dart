@@ -61,37 +61,90 @@ class PriceText extends StatelessWidget {
 class NetImage extends StatelessWidget {
   final String? url;
   final BoxFit fit;
-  const NetImage(this.url, {super.key, this.fit = BoxFit.cover});
+  final Widget? fallback;
+  const NetImage(this.url, {super.key, this.fit = BoxFit.cover, this.fallback});
 
   @override
   Widget build(BuildContext context) {
     final placeholder = Container(
-      color: Theme.of(context).colorScheme.outlineVariant,
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       alignment: Alignment.center,
-      child: Icon(Icons.image_outlined, color: Colors.grey.shade400, size: 36),
+      child: Icon(Icons.image_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 30),
     );
-    if (url == null || url!.isEmpty) return placeholder;
+    final missing = fallback ?? placeholder;
+    final value = url?.trim() ?? '';
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) return missing;
     if (kIsWeb) {
-      final uri = Uri.tryParse(url!);
-      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return placeholder;
-      // A native browser image can display public images without requiring CORS read access.
-      // No proxy, re-upload, or extra external service is used.
-      // Until the picture has really loaded (or if it never does: expired or blocked link),
-      // the placeholder shows instead of an empty white box.
-      return IgnorePointer(child: Image.network(url!, fit: fit,
-        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-        frameBuilder: (_, child, frame, sync) => frame == null && !sync
-            ? Stack(fit: StackFit.expand, children: [placeholder, Opacity(opacity: 0, child: child)])
-            : child,
-        errorBuilder: (_, __, ___) => placeholder,
+      // Prefer decoded Flutter images, but allow a browser image for stores without CORS.
+      // Never hide the browser image while waiting for a Flutter frame: HTML images may
+      // not deliver that frame callback, leaving an otherwise valid picture invisible.
+      return IgnorePointer(child: Image.network(value, fit: fit,
+        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+        errorBuilder: (_, __, ___) => missing,
       ));
     }
     return CachedNetworkImage(
-      imageUrl: url!,
+      imageUrl: value,
       fit: fit,
       placeholder: (_, __) => placeholder,
-      errorWidget: (_, __, ___) => placeholder,
+      errorWidget: (_, __, ___) => missing,
     );
+  }
+}
+
+/// Match a generic visual to the item, never use another seller's product photo.
+IconData productIllustrationIcon(String title, {Category? category}) {
+  final t = title.toLowerCase();
+  final rules = <(RegExp, IconData)>[
+    (RegExp(r'روبوت|robot|arduino|اردوينو'), Icons.precision_manufacturing_outlined),
+    (RegExp(r'مراكب|مركب[\s\b]|^مركب$|قارب|قوارب|يخت|boat|yacht|watercraft'), Icons.directions_boat_outlined),
+    (RegExp(r'موبايل|موبيل|هاتف|ايفون|آيفون|سامسونج|iphone|smartphone|mobile phone|galaxy'), Icons.smartphone),
+    (RegExp(r'لابتوب|لاب توب|كمبيوتر|laptop|macbook|computer'), Icons.laptop_mac),
+    (RegExp(r'شاشه|شاشة|تلفزيون|تليفزيون|monitor|television|\btv\b'), Icons.tv),
+    (RegExp(r'تلاجة|ثلاجة|ثلاجه|fridge|refrigerator'), Icons.kitchen_outlined),
+    (RegExp(r'غسالة|غساله|washing machine|washer'), Icons.local_laundry_service_outlined),
+    (RegExp(r'كنبة|كنبه|انتريه|صوفا|sofa|couch'), Icons.weekend_outlined),
+    (RegExp(r'موتوسيكل|موتوسيكلات|motorcycle|scooter'), Icons.two_wheeler),
+    (RegExp(r'سيارة|سياره|عربية|عربيه|\bcar\b|\bcars\b'), Icons.directions_car_outlined),
+    (RegExp(r'حذاء|كوتشي|جزمة|shoes|sneakers'), Icons.ice_skating_outlined),
+    (RegExp(r'ملابس|تيشيرت|بنطلون|فستان|shirt|dress|jeans'), Icons.checkroom),
+    (RegExp(r'كتاب|كتب|book'), Icons.menu_book_outlined),
+    (RegExp(r'شقة|شقه|فيلا|apartment|villa'), Icons.apartment),
+  ];
+  for (final (pattern, icon) in rules) {
+    if (pattern.hasMatch(t)) return icon;
+  }
+  return category == null ? Icons.inventory_2_outlined : categoryIcon(category);
+}
+
+class ProductPhoto extends StatelessWidget {
+  final String? url;
+  final String title;
+  final int? categoryId;
+  final BoxFit fit;
+  const ProductPhoto(this.url, {super.key, required this.title, this.categoryId, this.fit = BoxFit.cover});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final icon = productIllustrationIcon(title, category: Repo.category(categoryId));
+    return NetImage(url, fit: fit, fallback: DecoratedBox(
+      decoration: BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [scheme.surfaceContainerHighest, scheme.primaryContainer],
+      )),
+      child: Center(child: Padding(
+        padding: const EdgeInsets.all(5),
+        child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: scheme.onPrimaryContainer, size: 65),
+          const SizedBox(height: 8),
+          Text(context.tr('illustrativeProductImage'), style: TextStyle(
+            color: scheme.onPrimaryContainer, fontWeight: FontWeight.w600, fontSize: 12)),
+        ])),
+      )),
+    ));
   }
 }
 
@@ -140,7 +193,7 @@ class ListingCard extends StatelessWidget {
                 else if (help && l.cover == null)
                   _HelpPicture(listing: l)
                 else
-                  NetImage(l.cover),
+                  ProductPhoto(l.cover, title: l.title, categoryId: l.categoryId),
                 if (l.isFeatured && !l.isSold)
                   PositionedDirectional(
                     top: 8,

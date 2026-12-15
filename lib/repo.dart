@@ -341,6 +341,8 @@ class Repo {
       final list = (data is Map ? data['products'] : null) as List? ?? const [];
       return StoreSearchResult(
         list.cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList(),
+        links: ((data is Map ? data['links'] : null) as List? ?? const [])
+            .cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList(),
         limited: data is Map && data['limited'] == true,
         userLimit: data is Map && data['limit_reason'] == 'user' ? (data['user_limit'] as num?)?.toInt() : null,
         guest: data is Map && data['limit_reason'] == 'user' && data['guest'] == true,

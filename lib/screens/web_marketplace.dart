@@ -111,8 +111,18 @@ class WebMarketplaceHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final wide = MediaQuery.sizeOf(context).width >= 1260;
     final menu = [(0, 'home', Icons.home_outlined), (1, 'comparePrices', Icons.search),
+      (6, 'deals', Icons.local_offer_outlined), (7, 'games', Icons.games_outlined),
       (3, 'chats', Icons.chat_bubble_outline), (4, 'notifications', Icons.notifications_none),
       (5, 'account', Icons.person_outline)];
+    void select(int tab) {
+      if (tab == 7) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen()));
+      } else if (tab == 6) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen()));
+      } else {
+        onSelect(tab);
+      }
+    }
     return Material(
       color: scheme.surfaceContainer,
       elevation: 1,
@@ -140,46 +150,45 @@ class WebMarketplaceHeader extends StatelessWidget {
                     ],
                   ]),
                 ),
-                const Spacer(),
-                if (wide) ...[
-                  PopupMenuButton<Category>(
-                    tooltip: context.tr('categories'),
-                    onSelected: (c) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c))),
-                    itemBuilder: (_) => [for (final c in Repo.topCategories)
-                      PopupMenuItem(value: c, child: Text(context.isAr ? c.nameAr : c.nameEn))],
-                    child: Padding(padding: const EdgeInsets.all(8), child: Text(context.tr('categories'))),
-                  ),
-                  for (final item in menu)
-                    TextButton(onPressed: () => onSelect(item.$1),
-                      style: TextButton.styleFrom(foregroundColor: selected == item.$1 ? scheme.primary : scheme.onSurface),
-                      child: _navLabel(context, item.$1, item.$2)),
-                  TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen())), child: Text(context.tr('games'))),
-                  TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen())),
-                    child: Text(context.tr('deals'))),
-                ] else
-                  PopupMenuButton<int>(
-                    tooltip: context.tr('webMenu'),
-                    icon: const Icon(Icons.menu),
-                    onSelected: (v) {
-                      if (v == 7) {
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen()));
-                      } else if (v == 6) {
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen()));
-                      } else {
-                        onSelect(v);
-                      }
-                    },
-                    itemBuilder: (_) => [for (final item in menu)
-                      PopupMenuItem(value: item.$1, child: Row(children: [
-                        Icon(item.$3), const SizedBox(width: 10), _navLabel(context, item.$1, item.$2),
-                      ])), PopupMenuItem(value: 6, child: Text(context.tr('deals'))), PopupMenuItem(value: 7, child: Text(context.tr('games')))],
-                  ),
-                IconButton(tooltip: context.tr('appearance'),
-                  icon: Icon(Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-                  onPressed: () => app.setThemeMode(Theme.of(context).brightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark)),
-                TextButton(onPressed: app.toggle, child: Text(context.isAr ? 'EN' : 'ع')),
-                FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 12)), onPressed: () => onSelect(2), icon: const Icon(Icons.add),
-                  label: Text(context.tr('sell'))),
+                const SizedBox(width: 12),
+                Expanded(child: Row(
+                  textDirection: Directionality.of(context),
+                  mainAxisAlignment: Directionality.of(context) == TextDirection.rtl ? MainAxisAlignment.start : MainAxisAlignment.end,
+                  children: [
+                    if (wide) ...[
+                      for (final item in menu.take(2))
+                        TextButton(onPressed: () => select(item.$1),
+                          style: TextButton.styleFrom(foregroundColor: selected == item.$1 ? scheme.primary : scheme.onSurface),
+                          child: _navLabel(context, item.$1, item.$2)),
+                      PopupMenuButton<Category>(
+                        tooltip: context.tr('categories'),
+                        onSelected: (c) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c))),
+                        itemBuilder: (_) => [for (final c in Repo.topCategories)
+                          PopupMenuItem(value: c, child: Text(context.isAr ? c.nameAr : c.nameEn))],
+                        child: Padding(padding: const EdgeInsets.all(8), child: Text(context.tr('categories'))),
+                      ),
+                      for (final item in menu.skip(2))
+                        TextButton(onPressed: () => select(item.$1),
+                          style: TextButton.styleFrom(foregroundColor: selected == item.$1 ? scheme.primary : scheme.onSurface),
+                          child: _navLabel(context, item.$1, item.$2)),
+                    ] else
+                      PopupMenuButton<int>(
+                        tooltip: context.tr('webMenu'),
+                        icon: const Icon(Icons.menu),
+                        onSelected: select,
+                        itemBuilder: (_) => [for (final item in menu)
+                          PopupMenuItem(value: item.$1, child: Row(children: [
+                            Icon(item.$3), const SizedBox(width: 10), _navLabel(context, item.$1, item.$2),
+                          ]))],
+                      ),
+                    IconButton(tooltip: context.tr('appearance'),
+                      icon: Icon(Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+                      onPressed: () => app.setThemeMode(Theme.of(context).brightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark)),
+                    TextButton(onPressed: app.toggle, child: Text(context.isAr ? 'EN' : 'ع')),
+                    FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 12)), onPressed: () => onSelect(2), icon: const Icon(Icons.add),
+                      label: Text(context.tr('sell'))),
+                  ],
+                )),
               ]),
             ),
           ),
@@ -329,7 +338,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
   void _search() {
     final q = _query.text.trim();
     Repo.trackSearch(q, _category);
-    Shell.of(context)?.openSearch(query: q, categoryId: _category, governorate: _governorate);
+    Shell.of(context)?.openSearch(query: q, categoryId: _category, governorate: _governorate, live: true);
   }
   void _compareQuery(String query) {
     Repo.trackSearch(query, null);

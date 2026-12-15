@@ -155,10 +155,10 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
   /// Jump to the search tab with a query and/or category preselected.
   void openHome() => setState(() => _index = 0);
 
-  void openSearch({String? query, int? categoryId, String? governorate}) {
+  void openSearch({String? query, int? categoryId, String? governorate, bool live = false}) {
     setState(() => _index = 1);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _searchKey.currentState?.applyExternal(query: query, categoryId: categoryId, governorate: governorate);
+      _searchKey.currentState?.applyExternal(query: query, categoryId: categoryId, governorate: governorate, live: live);
     });
   }
 

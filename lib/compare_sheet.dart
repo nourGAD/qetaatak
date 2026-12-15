@@ -220,7 +220,7 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
                             color: (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surfaceContainer : const Color(0xFFF1F3F5)),
                             width: 78,
                             height: 78,
-                            child: NetImage(p.imageUrl, fit: BoxFit.contain),
+                            child: ProductPhoto(p.imageUrl, title: p.title, categoryId: p.categoryId, fit: BoxFit.contain),
                           ),
                         ),
                         if (p.price != null && _sort == 'price_asc')

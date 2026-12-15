@@ -264,7 +264,7 @@ class _ListingScreenState extends State<ListingScreen> {
                       : () => Navigator.of(context).push(MaterialPageRoute(
                             builder: (_) => _PhotoViewer(urls: l.images, initial: i),
                           )),
-                  child: NetImage(l.images.isEmpty ? null : l.images[i]),
+                  child: ProductPhoto(l.images.isEmpty ? null : l.images[i], title: l.title, categoryId: l.categoryId),
                 ),
               ),
               if (l.images.length > 1)

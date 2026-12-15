@@ -330,7 +330,7 @@ class StoreProductCard extends StatelessWidget {
               aspectRatio: 1.1,
               child: Stack(fit: StackFit.expand, children: [
                 Container(color: Colors.white, padding: const EdgeInsets.all(8),
-                  child: NetImage(p.imageUrl, fit: BoxFit.contain)),
+                  child: ProductPhoto(p.imageUrl, title: p.title, categoryId: p.categoryId, fit: BoxFit.contain)),
                 if (p.id > 0 && (p.price ?? 0) > 0)
                   PositionedDirectional(top: 4, end: 4, child: _StoreWatchButton(key: ValueKey(p.id), product: p)),
               ]),
@@ -524,16 +524,18 @@ class StoreSearchSection extends StatefulWidget {
   final int? categoryId;
   final bool browse; // category page browsing by the category name
   final String sort;
+  final int liveRequest; // increments only on an explicit search action
   /// Told how many store results are showing (so the page doesn't also say "no results").
   final ValueChanged<int>? onResults;
-  const StoreSearchSection({super.key, required this.query, this.categoryId, this.browse = false, required this.sort, this.onResults});
+  const StoreSearchSection({super.key, required this.query, this.categoryId, this.browse = false, required this.sort, this.onResults, this.liveRequest = 0});
 
   @override
   State<StoreSearchSection> createState() => _StoreSearchSectionState();
 }
 
 class _StoreSearchSectionState extends State<StoreSearchSection> {
-  List<ExternalProduct> _products = const [];
+  List<ExternalProduct> _products = const [], _links = const [];
+  int _request = 0;
   bool _loading = false, _liveDone = false, _limited = false, _error = false;
   int? _userLimit;
   bool _guest = false;
@@ -541,34 +543,40 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
   @override
   void initState() {
     super.initState();
-    _load(live: false);
+    _load(live: widget.liveRequest > 0);
   }
 
   @override
   void didUpdateWidget(StoreSearchSection old) {
     super.didUpdateWidget(old);
-    if (old.query != widget.query || old.categoryId != widget.categoryId) {
-      _products = const [];
+    if (old.query != widget.query || old.categoryId != widget.categoryId || old.browse != widget.browse) {
+      _products = _links = const [];
       _liveDone = _limited = _error = false;
-      _load(live: false);
+      _load(live: widget.liveRequest > 0 && old.liveRequest != widget.liveRequest);
+    } else if (widget.liveRequest > 0 && old.liveRequest != widget.liveRequest) {
+      _load(live: true);
     }
   }
 
   Future<void> _load({required bool live}) async {
     final q = widget.query;
+    final request = ++_request;
     setState(() => _loading = true);
     final r = await Repo.searchStores(q, categoryId: widget.categoryId, browse: widget.browse, live: live);
-    if (!mounted || q != widget.query) return;
+    if (!mounted || request != _request) return;
     setState(() {
       _loading = false;
-      if (r.products.isNotEmpty || live) _products = r.products;
+      if (!r.error) {
+        _products = r.products;
+        _links = r.links;
+      }
       if (live) _liveDone = true;
       _limited = r.limited;
       _userLimit = r.userLimit;
       _guest = r.guest;
       _error = r.error;
     });
-    widget.onResults?.call(_products.length);
+    widget.onResults?.call(_products.length + _links.length);
   }
 
   @override
@@ -580,12 +588,12 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
                 ? context.tr(_guest ? 'storesGuestLimit' : 'storesUserLimit', args: {'n': '$_userLimit'})
                 : context.tr('storesLimit'))
             : (_liveDone && _products.isEmpty)
-                ? context.tr('storesNone')
+                ? context.tr(_links.isEmpty ? 'storesNone' : 'noPricedStoreResults')
                 : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_loading) const LinearProgressIndicator(minHeight: 2),
       if (_products.isNotEmpty) StoreProductsStrip(products: _products, sort: widget.sort),
-      if (!_liveDone)
+      if (!_liveDone || _error)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: OutlinedButton.icon(
@@ -598,6 +606,22 @@ class _StoreSearchSectionState extends State<StoreSearchSection> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Text(note, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
+        ),
+      if (_links.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Card(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 4), child: Text(context.tr('relatedStoreLinks'), style: Theme.of(context).textTheme.titleMedium)),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(context.tr('relatedStoreLinksNote'), style: Theme.of(context).textTheme.bodySmall)),
+            for (final link in _links)
+              ListTile(
+                leading: const Icon(Icons.language),
+                title: Text(link.provider == 'direct-search' ? context.tr('directStoreSearch', args: {'store': link.source}) : link.title),
+                subtitle: link.provider == 'direct-search' ? Text(link.title) : Text(link.source),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => openExternalLink(context, link.productUrl),
+              ),
+          ])),
         ),
       // Out of outside searches (or nothing found): open the same search on Google, free, in the browser.
       if ((_limited || (_liveDone && _products.isEmpty)) && widget.query.trim().isNotEmpty)

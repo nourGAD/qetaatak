@@ -67,3 +67,20 @@ export function allowFashionBrands(root: string, categorySelected: boolean): boo
 export function legitimateSoftwareTitle(title: string): boolean {
   return !/\b(crack(ed|s)?|keygen|pirated|warez)\b|كراك|مكرك|مقرصن|تهكير|تفعيل مهكر/i.test(title);
 }
+
+/** Match actual marine craft, not Arabic compound chemicals or toy boats. */
+export function boatQuery(q: string): boolean {
+  return /^(?:مركب|مراكب|قارب|قوارب|يخت|يخوت|لانش|boat|boats|yacht|yachts)(?:\s|$)/i.test(normalizeEgyptianSearch(q)) &&
+    !/كيميائ|دواء|لعب|toy|model kit/i.test(q);
+}
+
+/** For broad searches, only return pages with the query in their visible title. */
+export function relevantWebTitle(q: string, title: string): boolean {
+  if (boatQuery(q)) return /مركب(?:\s|$)|مراكب|قارب|قوارب|يخت|يخوت|مركبات بحرية|\bboats?\b|\byachts?\b|watercraft/i.test(title) &&
+    !/كيميائ|دواء|لعب|toy|model kit/i.test(title);
+  const fold = (v: string) => normalizeEgyptianSearch(v).replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ");
+  const tokens = fold(q).split(/\s+/).filter(w => w.length > 1 && !/^(?:سعر|اسعار|في|مصر|للبيع|price|prices|egypt|buy|sale|for|in)$/.test(w));
+  const candidate = fold(title);
+  return tokens.length > 0 && tokens.every(w => candidate.includes(w));
+}

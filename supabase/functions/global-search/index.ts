@@ -16,7 +16,7 @@
 //   CACHE_HOURS   (optional, default 72)
 // Deploy with "Verify JWT" OFF (the app calls it with the publishable key).
 
-import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks, categoryTitleMatches, coursePage, normalizeEgyptianSearch, allowFashionBrands, legitimateSoftwareTitle } from "./search_rules.ts";
+import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks, categoryTitleMatches, coursePage, normalizeEgyptianSearch, allowFashionBrands, legitimateSoftwareTitle, boatQuery, relevantWebTitle } from "./search_rules.ts";
 import { refreshAutoDeals } from "./auto_deals.ts";
 import { refreshAdmitadCoupons } from "./partner_coupons.ts";
 import { refreshAwinCoupons } from "./awin_coupons.ts";
@@ -65,6 +65,7 @@ async function fromDatabase(q: string, categoryId: number | null, browse: boolea
   if (!browse && !safe) return [];
   let req = supabase.from("external_products").select(SELECT)
     .not("provider", "like", "auto-deals:%")
+    .not("provider", "like", "web-link:%")
     .order("updated_at", { ascending: false }).limit(60);
   if (categoryId) {
     const { data: ids, error } = await supabase.rpc("category_subtree", { p_id: categoryId });
@@ -514,9 +515,10 @@ async function searchContext(q: string, categoryId: number | null): Promise<Sear
   const names = await categoryNames(categoryId);
   const root = names[names.length - 1] ?? "";
   const toyQuery = TOY_WORDS.test(q) || root === "Kids & Baby";
-  const cars = !toyQuery && (root === "Vehicles" || (!categoryId && CAR_WORDS.test(q)));
+  const marine = !categoryId && boatQuery(q);
+  const cars = !marine && !toyQuery && (root === "Vehicles" || (!categoryId && CAR_WORDS.test(q)));
   const parts = cars && (names.some((n) => /Parts/i.test(n)) || PART_WORDS.test(q));
-  const special = cars ? null : specialFor(names, q, !!categoryId);
+  const special = marine ? { sites: ["dubizzle.com.eg", "eg.opensooq.com"], amazon: false, strict: true } : cars ? null : specialFor(names, q, !!categoryId);
   return { cars, parts, root, names, special, brands: cars || !allowFashionBrands(root, !!categoryId) ? [] : brandSites(q) };
 }
 
@@ -845,6 +847,20 @@ async function fromGoogle(q: string, categoryId: number | null, ctx?: SearchCtx)
   }
   const lists = await Promise.all(sites.map((site) => fromGoogleSite(q, site, categoryId)));
   return await refine(lists.flat());
+}
+
+/** One bounded text-search fallback. Never turns a category page's snippet into a product price. */
+async function webSearchLinks(q: string): Promise<Product[]> {
+  const term = boatQuery(q) ? `${q} مراكب قوارب للبيع في مصر site:dubizzle.com.eg` : `${q} للبيع سعر في مصر`;
+  const result = await serp({ engine: "google", q: term, gl: "eg", hl: "ar", google_domain: "google.com.eg" });
+  const rows = (result?.organic_results ?? []) as Record<string, unknown>[];
+  return uniqueLinks(rows.flatMap((r): Product[] => {
+    const link = realLink(r);
+    const title = String(r.title ?? "").trim();
+    if (!link || !safeExternalUrl(link) || !siteName(link) || !relevantWebTitle(q, title)) return [];
+    return [{ provider: "web-link", source: siteName(link)!, title, price: null, currency: "EGP",
+      image_url: null, product_url: link, rating: null, reviews_count: null, category_id: null, query: null }];
+  })).slice(0, 10);
 }
 
 /** Google Shopping (Serper): one search that returns many Egyptian stores with prices. */
@@ -1483,7 +1499,14 @@ async function handle(req: Request): Promise<Response> {
       userLimit = true;
     }
     if (allowed === "ok") {
-      const found = await fromSerpApi(outsideQuery, categoryId, ctx);
+      const rawFound = await fromSerpApi(outsideQuery, categoryId, ctx);
+      const found = !categoryId && boatQuery(q) ? rawFound.filter(p => relevantWebTitle(q, p.title)) : rawFound;
+      // Broad search only: avoid leaking results across explicitly selected categories.
+      const relatedLinks = !categoryId && !browse && !found.length ? await webSearchLinks(sq) : [];
+      if (relatedLinks.length) {
+        const { error } = await supabase.from("external_products").upsert(relatedLinks.map(p => ({ ...p, provider: `web-link:${key}`, updated_at: new Date().toISOString() })), { onConflict: "provider,product_url" });
+        if (error) console.error("web links cache", error.message);
+      }
       if (found.length) {
         const { error } = await supabase.from("external_products")
           .upsert(uniqueLinks(found).map((p) => ({ ...p, provider: `serpapi:${key}`, query: q, updated_at: new Date().toISOString() })),
@@ -1491,13 +1514,26 @@ async function handle(req: Request): Promise<Response> {
         if (error) throw error;
       }
       await supabase.from("external_search_cache")
-        .upsert({ query: key, fetched_at: new Date().toISOString(), results: uniqueLinks(found).length });
+        .upsert({ query: key, fetched_at: new Date().toISOString(), results: uniqueLinks([...found, ...relatedLinks]).length });
       live = true;
     }
 
-    const products = noToys(await fromDatabase(q, categoryId, browse), ctx);
+    const cachedProducts = noToys(await fromDatabase(q, categoryId, browse), ctx);
+    const products = !categoryId && boatQuery(q) ? cachedProducts.filter(p => relevantWebTitle(q, p.title)) : cachedProducts;
+    const { data: webLinks } = !categoryId && !browse
+      ? await supabase.from("external_products").select(SELECT).eq("provider", `web-link:${key}`).order("updated_at", { ascending: false }).limit(10)
+      : { data: [] };
+    const links = (webLinks ?? []).filter(p => safeExternalUrl(p.product_url) && !!siteName(p.product_url) && relevantWebTitle(q, p.title));
+    // Direct store search is free, and is explicitly labelled as a shortcut, not a found product.
+    if (!categoryId && !browse && !products.length) {
+      const slug = encodeURIComponent(q.replace(/\s+/g, "-"));
+      const path = boatQuery(q) ? "vehicles/boats-watercraft" : "ads";
+      links.push({ id: 0, provider: "direct-search", source: "Dubizzle (OLX)", title: q,
+        product_url: `https://www.dubizzle.com.eg/${path}/q-${slug}/`, price: null, currency: "EGP", image_url: null,
+        rating: null, reviews_count: null, category_id: null });
+    }
     const out = {
-      products, live, limited: allowed === "limit",
+      products, links, live, limited: allowed === "limit",
       ...(allowed === "limit" ? { limit_reason: userLimit ? "user" : "daily", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : {}),
     };
     return Response.json(out, { headers: cors });
