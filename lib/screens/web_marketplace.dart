@@ -265,14 +265,13 @@ class _WebDownloadBadgeState extends State<WebDownloadBadge> {
 class WebMarketplaceHome extends StatefulWidget {
   final ScrollController controller;
   final Future<void> Function() refresh;
-  final List<Listing> listings, featured, forYou, recent, myParts, followed;
+  final List<Listing> featured, forYou, recent, myParts, followed;
   final List<HomeBanner> banners;
-  final bool loading, done, lookupsLoading;
-  final Object? error;
+  final bool lookupsLoading;
   const WebMarketplaceHome({super.key, required this.controller, required this.refresh,
-    required this.listings, required this.featured, required this.forYou, required this.recent,
+    required this.featured, required this.forYou, required this.recent,
     required this.myParts, required this.followed, required this.banners,
-    required this.loading, required this.done, required this.lookupsLoading, this.error});
+    required this.lookupsLoading});
   @override
   State<WebMarketplaceHome> createState() => _WebMarketplaceHomeState();
 }
@@ -565,35 +564,6 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     ]);
   });
 
-  Widget _storesSection() => FutureBuilder<List<Coupon>>(future: _coupons, builder: (context, couponSnapshot) {
-    return FutureBuilder<List<ExternalProduct>>(future: _offers, builder: (context, offerSnapshot) {
-      final names = <String, String>{};
-      for (final coupon in couponSnapshot.data ?? <Coupon>[]) {
-        if (coupon.store.trim().isNotEmpty) names.putIfAbsent(coupon.store.toLowerCase(), () => coupon.store);
-      }
-      for (final offer in offerSnapshot.data ?? <ExternalProduct>[]) {
-        if (offer.source.trim().isNotEmpty) names.putIfAbsent(offer.source.toLowerCase(), () => offer.source);
-      }
-      if (names.isEmpty) return const SizedBox.shrink();
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _title(context.tr('homeShopByStore'), more: _deals),
-        SizedBox(height: 64, child: ListView.separated(scrollDirection: Axis.horizontal,
-          itemCount: names.length, separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (_, i) {
-            final name = names.values.elementAt(i);
-            final hasCoupon = (couponSnapshot.data ?? <Coupon>[]).any((c) => c.store.toLowerCase() == name.toLowerCase());
-            final (bg, fg) = storeColors(name);
-            return SizedBox(width: 122, child: Material(color: bg, borderRadius: BorderRadius.circular(14),
-              child: InkWell(borderRadius: BorderRadius.circular(14),
-                onTap: () => _open(DealsScreen(initialTab: hasCoupon ? 0 : 1, initialStore: name)),
-                child: Center(child: Padding(padding: const EdgeInsets.all(8),
-                  child: Text(name, maxLines: 2, textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontWeight: FontWeight.w900)))))));
-          })),
-      ]);
-    });
-  });
-
   Widget _servicesSection() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _title(context.tr('homeServices')),
     Wrap(spacing: 8, runSpacing: 6, children: [
@@ -645,18 +615,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     final wide = width >= 880;
     final pad = width > 1360 ? (width - 1312) / 2 : (wide ? 24.0 : 12.0);
     final cats = Repo.topCategories;
-    final first = widget.listings.take(8).toList();
-    final rest = widget.listings.skip(8).toList();
-    final trending = [...widget.listings]..sort((a, b) => b.views.compareTo(a.views));
-    final popular = trending.where((l) => l.views > 0).take(8).toList();
-    final grid = SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: wide ? 310 : 210,
-      mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: wide ? .83 : .65);
     Widget section(Widget child) => SliverPadding(padding: EdgeInsets.symmetric(horizontal: pad), sliver: SliverToBoxAdapter(child: child));
-    Widget listings(List<Listing> items) => SliverPadding(
-      padding: EdgeInsets.symmetric(horizontal: pad),
-      sliver: SliverGrid.builder(gridDelegate: grid, itemCount: items.length,
-        itemBuilder: (_, i) => ListingCard(listing: items[i], onTap: () => _listing(items[i]))),
-    );
     return RefreshIndicator(
       onRefresh: _refresh,
       child: CustomScrollView(
@@ -687,7 +646,6 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           section(_trendingSection()),
           section(_priceDropsSection()),
           section(_expiringSection()),
-          section(_storesSection()),
           section(_servicesSection()),
           section(const Padding(padding: EdgeInsets.only(bottom: 8), child: TripsTravelRow(webCompact: true))),
           if (widget.banners.isNotEmpty)
@@ -696,21 +654,8 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           section(_strip(context.tr('partsForYourCar'), widget.myParts, more: () => _open(const GarageScreen()))),
           section(_strip(context.tr('fromFollowed'), widget.followed)),
           section(const Padding(padding: EdgeInsets.only(top: 20), child: DevelopmentServicesBanner(animated: true))),
-          // People's ads come last for now.
-          section(_title(context.tr('latest'), more: () => Shell.of(context)?.openSearch())),
-          if (widget.listings.isEmpty && widget.loading)
-            SliverPadding(padding: EdgeInsets.symmetric(horizontal: pad),
-              sliver: SliverGrid.builder(gridDelegate: grid, itemCount: 4, itemBuilder: (_, __) => const SkeletonCard()))
-          else if (widget.listings.isEmpty)
-            section(EmptyState(icon: widget.error != null ? Icons.wifi_off : Icons.inventory_2_outlined,
-              text: context.tr(widget.error != null ? 'error' : 'homeNoAdsYet'),
-              action: OutlinedButton(onPressed: widget.error != null ? _refresh : _deals, child: Text(context.tr(widget.error != null ? 'retry' : 'storeOffers')))))
-          else listings(first),
           section(_strip(context.tr('featuredListings'), widget.featured)),
-          section(_strip(context.tr('webPopular'), popular)),
           section(_strip(context.tr('forYou'), widget.forYou)),
-          if (rest.isNotEmpty) ...[section(_title(context.tr('webMoreListings'))), listings(rest)],
-          if (widget.loading && widget.listings.isNotEmpty) section(const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))),
           section(Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: TextButton.icon(
             onPressed: () => _open(const ContactScreen()), icon: const Icon(Icons.support_agent), label: Text(context.tr('contactUs')))))),
         ],
