@@ -151,9 +151,11 @@ class WebMarketplaceHeader extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: Row(
+                Expanded(child: Align(alignment: Alignment.centerRight, child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   textDirection: Directionality.of(context),
-                  mainAxisAlignment: Directionality.of(context) == TextDirection.rtl ? MainAxisAlignment.start : MainAxisAlignment.end,
                   children: [
                     if (wide) ...[
                       for (final item in menu.take(2))
@@ -188,7 +190,7 @@ class WebMarketplaceHeader extends StatelessWidget {
                     FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 12)), onPressed: () => onSelect(2), icon: const Icon(Icons.add),
                       label: Text(context.tr('sell'))),
                   ],
-                )),
+                )))),
               ]),
             ),
           ),
