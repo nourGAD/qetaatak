@@ -105,7 +105,7 @@ print(f"sitemap: {len(urls)} urls")
 
 # Home page: Arabic text, canonical and structured data so Google shows "قطعتك" in Arabic searches.
 tops = [c for c in cats if not c.get("parent_id")]
-home_desc = ("قطعتك: سوق مصري لبيع وشراء أي حاجة — عربيات وقطع غيار، موبايلات، عقارات، أثاث، أجهزة، وظائف، دروس، "
+home_desc = ("قطعتك: سوق عالمي لبيع وشراء أي حاجة — عربيات وقطع غيار، موبايلات، عقارات، أثاث، أجهزة، وظائف، دروس، "
              "رحلات وتذاكر — مع مقارنة أسعار المتاجر وكوبونات خصم حقيقية. انزل إعلانك ببلاش.")
 ld = {
     "@context": "https://schema.org",
@@ -124,8 +124,8 @@ ld = {
          "installUrl": "https://play.google.com/store/apps/details?id=com.Qetaatak"},
     ],
 }
-home = seo_page("قطعتك | Qetaatak — بيع واشتري أي حاجة في مصر وقارن الأسعار", home_desc, f"{SITE}/og.png", f"{SITE}/",
-                "website", "قطعتك — بيع واشتري أي حاجة في مصر", home_desc,
+home = seo_page("قطعتك | Qetaatak — بيع واشتري وقارن الأسعار عالميًا", home_desc, f"{SITE}/og.png", f"{SITE}/",
+                "website", "قطعتك — سوق عالمي للبيع والشراء ومقارنة الأسعار", home_desc,
                 link_list("الأقسام", [(f"{SITE}/c/{c['id']}", c["name_ar"]) for c in tops]) +
                 link_list("أحدث الإعلانات", [(f"{SITE}/l/{a['id']}", a["title"].strip()) for a in ads[:60]]) +
                 link_list("مقالات", [(f"{SITE}/blog/{b}" if b != "index" else f"{SITE}/blog/", b.replace("-", " ")) for b in blog]))

@@ -43,7 +43,7 @@ class MobileMarketplaceHeader extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Directionality(
-          textDirection: TextDirection.ltr,
+          textDirection: context.isAr ? TextDirection.rtl : TextDirection.ltr,
           child: Row(children: [
             ClipRRect(borderRadius: BorderRadius.circular(10),
               child: Image.asset('assets/brand/logo.png', width: 42, height: 42)),
@@ -133,12 +133,12 @@ class WebMarketplaceHeader extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 1400),
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: wide ? 24 : 10),
-              // Keep the official logo physically on the left in both languages.
-              child: Row(textDirection: TextDirection.ltr, children: [
+              // Mirror the complete header with the selected language.
+              child: Row(textDirection: Directionality.of(context), children: [
                 InkWell(
                   onTap: () => onSelect(0),
                   borderRadius: BorderRadius.circular(12),
-                  child: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+                  child: Row(mainAxisSize: MainAxisSize.min, textDirection: Directionality.of(context), children: [
                     ClipRRect(borderRadius: BorderRadius.circular(10),
                       child: Image.asset('assets/brand/logo.png', width: 46, height: 46)),
                     if (wide) ...[
@@ -151,7 +151,7 @@ class WebMarketplaceHeader extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: Align(alignment: Alignment.centerRight, child: SingleChildScrollView(
+                Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                   mainAxisSize: MainAxisSize.min,
