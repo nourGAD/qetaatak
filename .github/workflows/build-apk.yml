@@ -271,6 +271,8 @@ jobs:
 
       # Builds go to the Releases page (no storage limit like Actions artifacts).
       - name: Publish on the Releases page
+        # Explicit web-only pushes still build and test Android, but never publish a release.
+        if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[web-only]') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
