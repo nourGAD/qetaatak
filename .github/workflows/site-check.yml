@@ -28,6 +28,9 @@ jobs:
             echo "== $p $(curl -s -o /dev/null -w '%{http_code} %{size_download}B' $S$p)"
           done
           echo "== app-ads.txt: $(curl -s $S/app-ads.txt) | $(curl -sI $S/app-ads.txt | grep -i '^content-type' | tr -d '\r')"
+          P=$(curl -s $S/sitemap.xml | grep -o "$S/p/[a-f0-9]*" | head -1)
+          echo "== comparison pages in sitemap: $(curl -s $S/sitemap.xml | grep -c "/p/") first: $P"
+          [ -n "$P" ] && echo "== comparison page: $(curl -s -o /tmp/pp -w '%{http_code}' $P) $(grep -o '<title>[^<]*' /tmp/pp)"
           echo "== sitemap urls: $(curl -s $S/sitemap.xml | grep -c '<loc>')"
           echo "== www redirect: $(curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}' https://www.qetaatak.com/)"
           K=sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt
