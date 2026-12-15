@@ -73,7 +73,7 @@ void main() {
     }
   });
 
-  testWidgets('official logo and menus mirror in RTL and LTR at phone and desktop widths', (tester) async {
+  testWidgets('official logo anchors left in Arabic and right in English at phone and desktop widths', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final controller = AppController();
     addTearDown(controller.dispose);
@@ -94,15 +94,15 @@ void main() {
         final header = tester.getRect(find.byType(WebMarketplaceHeader));
         final logoRect = tester.getRect(logo);
         if (arabic) {
-          expect(header.right - logoRect.right, lessThan(80));
-        } else {
           expect(logoRect.left - header.left, lessThan(80));
+        } else {
+          expect(header.right - logoRect.right, lessThan(80));
         }
         if (width > 1260) {
           final home = tester.getCenter(find.text(arabic ? 'الرئيسية' : 'Home')).dx;
           final compare = tester.getCenter(find.text(arabic ? 'قارن الأسعار' : 'Compare prices')).dx;
           expect(direction == TextDirection.rtl ? home > compare : home < compare, isTrue);
-          expect(arabic ? home < logoRect.left : home > logoRect.right, isTrue);
+          expect(arabic ? home > logoRect.right : home < logoRect.left, isTrue);
         }
         expect(tester.takeException(), isNull);
       }
