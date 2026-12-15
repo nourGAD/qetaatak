@@ -54,3 +54,16 @@ export function coursePage(link: string): boolean {
   if (/(?:^|\/)(?:verify-certificate|certificate|certificates|login|signup|search|browse|catalog|category|categories)(?:\/|$)/.test(path)) return false;
   return path.split("/").filter(Boolean).length > 1;
 }
+
+/** Normalise Egyptian spellings without expanding unrelated product terms. */
+export function normalizeEgyptianSearch(q: string): string {
+  return q.trim().toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g, "")
+    .replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/\s+/g, " ").slice(0, 80);
+}
+export function allowFashionBrands(root: string, categorySelected: boolean): boolean {
+  return !categorySelected || root === "Fashion" || root === "Sports & Fitness";
+}
+export function legitimateSoftwareTitle(title: string): boolean {
+  return !/\b(crack(ed|s)?|keygen|pirated|warez)\b|كراك|مكرك|مقرصن|تهكير|تفعيل مهكر/i.test(title);
+}

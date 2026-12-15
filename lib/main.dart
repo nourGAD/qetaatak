@@ -74,6 +74,13 @@ Future<void> main() async {
 
 /// A shared link (/l/<listing>, /s/<seller> or /c/<section>) opened the app or website: show that page.
 void _openSharedLink(Uri uri) {
+  if (!kIsWeb && uri.queryParameters['view'] == 'offers') {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = navigatorKey.currentState;
+      if (nav != null) Push.openScreen(nav, 'deals');
+    });
+    return;
+  }
   final link = parseDeepLink(uri);
   if (link.categoryId != null) {
     _openSection(link.categoryId!);

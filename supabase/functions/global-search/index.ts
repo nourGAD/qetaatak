@@ -16,9 +16,10 @@
 //   CACHE_HOURS   (optional, default 72)
 // Deploy with "Verify JWT" OFF (the app calls it with the publishable key).
 
-import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks, categoryTitleMatches, coursePage } from "./search_rules.ts";
+import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks, categoryTitleMatches, coursePage, normalizeEgyptianSearch, allowFashionBrands, legitimateSoftwareTitle } from "./search_rules.ts";
 import { refreshAutoDeals } from "./auto_deals.ts";
 import { refreshAdmitadCoupons } from "./partner_coupons.ts";
+import { refreshAwinCoupons } from "./awin_coupons.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const supabase = createClient(
@@ -41,7 +42,7 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const normalise = (q: string) => q.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 80);
+const normalise = normalizeEgyptianSearch;
 
 type Product = {
   provider: string;
@@ -259,12 +260,12 @@ const SITES: Record<string, string> = {
 /** A brand named in the search also looks in that brand's own Egyptian store. */
 const BRAND_SITES: [RegExp, string][] = [
   [/adidas|اديداس|أديداس/i, "adidas.com.eg"],
-  [/waikiki|lcw|\blc\b|وايكيكي|ال ?سي ?وايكيكي/i, "lcwaikiki.eg"],
+  [/waikiki|lcw|وايكيكي|ال ?سي ?وايكيكي/i, "lcwaikiki.eg"],
   [/\bactiv\b|اكتيف|أكتيف|أبو ?العلا|ابو ?العلا/i, "activ.eg"],
   [/\bzara\b|زارا/i, "zara.com/eg"],
   [/h ?& ?m\b|\bhm\b|اتش ?اند ?ام|إتش ?آند ?إم/i, "eg.hm.com"],
   [/shein|شي ?ان/i, "m.shein.com/ar"],
-  [/\bmax\b|ماكس/i, "maxfashion.com/eg"],
+  [/\bmax fashion\b|ماكس فاشن/i, "maxfashion.com/eg"],
   [/namshi|نمشي/i, "namshi.com"],
   // Clothes searched from the home page (no section picked): the fashion stores.
   [/ملابس|هدوم|لبس|تيشيرت|تي ?شيرت|قميص|بنطلون|جينز|فستان|عباي[ةه]|جاكيت|جاكت|هودي|بلوز[ةه]|جيب[ةه]|بيجام[ةه]|سويت ?شيرت|كوتشي|جزم[ةه]|حذاء|شوز|\b(t-?shirt|shirt|jeans|dress|hoodie|jacket|sneakers?|shoes)\b/i, "namshi.com"],
@@ -284,7 +285,7 @@ const EXTRA_SITES: Record<string, string[]> = {
   "Furniture & Home": ["homzmart.com", "ikea.com/eg", "raneen.com"],
   "Fashion": ["namshi.com", "lcwaikiki.eg", "maxfashion.com/eg"],
   "Sports & Fitness": ["activ.eg", "adidas.com.eg"],
-  "Software & Apps": ["2b.com.eg", "sigma-computer.com"],
+  "Software & Apps": ["microsoft.com", "adobe.com", "eset.com", "norton.com"],
   "Watches & Jewelry": ["namshi.com"],
   "Beauty & Personal Care": ["namshi.com", "el-ezaby.com"],
   "Health & Medical": ["el-ezaby.com"],
@@ -388,7 +389,7 @@ const SPECIAL: Record<string, Special> = {
   "Health & Medical": { sites: ["el-ezaby.com", "noon.com", "jumia.com.eg"], strict: true },
   "Kids & Baby": { sites: ["mumzworld.com", "noon.com", "jumia.com.eg"] },
   "Sports & Fitness": { sites: ["activ.eg", "adidas.com.eg", "noon.com", "jumia.com.eg", "dubizzle.com.eg"], strict: true },
-  "Software & Apps": { q: "برامج كمبيوتر ومفاتيح تفعيل software license", sites: ["jumia.com.eg", "noon.com", "2b.com.eg", "sigma-computer.com"], amazon: true },
+  "Software & Apps": { q: "برامج كمبيوتر ومفاتيح تفعيل software license", sites: ["microsoft.com", "adobe.com", "eset.com", "norton.com"], amazon: true },
   "PC & Laptop Software": { q: "ويندوز أوفيس مفتاح تفعيل Windows Office license" },
   "Antivirus & Security": { q: "برنامج حماية أنتي فيروس Kaspersky ESET Norton" },
   "Design & Editing Software": { q: "اشتراك Adobe برامج تصميم ومونتاج" },
@@ -516,7 +517,7 @@ async function searchContext(q: string, categoryId: number | null): Promise<Sear
   const cars = !toyQuery && (root === "Vehicles" || (!categoryId && CAR_WORDS.test(q)));
   const parts = cars && (names.some((n) => /Parts/i.test(n)) || PART_WORDS.test(q));
   const special = cars ? null : specialFor(names, q, !!categoryId);
-  return { cars, parts, root, names, special, brands: cars ? [] : brandSites(q) };
+  return { cars, parts, root, names, special, brands: cars || !allowFashionBrands(root, !!categoryId) ? [] : brandSites(q) };
 }
 
 /** What to look for when someone opens a car category (its English name alone finds books and toys). */
@@ -552,6 +553,7 @@ const JUNK_TITLE = /^[\da-f]{8}-[\da-f]{4}|\.(jpe?g|png|webp|gif)(\?|$)/i;
 /** Drops toys, Gulf/abroad pages and junk titles from section searches. */
 function noToys<T extends { title: string }>(items: T[], ctx: SearchCtx): T[] {
   items = items.filter((p) => !JUNK_TITLE.test(p.title) && categoryTitleMatches(ctx.names[0] ?? "", p.title));
+  if (ctx.root === "Software & Apps") items = items.filter((p) => legitimateSoftwareTitle(p.title));
   if (ctx.cars) return items.filter((p) => !TOY_WORDS.test(p.title) && !ABROAD.test(p.title));
   return items.filter((p) => !ABROAD.test(p.title));
 }
@@ -1330,7 +1332,8 @@ async function handle(req: Request): Promise<Response> {
       }
       const feeds = await refreshAutoDeals(supabase, Deno.env.get("DEALS_PUBLIC_FEEDS") ?? "[]");
       const coupons = await refreshAdmitadCoupons(supabase).catch((e) => ({ admitad: "error: " + String(e).slice(0, 80) }));
-      return Response.json({ ...feeds, ...coupons }, { headers: cors });
+      const awin = await refreshAwinCoupons(supabase).catch(() => ({ awin: "sync failed" }));
+      return Response.json({ ...feeds, ...coupons, ...awin }, { headers: cors });
     }
     // Weekly refresh (pg_cron) of the quick offer searches so the Offers tab is never empty.
     // Outside the daily user limit; protected by NOTIFY_SECRET.

@@ -111,6 +111,10 @@ class _ComparePricesSheetState extends State<ComparePricesSheet> {
                 })),
             ]),
           )),
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Text(context.tr('comparisonShippingNotice'), style: Theme.of(context).textTheme.bodySmall),
+        )),
         // Price summary
         if (low != null)
           SliverToBoxAdapter(

@@ -19,6 +19,7 @@ import 'account_screen.dart';
 import 'auth_screen.dart';
 import 'chats_screen.dart';
 import 'contact_screen.dart';
+import 'deals_screen.dart';
 import 'edit_listing_screen.dart';
 import 'home_screen.dart';
 import 'notifications_screen.dart';
@@ -76,6 +77,9 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
       }
       if (kIsWeb && Uri.base.queryParameters['view'] == 'contact' && mounted) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen()));
+      }
+      if (kIsWeb && Uri.base.queryParameters['view'] == 'offers' && mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen()));
       }
       await AppUpdate.check(context);
       if (mounted) RateApp.countOpen(context);
@@ -155,6 +159,10 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _searchKey.currentState?.applyExternal(query: query, categoryId: categoryId, governorate: governorate);
     });
+  }
+
+  void openInbox(int index) {
+    if (index == 3 || index == 4) _onTap(index);
   }
 
   Future<void> _onTap(int i) async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
@@ -27,6 +28,67 @@ import 'under_price_screen.dart';
 
 const _navy = Color(0xFF14243E);
 const _orange = Color(0xFFF36A24);
+
+/// Compact native header: same official identity as the desktop site.
+class MobileMarketplaceHeader extends StatelessWidget {
+  const MobileMarketplaceHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppState.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(children: [
+            ClipRRect(borderRadius: BorderRadius.circular(10),
+              child: Image.asset('assets/brand/logo.png', width: 42, height: 42)),
+            const SizedBox(width: 8),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(context.tr('appName'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+              Text('Qetaatak.com', style: Theme.of(context).textTheme.labelSmall),
+            ])),
+            ValueListenableBuilder<int>(
+              valueListenable: NotificationsCenter.chatUnread,
+              builder: (_, n, __) => IconButton(
+                tooltip: context.tr('chats'),
+                onPressed: () => Shell.of(context)?.openInbox(3),
+                icon: Badge(isLabelVisible: n > 0, label: Text(n > 99 ? '99+' : '$n'), child: const Icon(Icons.chat_bubble_outline)),
+              ),
+            ),
+            ValueListenableBuilder<int>(
+              valueListenable: NotificationsCenter.unread,
+              builder: (_, n, __) => IconButton(
+                tooltip: context.tr('notifications'),
+                onPressed: () => Shell.of(context)?.openInbox(4),
+                icon: Badge(isLabelVisible: n > 0, label: Text(n > 99 ? '99+' : '$n'), child: const Icon(Icons.notifications_none)),
+              ),
+            ),
+            PopupMenuButton<String>(
+              tooltip: context.tr('appearance'),
+              onSelected: (v) {
+                if (v == 'language') {
+                  app.toggle();
+                } else {
+                  app.setThemeMode(Theme.of(context).brightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'theme', child: Text(context.tr('appearance'))),
+                PopupMenuItem(value: 'language', child: Text(context.tr('language'))),
+              ],
+              icon: const Icon(Icons.more_vert),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
 
 /// Web-only navigation. The native app retains its existing navigation bar.
 class WebMarketplaceHeader extends StatelessWidget {
@@ -270,7 +332,10 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
   void _open(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   void _listing(Listing l) => _open(ListingScreen(listingId: l.id));
   void _categoryPage(Category c) => _open(CategoryScreen(category: c));
-  void _deals() => _open(const DealsScreen());
+  Future<void> _deals() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen()));
+    if (mounted) setState(_loadDeals);
+  }
   Widget _title(String title, {VoidCallback? more}) => Padding(
     padding: const EdgeInsets.only(top: 26, bottom: 12),
     child: Row(children: [
@@ -300,7 +365,60 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     onChanged: (v) => setState(() => _governorate = v),
   );
 
+  Widget _mobileHero() {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: scheme.outlineVariant)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: 148, child: Stack(fit: StackFit.expand, children: [
+          Image.asset('assets/brand/web-marketplace.webp', fit: BoxFit.cover, excludeFromSemantics: true),
+          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+            colors: [Color(0xEE14243E), Color(0xBB14243E), Color(0x8014243E)]))),
+          Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 350),
+              child: Align(key: ValueKey(_heroSlide), alignment: AlignmentDirectional.centerStart,
+                child: Text(context.tr(_heroKeys[_heroSlide]), maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 23, height: 1.25, fontWeight: FontWeight.w900))),
+            )),
+            Row(children: [
+              Text(context.tr('appName'), style: const TextStyle(color: Color(0xFFFFB47A), fontSize: 22, fontWeight: FontWeight.w900)),
+              const Spacer(),
+              for (var i = 0; i < _heroKeys.length; i++)
+                InkWell(onTap: () => setState(() => _heroSlide = i),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Semantics(button: true, label: context.tr(_heroKeys[i]),
+                    child: SizedBox(width: 24, height: 30, child: Center(child: Icon(
+                      i == _heroSlide ? Icons.circle : Icons.circle_outlined, size: 9, color: Colors.white))))),
+              if (!MediaQuery.disableAnimationsOf(context))
+                IconButton(visualDensity: VisualDensity.compact,
+                  tooltip: context.tr(_heroPaused ? 'webResume' : 'webPause'),
+                  onPressed: () { setState(() => _heroPaused = !_heroPaused); _startHeroTimer(); },
+                  icon: Icon(_heroPaused ? Icons.play_arrow : Icons.pause, size: 18, color: Colors.white)),
+            ]),
+          ])),
+        ])),
+        Padding(padding: const EdgeInsets.all(12), child: Column(children: [
+          _searchField(),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: _categoryFilter()),
+            const SizedBox(width: 8),
+            Expanded(child: _regionFilter()),
+          ]),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: _search, icon: const Icon(Icons.search), label: Text(context.tr('search')))),
+          Text(context.tr('webRegionNote'), style: Theme.of(context).textTheme.bodySmall, maxLines: 3),
+        ])),
+      ]),
+    );
+  }
+
   Widget _hero(bool wide) {
+    if (!kIsWeb && !wide) return _mobileHero();
     final content = Padding(
       padding: EdgeInsets.all(wide ? 32 : 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -385,7 +503,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         if (c != null) _categoryPage(c);
       }),
     ];
-    final columns = bounds.maxWidth >= 800 ? 6 : bounds.maxWidth >= 440 ? 3 : 2;
+    final columns = bounds.maxWidth >= 800 ? 6 : bounds.maxWidth >= 320 ? 3 : 2;
     final width = (bounds.maxWidth - (columns - 1) * 8) / columns;
     final scheme = Theme.of(context).colorScheme;
     return Wrap(spacing: 8, runSpacing: 8, children: [
@@ -406,20 +524,30 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         )),
     ]);
   });
+  Widget _couponSection() => FutureBuilder<List<Coupon>>(future: _coupons, builder: (context, s) {
+    if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+    final now = DateTime.now();
+    final coupons = (s.data ?? const <Coupon>[]).where((c) =>
+      c.active && (c.expiresAt == null || c.expiresAt!.isAfter(now)) &&
+      (c.url == null || c.url!.isEmpty || safeExternalUri(c.url!) != null)).toList();
+    // Actual promo codes come first; the repository already sorts newest first.
+    final latest = [
+      ...coupons.where((c) => c.code?.trim().isNotEmpty == true),
+      ...coupons.where((c) => c.code?.trim().isNotEmpty != true),
+    ].take(15).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(context.tr('newestCoupons'), more: _deals),
+      if (s.hasError) OutlinedButton(onPressed: () => setState(_loadDeals), child: Text(context.tr('retry')))
+      else if (latest.isEmpty) Card(child: ListTile(
+        leading: const Icon(Icons.confirmation_number_outlined),
+        title: Text(context.tr('noCoupons')), onTap: _deals))
+      else CouponCarousel(coupons: latest),
+      Text(context.tr('autoDealAffiliateNotice'), style: Theme.of(context).textTheme.bodySmall),
+    ]);
+  });
+
   Widget _dealSection() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    _title(context.tr('webCouponsDeals'), more: _deals),
-    Text(context.tr('autoDealAffiliateNotice'), style: Theme.of(context).textTheme.bodySmall),
-    const SizedBox(height: 10),
-    FutureBuilder<List<Coupon>>(future: _coupons, builder: (context, s) {
-      if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-      final now = DateTime.now();
-      final coupons = (s.data ?? const <Coupon>[]).where((c) => c.active && (c.expiresAt == null || c.expiresAt!.isAfter(now)) && (c.url == null || c.url!.isEmpty || safeExternalUri(c.url!) != null)).take(4).toList();
-      if (coupons.isEmpty) return const SizedBox.shrink();
-      return LayoutBuilder(builder: (context, sizing) {
-        final width = sizing.maxWidth >= 750 ? (sizing.maxWidth - 12) / 2 : sizing.maxWidth;
-        return Wrap(spacing: 12, children: [for (final c in coupons) SizedBox(width: width, child: CouponCard(c))]);
-      });
-    }),
+    _title(context.tr('storeOffers'), more: _deals),
     FutureBuilder<List<ExternalProduct>>(future: _offers, builder: (context, s) {
       if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
       final items = (s.data ?? const <ExternalProduct>[]).take(8).toList();
@@ -471,6 +599,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         controller: widget.controller,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          section(_couponSection()),
           section(Padding(padding: const EdgeInsets.only(top: 18), child: _hero(wide))),
           section(Padding(padding: const EdgeInsets.only(top: 16), child: _actions())),
           section(const Padding(padding: EdgeInsets.only(top: 12), child: TripsTravelRow(webCompact: true))),

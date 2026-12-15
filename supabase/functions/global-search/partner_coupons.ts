@@ -45,6 +45,8 @@ export async function refreshAdmitadCoupons(db: any) {
   const token = (await tokenRes.json())?.access_token;
   if (!token) return { admitad: "no token" };
   const rows: Row[] = [];
+  let complete = false;
+  const seen = new Set<string>();
   for (let offset = 0; offset < 1000; offset += 200) {
     const r = await fetch(`https://api.admitad.com/coupons/website/${encodeURIComponent(site)}/?limit=200&offset=${offset}`, {
       headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000),
@@ -64,10 +66,15 @@ export async function refreshAdmitadCoupons(db: any) {
     }
     const json = await r.json();
     // deno-lint-ignore no-explicit-any
-    const items = (json?.results ?? []) as any[];
-    for (const c of items) { const row = admitadRow(c); if (row) rows.push(row); }
-    if (items.length < 200) break;
+    if (!Array.isArray(json?.results)) return { admitad: "unexpected response; previous offers retained" };
+    const items = json.results as any[];
+    for (const c of items) {
+      const row = admitadRow(c);
+      if (row && !seen.has(row.external_id)) { seen.add(row.external_id); rows.push(row); }
+    }
+    if (items.length < 200) { complete = true; break; }
   }
+  if (!complete) return { admitad: "page limit reached; previous offers retained" };
   const { data, error } = await db.rpc("replace_source_coupons", { p_source: "admitad", p_rows: rows });
   if (error) return { admitad: "save failed: " + error.message };
   return { admitad: "ok", coupons: rows.length, saved: data };

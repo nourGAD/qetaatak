@@ -54,7 +54,7 @@ class Push {
   }
 
   static Future<void> _openWhenReady(Map<String, dynamic> data) async {
-    for (var i = 0; i < 30 && navigatorKey.currentState == null; i++) {
+    for (var i = 0; i < 100 && (navigatorKey.currentState == null || Shell.current == null); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     await openData(data);
@@ -114,7 +114,7 @@ class Push {
       _native.setMethodCallHandler((call) async {
         if (call.method == 'openPush' && call.arguments is Map) {
           NotificationsCenter.incoming();
-          await openData((call.arguments as Map).map((k, v) => MapEntry('$k', v)));
+          await _openWhenReady((call.arguments as Map).map((k, v) => MapEntry('$k', v)));
         }
       });
       final initial = await fm.getInitialMessage();
@@ -187,7 +187,9 @@ class Push {
     switch (data['type']) {
       case 'chat':
         final id = int.tryParse('${data['conversation_id']}');
-        if (id != null && myId != null) nav.push(MaterialPageRoute(builder: (_) => ChatScreen(conversationId: id)));
+        if (id != null && id > 0 && myId != null && nav.mounted) {
+          nav.push(MaterialPageRoute(builder: (_) => ChatScreen(conversationId: id)));
+        }
       case 'listing':
         final id = int.tryParse('${data['listing_id']}');
         if (id != null) nav.push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: id)));

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
@@ -304,6 +305,22 @@ class Repo {
         }
       }();
 
+  static const shoppingCountries = ['EG', 'SA', 'AE', 'KW', 'QA', 'US', 'GB', 'DE', 'FR'];
+  static Future<String?> shoppingCountryOverride() async {
+    final value = (await SharedPreferences.getInstance()).getString('shopping_country');
+    return shoppingCountries.contains(value) ? value : null;
+  }
+  static Future<void> setShoppingCountry(String? value) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (value != null && shoppingCountries.contains(value)) {
+      await prefs.setString('shopping_country', value);
+    } else {
+      await prefs.remove('shopping_country');
+    }
+  }
+  static Future<String?> shoppingCountry() async =>
+      await shoppingCountryOverride() ?? await visitorCountry();
+
   /// Products from online stores for [query] (via the `global-search` Edge Function).
   /// Returns an empty list if the function isn't deployed yet.
   /// With [live] false only already-saved results are returned (no outside search quota used).
@@ -317,7 +334,7 @@ class Repo {
         if (browse) 'kind': 'category',
         'live': live,
         'device': Analytics.deviceId,
-        'country': await visitorCountry(),
+        'country': await shoppingCountry(),
         'lang': lang,
       });
       final data = res.data;
@@ -1153,13 +1170,16 @@ class Repo {
 
   // ---------- Coupons + store offers ----------
   static Future<List<Coupon>> coupons({bool all = false}) async {
-    final rows = await db.from('coupons').select().order('sort', ascending: true).order('created_at', ascending: false);
+    final query = db.from('coupons').select();
+    final rows = all
+        ? await query.order('sort', ascending: true).order('created_at', ascending: false)
+        : await query.order('created_at', ascending: false).order('id', ascending: false);
     final now = DateTime.now();
     // Network coupons carry the countries they work in; show the visitor's (Egypt when unknown).
-    final cc = all ? null : (await visitorCountry()) ?? 'EG';
+    final cc = all ? null : (await shoppingCountry()) ?? 'EG';
     bool here(Map<String, dynamic> m) {
       final r = (m['region'] as String?)?.toUpperCase();
-      return cc == null || r == null || r.isEmpty || r.split(',').contains(cc);
+      return cc == null || r == null || r.isEmpty || r.split(',').map((v) => v.trim()).contains(cc);
     }
     return rows
         .where(here)

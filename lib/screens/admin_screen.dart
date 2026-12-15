@@ -1099,12 +1099,16 @@ class _ToolsState extends State<_Tools> {
   List<String>? _words;
   List<Map<String, dynamic>>? _errors;
   bool _sending = false;
+  Future<List<dynamic>>? _audit;
+
+  Future<List<dynamic>> _loadAudit() async => (await db.rpc('admin_recent_changes')) as List<dynamic>;
 
   @override
   void initState() {
     super.initState();
     if (!widget.securityOnly) return;
     _loadWords();
+    _audit = _loadAudit();
     Repo.adminErrors().then((e) {
       if (mounted) setState(() => _errors = e);
     }).catchError((_) {
@@ -1188,6 +1192,28 @@ class _ToolsState extends State<_Tools> {
           ),
         ]),
         if (!widget.securityOnly) _card(context.tr('forceUpdate'), Icons.system_update, const [_UpdateSettings()]),
+        if (widget.securityOnly) _card(context.tr('adminAudit'), Icons.history, [
+          Text(context.tr('adminAuditHint'), style: Theme.of(context).textTheme.bodySmall),
+          Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
+            tooltip: context.tr('retry'), icon: const Icon(Icons.refresh),
+            onPressed: () => setState(() => _audit = _loadAudit()))),
+          FutureBuilder<List<dynamic>>(future: _audit, builder: (context, s) {
+            if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+            if (s.hasError) return Text(context.tr('error'));
+            final rows = s.data ?? [];
+            if (rows.isEmpty) return Text(context.tr('adminAuditEmpty'));
+            return Column(children: [
+              for (final r in rows)
+                ListTile(dense: true, contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.history),
+                  title: Text(context.tr(r['object_name'] == 'coupons' ? 'adminAuditCoupons' : 'adminAuditSettings')),
+                  subtitle: Text(context.timeAgo(DateTime.parse(r['happened_at'] as String))),
+                  trailing: Text(context.tr(switch (r['operation']) {
+                    'INSERT' => 'adminAuditInsert', 'DELETE' => 'adminAuditDelete', _ => 'adminAuditUpdate',
+                  }))),
+            ]);
+          }),
+        ]),
         if (widget.securityOnly) _card(context.tr('waVerifyNumber'), Icons.verified_user_outlined, const [_WhatsappSetting()]),
         if (!widget.securityOnly) _card(context.tr('dailyPushes'), Icons.notifications_active_outlined, const [_DailyPushes()]),
         if (widget.securityOnly) _card(context.tr('blockedWords'), Icons.block, [

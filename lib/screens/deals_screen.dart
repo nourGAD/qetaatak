@@ -1,7 +1,9 @@
+import 'dart:async';
 import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
+import '../external_links.dart';
 
 import '../category_widgets.dart';
 import '../compare_sheet.dart';
@@ -51,6 +53,35 @@ class _Coupons extends StatefulWidget {
 class _CouponsState extends State<_Coupons> {
   String _query = '';
   bool _codesOnly = false;
+  String? _country;
+
+  @override
+  void initState() {
+    super.initState();
+    Repo.shoppingCountryOverride().then((v) {
+      if (mounted) setState(() => _country = v);
+    });
+  }
+  Widget _countryPicker() => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+    child: DropdownButtonFormField<String>(
+      initialValue: _country ?? '',
+      key: ValueKey(_country),
+      isExpanded: true,
+      decoration: InputDecoration(labelText: context.tr('shoppingCountry'), prefixIcon: const Icon(Icons.public)),
+      items: [
+        DropdownMenuItem(value: '', child: Text(context.tr('countryAutomatic'))),
+        for (final c in Repo.shoppingCountries)
+          DropdownMenuItem(value: c, child: Text(context.tr('shopCountry$c'))),
+      ],
+      onChanged: (v) async {
+        await Repo.setShoppingCountry(v == '' ? null : v);
+        if (!mounted) return;
+        setState(() => _country = v == '' ? null : v);
+        await _reload();
+      },
+    ),
+  );
   late Future<(List<Coupon>, bool)> _future = _load();
 
   Future<(List<Coupon>, bool)> _load() async {
@@ -73,19 +104,20 @@ class _CouponsState extends State<_Coupons> {
         action: OutlinedButton(onPressed: _reload, child: Text(context.tr('retry'))));
       final (list, admin) = s.data ?? (const <Coupon>[], false);
       if (list.isEmpty) {
-        return EmptyState(icon: Icons.confirmation_number_outlined,
+        return Column(children: [_countryPicker(), Expanded(child: EmptyState(icon: Icons.confirmation_number_outlined,
           text: context.tr(admin ? 'noCouponsAdmin' : 'noCoupons'),
           action: admin
             ? FilledButton.icon(onPressed: () async {
                 await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 8)));
                 if (mounted) await _reload();
               }, icon: const Icon(Icons.add), label: Text(context.tr('addCoupon')))
-            : OutlinedButton(onPressed: _reload, child: Text(context.tr('retry'))));
+            : OutlinedButton(onPressed: _reload, child: Text(context.tr('retry')))))]);
       }
       final filtered = list.where((c) =>
         (!_codesOnly || (c.code?.isNotEmpty ?? false)) &&
         '${c.store} ${c.title} ${c.code ?? ''}'.toLowerCase().contains(_query)).toList();
       return Column(children: [
+        _countryPicker(),
         Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), child: TextField(
           onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
           decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: context.tr('couponSearch')),
@@ -106,9 +138,173 @@ class _CouponsState extends State<_Coupons> {
   );
 }
 
+/// A responsive newest-first coupon rail, with manual pause and swipe/arrow controls.
+class CouponCarousel extends StatefulWidget {
+  final List<Coupon> coupons;
+  const CouponCarousel({super.key, required this.coupons});
+
+  @override
+  State<CouponCarousel> createState() => _CouponCarouselState();
+}
+
+class _CouponCarouselState extends State<CouponCarousel> with WidgetsBindingObserver {
+  final _controller = ScrollController();
+  Timer? _timer;
+  bool _paused = false, _hover = false, _active = true;
+  double _step = 300;
+  DateTime _lastInteraction = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || !_active || _paused || _hover || MediaQuery.disableAnimationsOf(context)
+          || DateTime.now().difference(_lastInteraction) < const Duration(seconds: 7)
+          || !_controller.hasClients || _controller.position.isScrollingNotifier.value) return;
+      _move(1, automatic: true);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _active = state == AppLifecycleState.resumed;
+  }
+
+  @override
+  void didUpdateWidget(covariant CouponCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.coupons.isNotEmpty && widget.coupons.isNotEmpty &&
+        oldWidget.coupons.first.id != widget.coupons.first.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _controller.hasClients) _controller.jumpTo(0);
+      });
+    }
+  }
+
+  void _move(int direction, {bool automatic = false}) {
+    if (!_controller.hasClients) return;
+    if (!automatic) _lastInteraction = DateTime.now();
+    final position = _controller.position;
+    final max = position.maxScrollExtent;
+    if (max <= 1) return;
+    final current = position.pixels;
+    final target = direction > 0 && current >= max - 1 ? 0.0 :
+      direction < 0 && current <= 1 ? max : (current + direction * _step).clamp(0.0, max).toDouble();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.jumpTo(target);
+    } else {
+      _controller.animateTo(target, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) {
+    final width = bounds.maxWidth;
+    final cardWidth = width >= 960 ? (width - 24) / 3 :
+      width >= 620 ? (width - 12) / 2 : (width - 22).clamp(0.0, 380.0).toDouble();
+    _step = cardWidth + 12;
+    final canScroll = cardWidth * widget.coupons.length + 12 * (widget.coupons.length - 1) > width + 1;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    return Column(children: [
+      if (canScroll) Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        IconButton(tooltip: context.tr('couponPrevious'), onPressed: () => _move(-1),
+          icon: Icon(rtl ? Icons.chevron_right : Icons.chevron_left)),
+        if (!reducedMotion)
+          IconButton(tooltip: context.tr(_paused ? 'webResume' : 'webPause'),
+            onPressed: () => setState(() => _paused = !_paused),
+            icon: Icon(_paused ? Icons.play_arrow : Icons.pause)),
+        IconButton(tooltip: context.tr('couponNext'), onPressed: () => _move(1),
+          icon: Icon(rtl ? Icons.chevron_left : Icons.chevron_right)),
+      ]),
+      MouseRegion(onEnter: (_) => _hover = true, onExit: (_) => _hover = false,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (n is ScrollStartNotification && n.dragDetails != null) _lastInteraction = DateTime.now();
+            return false;
+          },
+          child: SizedBox(height: 162.0 + (textScale - 1).clamp(0.0, 3.0).toDouble() * 96,
+            child: ListView.separated(controller: _controller, scrollDirection: Axis.horizontal,
+              itemCount: widget.coupons.length, separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (_, i) => SizedBox(width: cardWidth,
+                child: _CouponTicket(coupon: widget.coupons[i])))),
+        )),
+    ]);
+  });
+}
+
+class _CouponTicket extends StatelessWidget {
+  final Coupon coupon;
+  const _CouponTicket({required this.coupon});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = coupon;
+    final scheme = Theme.of(context).colorScheme;
+    final (bg, fg) = storeColors(c.store);
+    final code = c.code?.trim() ?? '';
+    final hasLink = c.url != null && safeExternalUri(c.url!) != null;
+    return DecoratedBox(decoration: BoxDecoration(
+      color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: scheme.outlineVariant)),
+      child: Padding(padding: const EdgeInsets.all(12), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Flexible(child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+              child: Text(c.store, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: fg, fontWeight: FontWeight.w800)))),
+            const Spacer(),
+            Icon(Icons.confirmation_number_outlined, size: 20, color: scheme.primary),
+          ]),
+          const SizedBox(height: 8),
+          Expanded(child: Text(c.title.split('\n')[context.isAr || !c.title.contains('\n') ? 0 : 1],
+            maxLines: 3, overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+          Row(children: [
+            if (code.isNotEmpty) Expanded(child: OutlinedButton(
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: code));
+                Repo.couponUsed(c.id);
+                if (context.mounted) showSnack(context, context.tr('codeCopied'));
+              },
+              child: Row(children: [
+                Expanded(child: Text(code, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w900))),
+                const Icon(Icons.copy, size: 17),
+              ]),
+            )),
+            if (code.isNotEmpty && hasLink) const SizedBox(width: 8),
+            if (hasLink) Expanded(child: FilledButton(
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+              onPressed: () => openExternalLink(context, c.url!, onOpened: () {
+                if (code.isEmpty) Repo.couponUsed(c.id);
+              }),
+              child: Text(context.tr('couponOfferLink'), maxLines: 1, overflow: TextOverflow.ellipsis),
+            )),
+          ]),
+        ],
+      )),
+    );
+  }
+}
+
 class CouponCard extends StatelessWidget {
   final Coupon c;
-  const CouponCard(this.c, {super.key});
+  final bool compact;
+  const CouponCard(this.c, {super.key, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -131,10 +327,14 @@ class CouponCard extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                if (c.expiresAt != null)
+                Text(c.title, maxLines: compact ? 2 : null, overflow: compact ? TextOverflow.ellipsis : null, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                if (!compact && c.expiresAt != null)
                   Text(context.tr('validUntil', args: {'d': MaterialLocalizations.of(context).formatMediumDate(c.expiresAt!.toLocal())}),
                       style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                if (!compact)
+                  Text(c.verifiedAt == null ? context.tr('couponNotVerified') :
+                    context.tr('couponCheckedAt', args: {'d': MaterialLocalizations.of(context).formatMediumDate(c.verifiedAt!.toLocal())}),
+                    style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   if (c.code != null && c.code!.isNotEmpty)
@@ -152,21 +352,28 @@ class CouponCard extends StatelessWidget {
                           color: AppColors.primary.withValues(alpha: 0.06),
                         ),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Text(c.code!,
-                              style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2, color: AppColors.primary)),
+                          Flexible(child: Text(c.code!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2, color: AppColors.primary))),
                           const SizedBox(width: 6),
                           const Icon(Icons.copy, size: 16, color: AppColors.primary),
                         ]),
                       ),
                     ),
-                  if (c.url != null && c.url!.isNotEmpty)
+                  if (c.url != null && safeExternalUri(c.url!) != null)
                     FilledButton(
                       style: FilledButton.styleFrom(minimumSize: const Size(0, 36)),
                       onPressed: () {
-                        if (c.code == null) Repo.couponUsed(c.id);
-                        launchUrl(Uri.parse(c.url!), mode: LaunchMode.externalApplication);
+                        openExternalLink(context, c.url!, onOpened: () { if (c.code == null) Repo.couponUsed(c.id); });
                       },
                       child: Text(context.tr('couponOfferLink')),
+                    ),
+                  if (!compact)
+                    IconButton(
+                      tooltip: context.tr('share'),
+                      onPressed: () => Share.share([c.store, c.title, if (c.code?.isNotEmpty == true) c.code!,
+                        if (c.url != null && safeExternalUri(c.url!) != null) c.url!,
+                        'https://qetaatak.com/?view=offers'].join('\n')),
+                      icon: const Icon(Icons.share_outlined),
                     ),
                 ]),
               ]),

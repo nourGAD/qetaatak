@@ -536,8 +536,8 @@ class Coupon {
   final String store, title;
   final String? code, url;
   final bool active;
-  final DateTime? expiresAt;
-  Coupon(this.id, this.store, this.title, this.code, this.url, this.active, this.expiresAt, this.copies, this.sort);
+  final DateTime? expiresAt, verifiedAt;
+  Coupon(this.id, this.store, this.title, this.code, this.url, this.active, this.expiresAt, this.copies, this.sort, {this.verifiedAt});
   factory Coupon.fromMap(Map<String, dynamic> m) => Coupon(
         m['id'] as int,
         m['store'] as String,
@@ -548,5 +548,6 @@ class Coupon {
         m['expires_at'] == null ? null : DateTime.parse(m['expires_at'] as String),
         (m['copies'] as int?) ?? 0,
         (m['sort'] as int?) ?? 0,
+        verifiedAt: DateTime.tryParse(m['verified_at'] as String? ?? ''),
       );
 }

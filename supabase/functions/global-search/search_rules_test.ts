@@ -46,3 +46,33 @@ Deno.test("auto deals excludes expired, non-discounted and malformed offers", ()
   assert(parseFeeds("[]").length === 0);
   assert(parseFeeds(JSON.stringify([feed, feed])).length === 1);
 });
+
+import { normalizeEgyptianSearch, allowFashionBrands, legitimateSoftwareTitle } from "./search_rules.ts";
+Deno.test("Egyptian numerals, isolated brand sites and software provenance filter", () => {
+  assert(normalizeEgyptianSearch("  آيفون ١٦  برو  ") === "آيفون 16 برو");
+  assert(!allowFashionBrands("Mobiles & Electronics", true));
+  assert(allowFashionBrands("Fashion", true));
+  assert(allowFashionBrands("", false));
+  assert(!legitimateSoftwareTitle("Windows crack keygen"));
+  assert(!legitimateSoftwareTitle("برنامج مكرك"));
+  assert(legitimateSoftwareTitle("Microsoft 365 subscription"));
+});
+
+import { awinRow, awinPage } from "./awin_coupons.ts";
+Deno.test("Awin only imports joined, active and geographically eligible promo codes", () => {
+  const now = Date.parse("2026-12-15T00:00:00Z");
+  const sample = { promotionId: 1, type: "voucher", advertiser: { joined: true, name: "Store" },
+    title: "15% off", startDate: "2026-12-01T00:00:00", endDate: "2026-12-31T00:00:00",
+    urlTracking: "https://www.awin1.com/cread.php", regions: { all: false, list: [{ countryCode: "EG" }] },
+    voucher: { code: "EXAMPLE" } };
+  assert(awinRow(sample, now)?.code === "EXAMPLE");
+  assert(awinRow(sample, now)?.region === "EG");
+  assert(!awinRow({ ...sample, advertiser: { joined: false, name: "Store" } }, now));
+  assert(!awinRow({ ...sample, endDate: "2026-12-14T00:00:00" }, now));
+  assert(!awinRow({ ...sample, startDate: "2027-01-01T00:00:00" }, now));
+  assert(!awinRow({ ...sample, voucher: { code: null } }, now));
+  assert(!awinRow({ ...sample, urlTracking: "http://example.com" }, now));
+  assert(!awinRow({ ...sample, regions: { all: false } }, now));
+  assert(awinPage({ promotions: [sample] })?.length === 1);
+  assert(awinPage({ unexpected: [sample] }) === null);
+});
