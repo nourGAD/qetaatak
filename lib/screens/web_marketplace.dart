@@ -695,6 +695,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           section(_strip(context.tr('recentlyViewed'), widget.recent)),
           section(_strip(context.tr('partsForYourCar'), widget.myParts, more: () => _open(const GarageScreen()))),
           section(_strip(context.tr('fromFollowed'), widget.followed)),
+          section(const Padding(padding: EdgeInsets.only(top: 20), child: DevelopmentServicesBanner(animated: true))),
           // People's ads come last for now.
           section(_title(context.tr('latest'), more: () => Shell.of(context)?.openSearch())),
           if (widget.listings.isEmpty && widget.loading)
@@ -710,7 +711,6 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           section(_strip(context.tr('forYou'), widget.forYou)),
           if (rest.isNotEmpty) ...[section(_title(context.tr('webMoreListings'))), listings(rest)],
           if (widget.loading && widget.listings.isNotEmpty) section(const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))),
-          section(const Padding(padding: EdgeInsets.only(top: 20), child: DevelopmentServicesBanner(animated: true))),
           section(Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: TextButton.icon(
             onPressed: () => _open(const ContactScreen()), icon: const Icon(Icons.support_agent), label: Text(context.tr('contactUs')))))),
         ],

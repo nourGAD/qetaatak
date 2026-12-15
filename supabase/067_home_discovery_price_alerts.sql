@@ -132,7 +132,7 @@ revoke all on function public.home_trending_searches(text) from public;
 grant execute on function public.home_trending_searches(text) to anon,authenticated;
 
 -- Migration smoke test runs only against a transaction-local temporary table.
-do $
+do $$
 begin
   create temporary table qetaatak_drop_smoke (price numeric, currency text, previous_price numeric, price_dropped_at timestamptz) on commit drop;
   create trigger qetaatak_drop_smoke_trigger before update of price,currency on qetaatak_drop_smoke
@@ -155,4 +155,4 @@ begin
     raise exception 'currency smoke test failed';
   end if;
   drop table qetaatak_drop_smoke;
-end $;
+end $$;
