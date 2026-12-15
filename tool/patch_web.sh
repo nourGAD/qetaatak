@@ -28,3 +28,5 @@ echo "web patched"
 sed -i 's/"description": "[^"]*"/"description": "قطعتك — اشتري وبيع وقارن أسعار المتاجر عالميًا"/' web/manifest.json
 # Loading screen (logo + "بيحمل") until the app draws its first frame, instead of a white page.
 sed -i 's#<body>#<body>\n  <div id="splash" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:\#F6F5F2;font-family:sans-serif;z-index:9">\n    <img src="icons/Icon-192.png" width="96" height="96" style="border-radius:22px" alt="">\n    <div style="margin-top:14px;font-size:20px;font-weight:800;color:\#E8590C">قطعتك</div>\n    <div style="margin-top:8px;font-size:14px;color:\#777">بيحمل…</div>\n  </div>\n  <script src="/splash.js"></script>#' web/index.html
+# Admitad (Mitgo) website ownership verification.
+sed -i 's#</head>#  <meta name="mitgo-verification" content="6623636d-e248-4ead-b19e-906630a886b7" />\n</head>#' web/index.html
