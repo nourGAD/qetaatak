@@ -58,8 +58,9 @@ class _Coupons extends StatefulWidget {
 class _CouponsState extends State<_Coupons> {
   String _query = '';
   late final TextEditingController _searchController = TextEditingController(text: widget.initialStore ?? '');
-  bool _codesOnly = false;
+  bool _codesOnly = false, _others = false;
   String? _country;
+  String _cc = 'EG';
 
   @override
   void initState() {
@@ -95,7 +96,8 @@ class _CouponsState extends State<_Coupons> {
   late Future<(List<Coupon>, bool)> _future = _load();
 
   Future<(List<Coupon>, bool)> _load() async {
-    final list = await Repo.coupons();
+    final list = await Repo.coupons(everywhere: true);
+    _cc = await Repo.couponCountry(); // read by the FutureBuilder when this completes
     final admin = list.isEmpty && ((await Repo.myProfile().catchError((_) => null))?.isAdmin ?? false);
     return (list, admin);
   }
@@ -123,7 +125,10 @@ class _CouponsState extends State<_Coupons> {
               }, icon: const Icon(Icons.add), label: Text(context.tr('addCoupon')))
             : OutlinedButton(onPressed: _reload, child: Text(context.tr('retry')))))]);
       }
-      final filtered = list.where((c) =>
+      final here = list.where((c) => c.worksIn(_cc)).toList();
+      final others = list.where((c) => !c.worksIn(_cc)).toList();
+      final countryName = hasString('shopCountry$_cc') ? context.tr('shopCountry$_cc') : _cc;
+      final filtered = (_others ? others : here).where((c) =>
         (!_codesOnly || (c.code?.isNotEmpty ?? false)) &&
         '${c.store} ${c.title} ${c.code ?? ''}'.toLowerCase().contains(_query)).toList();
       return Column(children: [
@@ -133,16 +138,37 @@ class _CouponsState extends State<_Coupons> {
           onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
           decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: context.tr('couponSearch')),
         )),
+        // Your country first; every other country's codes one tap away.
+        Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 0), child: SizedBox(width: double.infinity,
+          child: SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(value: false, icon: Text(_flag(_cc)),
+                label: Text('${context.tr('couponsHere', args: {'c': countryName})} (${here.length})')),
+              ButtonSegment(value: true, icon: const Icon(Icons.public, size: 18),
+                label: Text('${context.tr('couponsOther')} (${others.length})')),
+            ],
+            selected: {_others},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => setState(() => _others = v.first),
+          ))),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Align(alignment: AlignmentDirectional.centerStart,
             child: FilterChip(label: Text(context.tr('couponCodesOnly')), selected: _codesOnly,
               onSelected: (v) => setState(() => _codesOnly = v)))),
+        if (_others) Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(context.tr('couponsOtherNote'), style: Theme.of(context).textTheme.bodySmall)),
         Expanded(child: RefreshIndicator(onRefresh: _reload, child: ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(12),
           itemCount: filtered.isEmpty ? 1 : filtered.length,
           itemBuilder: (_, i) => filtered.isEmpty
             ? EmptyState(icon: Icons.search_off, text: context.tr('couponNoMatches'))
-            : CouponCard(filtered[i]),
+            : _others
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(padding: const EdgeInsetsDirectional.only(start: 6, top: 4, bottom: 2),
+                    child: Text(_countriesLabel(filtered[i].countries), style: Theme.of(context).textTheme.labelMedium)),
+                  CouponCard(filtered[i]),
+                ])
+              : CouponCard(filtered[i]),
         ))),
       ]);
     },
@@ -596,4 +622,15 @@ class _LocalOffersState extends State<_LocalOffers> {
           );
         },
       );
+}
+
+/// 🇪🇬 from "EG".
+String _flag(String cc) => cc.length == 2
+    ? String.fromCharCodes(cc.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 65))
+    : '🌍';
+
+String _countriesLabel(List<String> countries) {
+  if (countries.isEmpty) return '🌍';
+  final shown = countries.take(6).map(_flag).join(' ');
+  return countries.length > 6 ? '$shown +${countries.length - 6}' : shown;
 }

@@ -39,8 +39,10 @@ class ExternalProduct {
   final String source, title, productUrl, currency;
   final String? provider;
   bool get isAutoDeal => provider?.startsWith('auto-deals:') ?? false;
-  final num? price, rating, originalPrice, previousPrice;
-  final DateTime? priceDroppedAt, updatedAt;
+  final num? price, rating, originalPrice, previousPrice, low30, high30;
+  final DateTime? priceDroppedAt, updatedAt, trackedSince;
+  /// Today's price is the lowest of the last 30 days, and it really was higher before.
+  bool get atThirtyDayLow => (price ?? 0) > 0 && low30 != null && high30 != null && price! <= low30! && high30! > price!;
   bool get hasObservedPriceDrop => price != null && price! > 0 && previousPrice != null && previousPrice! > price! && priceDroppedAt != null;
   final int? reviewsCount;
   final int? categoryId;
@@ -56,6 +58,9 @@ class ExternalProduct {
     this.price,
     this.originalPrice,
     this.previousPrice,
+    this.low30,
+    this.high30,
+    this.trackedSince,
     this.priceDroppedAt,
     this.updatedAt,
     this.rating,
@@ -74,6 +79,9 @@ class ExternalProduct {
         price: m['price'] as num?,
         originalPrice: m['original_price'] as num?,
         previousPrice: m['previous_price'] as num?,
+        low30: m['low_30'] as num?,
+        high30: m['high_30'] as num?,
+        trackedSince: DateTime.tryParse(m['tracked_since'] as String? ?? ''),
         priceDroppedAt: DateTime.tryParse(m['price_dropped_at'] as String? ?? ''),
         updatedAt: DateTime.tryParse(m['updated_at'] as String? ?? ''),
         rating: m['rating'] as num?,
@@ -549,9 +557,13 @@ class Coupon {
   final String? code, url;
   final bool active;
   final DateTime? expiresAt, verifiedAt;
+  /// Countries the code works in (empty = everywhere).
+  final List<String> countries;
+  bool worksIn(String cc) => countries.isEmpty || countries.contains(cc);
   bool expiresSoon(DateTime now) => active && expiresAt != null && expiresAt!.isAfter(now) &&
       expiresAt!.isBefore(now.add(const Duration(days: 7)));
-  Coupon(this.id, this.store, this.title, this.code, this.url, this.active, this.expiresAt, this.copies, this.sort, {this.verifiedAt});
+  Coupon(this.id, this.store, this.title, this.code, this.url, this.active, this.expiresAt, this.copies, this.sort,
+      {this.verifiedAt, this.countries = const []});
   factory Coupon.fromMap(Map<String, dynamic> m) => Coupon(
         m['id'] as int,
         m['store'] as String,
@@ -563,5 +575,7 @@ class Coupon {
         (m['copies'] as int?) ?? 0,
         (m['sort'] as int?) ?? 0,
         verifiedAt: DateTime.tryParse(m['verified_at'] as String? ?? ''),
+        countries: ((m['region'] as String?) ?? '').toUpperCase().split(',')
+            .map((v) => v.trim()).where((v) => v.length == 2).toList(),
       );
 }

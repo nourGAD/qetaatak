@@ -91,8 +91,131 @@ for c in cats:
 print(f"section pages: {len(cats)}")
 
 # Sitemap + robots for Google.
+
+# ---------------- Price comparison pages: /p/<id> ----------------
+# One page per product people searched for, listing every store's price (from our own searches),
+# so Google can send "سعر … في مصر" searches here. Standalone HTML, readable without the app.
+import hashlib, datetime, urllib.parse
+
+def rest(path):
+    r = urllib.request.Request(f"{URL}/rest/v1/{path}", headers={"apikey": KEY, "Authorization": f"Bearer {KEY}"})
+    return json.load(urllib.request.urlopen(r, timeout=90))
+
+base_cols = "query,title,price,currency,source,product_url,image_url,updated_at,provider"
+since = (datetime.datetime.utcnow() - datetime.timedelta(days=45)).strftime("%Y-%m-%dT%H:%M:%S")
+filt = (f"&price=gt.0&currency=eq.EGP&query=not.is.null&updated_at=gte.{since}"
+        "&order=updated_at.desc&limit=8000")
+try:
+    rows = rest(f"external_products?select={base_cols},low_30,high_30,tracked_since{filt}")
+except Exception:
+    rows = rest(f"external_products?select={base_cols}{filt}")
+
+SKIP = ("deals:", "lessons:", "jobs:", "abroad:", "under:", "outings:", "travel:")
+groups = {}
+for r in rows:
+    q = (r.get("query") or "").strip()
+    if len(q) < 3 or q.startswith(SKIP) or ":" in q or (r.get("provider") or "").startswith("auto-deals"):
+        continue
+    groups.setdefault(q, []).append(r)
+
+def fmt(n):
+    return f"{float(n):,.0f}"
+
+compare = []
+for q, items in groups.items():
+    seen, offers = set(), []
+    for it in sorted(items, key=lambda x: float(x["price"])):
+        k = (it["source"], it["product_url"])
+        if k in seen:
+            continue
+        seen.add(k); offers.append(it)
+    if len(offers) >= 3 and len({o["source"] for o in offers}) >= 2:
+        compare.append((q, offers[:30]))
+compare.sort(key=lambda x: -len(x[1]))
+compare = compare[:400]
+
+PAGE = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title><meta name="description" content="{desc}"><link rel="canonical" href="{url}">
+<meta property="og:title" content="{title}"><meta property="og:description" content="{desc}">
+<meta property="og:image" content="{image}"><meta property="og:url" content="{url}"><meta property="og:type" content="website">
+<link rel="icon" href="/favicon.png"><script type="application/ld+json">{ld}</script>
+<style>
+body{{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f6f5f2;color:#1d2433}}
+header{{background:#13213a;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px}}
+header a{{color:#fff;text-decoration:none;font-weight:800;font-size:20px}} header img{{width:36px;height:36px;border-radius:9px}}
+main{{max-width:880px;margin:0 auto;padding:18px}} h1{{font-size:22px;margin:6px 0}}
+.sum{{background:#fff;border-radius:14px;padding:14px 16px;margin:12px 0;box-shadow:0 1px 3px #0001}}
+.low{{color:#168a62;font-weight:800;font-size:20px}} .muted{{color:#667;font-size:13px}}
+.o{{display:flex;gap:12px;align-items:center;background:#fff;border-radius:14px;padding:10px 12px;margin:8px 0;box-shadow:0 1px 3px #0001;text-decoration:none;color:inherit}}
+.o img{{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px;flex:none}}
+.o .t{{flex:1;font-size:14px;line-height:1.4}} .o .p{{font-weight:800;color:#e8590c;white-space:nowrap}}
+.o .s{{font-size:12px;color:#456;font-weight:600}} .best{{border:2px solid #168a62}}
+.tag{{display:inline-block;background:#e6f4ee;color:#168a62;border-radius:8px;padding:1px 8px;font-size:12px;font-weight:700}}
+.cta{{display:block;text-align:center;background:#e8590c;color:#fff;border-radius:12px;padding:13px;font-weight:800;text-decoration:none;margin:16px 0}}
+ul{{padding-inline-start:18px}} li{{margin:4px 0}} a{{color:#1f5fbf}}
+</style></head><body>
+<header><img src="/icons/Icon-192.png" alt=""><a href="/">قطعتك</a></header>
+<main>
+<h1>{h1}</h1>
+<div class="sum"><div>أقل سعر دلوقتي: <span class="low">{low} ج.م</span> في {low_store}</div>
+<div class="muted">{count} عرض من {stores} متجر · الأسعار من {low} لحد {high} ج.م · آخر تحديث {updated}</div></div>
+{offers}
+<a class="cta" href="{app}">قارن الأسعار مباشرة على قطعتك ونبّهني لما السعر ينزل</a>
+<p class="muted">الأسعار والتوفر من مواقع المتاجر وقت آخر تحديث وممكن تتغير؛ تأكد من السعر النهائي على موقع المتجر.
+بعض الروابط ممكن تكسبنا عمولة من غير تكلفة إضافية عليك.</p>
+{related}
+</main></body></html>"""
+
+os.makedirs(os.path.join(WEB, "p"), exist_ok=True)
+compare_links = []
+for q, offers in compare:
+    pid = hashlib.sha1(q.encode("utf-8")).hexdigest()[:10]
+    url = f"{SITE}/p/{pid}"
+    low, high = offers[0], offers[-1]
+    stores = sorted({o["source"] for o in offers})
+    upd = max(o["updated_at"] for o in offers)[:10]
+    title = f"سعر {q} في مصر — قارن {len(offers)} عرض من {len(stores)} متجر | قطعتك"
+    desc = (f"أقل سعر لـ {q} دلوقتي {fmt(low['price'])} ج.م في {low['source']}. قارن أسعار "
+            + "، ".join(stores[:6]) + " واختار الأرخص.")
+    rows_html = []
+    for i, o in enumerate(offers):
+        lowest = (o.get("low_30") is not None and o.get("high_30") is not None
+                  and float(o["price"]) <= float(o["low_30"]) and float(o["high_30"]) > float(o["price"]))
+        badge = ' <span class="tag">أقل سعر في 30 يوم</span>' if lowest else ""
+        img = f'<img src="{html.escape(o["image_url"], quote=True)}" alt="" loading="lazy">' if o.get("image_url") else ""
+        rows_html.append(
+            f'<a class="o{" best" if i == 0 else ""}" href="{html.escape(o["product_url"], quote=True)}" rel="nofollow sponsored noopener" target="_blank">'
+            f'{img}<div class="t">{html.escape(o["title"][:140])}<div class="s">{html.escape(o["source"])}{badge}</div></div>'
+            f'<div class="p">{fmt(o["price"])} ج.م</div></a>')
+    ld = {"@context": "https://schema.org", "@type": "Product", "name": q,
+          "offers": {"@type": "AggregateOffer", "priceCurrency": "EGP", "lowPrice": float(low["price"]),
+                     "highPrice": float(high["price"]), "offerCount": len(offers)}}
+    if low.get("image_url"):
+        ld["image"] = low["image_url"]
+    compare_links.append((url, f"سعر {q}"))
+    out = PAGE.format(title=html.escape(title), desc=html.escape(desc, quote=True), url=url,
+                      image=html.escape(low.get("image_url") or f"{SITE}/og.png", quote=True),
+                      ld=json.dumps(ld, ensure_ascii=False).replace("</", "<\\/"), h1=html.escape(f"سعر {q} في مصر"),
+                      low=fmt(low["price"]), low_store=html.escape(low["source"]), count=len(offers), stores=len(stores),
+                      high=fmt(high["price"]), updated=upd, offers="\n".join(rows_html),
+                      app=f"{SITE}/?q={urllib.parse.quote(q)}", related="{related}")
+    with open(os.path.join(WEB, "p", f"{pid}.html"), "w", encoding="utf-8") as f:
+        f.write(out)
+# Each page links to a few others (helps Google find them all).
+for i, (q, _) in enumerate(compare):
+    pid = hashlib.sha1(q.encode("utf-8")).hexdigest()[:10]
+    others = [compare_links[(i + k) % len(compare_links)] for k in range(1, 9)] if len(compare_links) > 1 else []
+    rel = link_list("مقارنات تانية", others)
+    path = os.path.join(WEB, "p", f"{pid}.html")
+    with open(path, encoding="utf-8") as f:
+        body = f.read().replace("{related}", rel)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(body)
+print(f"comparison pages: {len(compare)}")
+
 blog = sorted(f[:-5] for f in os.listdir(os.path.join(WEB, "blog")) if f.endswith(".html")) if os.path.isdir(os.path.join(WEB, "blog")) else []
-urls = [f"{SITE}/"] + [f"{SITE}/c/{c['id']}" for c in cats] + [f"{SITE}/l/{a['id']}" for a in ads] + \
+urls = [f"{SITE}/"] + [u for u, _ in compare_links] + [f"{SITE}/c/{c['id']}" for c in cats] + [f"{SITE}/l/{a['id']}" for a in ads] + \
        [f"{SITE}/blog/{b}" if b != "index" else f"{SITE}/blog/" for b in blog] + [f"{SITE}/privacy.html", f"{SITE}/terms.html"]
 with open(os.path.join(WEB, "sitemap.xml"), "w", encoding="utf-8") as f:
     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
@@ -128,6 +251,7 @@ home = seo_page("قطعتك | Qetaatak — بيع واشتري وقارن الأ
                 "website", "قطعتك — سوق عالمي للبيع والشراء ومقارنة الأسعار", home_desc,
                 link_list("الأقسام", [(f"{SITE}/c/{c['id']}", c["name_ar"]) for c in tops]) +
                 link_list("أحدث الإعلانات", [(f"{SITE}/l/{a['id']}", a["title"].strip()) for a in ads[:60]]) +
+                link_list("مقارنات الأسعار", compare_links[:60]) +
                 link_list("مقالات", [(f"{SITE}/blog/{b}" if b != "index" else f"{SITE}/blog/", b.replace("-", " ")) for b in blog]))
 home = home.replace("</head>",
     '<link rel="alternate" hreflang="ar-EG" href="https://qetaatak.com/">\n'

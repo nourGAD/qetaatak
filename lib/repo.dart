@@ -1171,14 +1171,25 @@ class Repo {
   }
 
   // ---------- Coupons + store offers ----------
-  static Future<List<Coupon>> coupons({bool all = false}) async {
+  /// Daily prices of a store product (oldest first), for the price chart.
+  static Future<List<(DateTime, num)>> priceHistory(int productId) async {
+    final rows = await db.from('external_price_history').select('day, price')
+        .eq('product_id', productId).order('day', ascending: true).limit(400);
+    return rows.map<(DateTime, num)>((r) => (DateTime.parse(r['day'] as String), r['price'] as num)).toList();
+  }
+
+  /// The country whose coupons show first (Egypt when unknown).
+  static Future<String> couponCountry() async => (await shoppingCountry()) ?? 'EG';
+
+  /// [everywhere]: every country's codes (the coupons page splits them into "your country" and "other countries").
+  static Future<List<Coupon>> coupons({bool all = false, bool everywhere = false}) async {
     final query = db.from('coupons').select();
     final rows = all
         ? await query.order('sort', ascending: true).order('created_at', ascending: false)
         : await query.order('created_at', ascending: false).order('id', ascending: false);
     final now = DateTime.now();
     // Network coupons carry the countries they work in; show the visitor's (Egypt when unknown).
-    final cc = all ? null : (await shoppingCountry()) ?? 'EG';
+    final cc = all || everywhere ? null : await couponCountry();
     bool here(Map<String, dynamic> m) {
       final r = (m['region'] as String?)?.toUpperCase();
       return cc == null || r == null || r.isEmpty || r.split(',').map((v) => v.trim()).contains(cc);

@@ -81,6 +81,21 @@ void _openSharedLink(Uri uri) {
     });
     return;
   }
+  // qetaatak.com/?q=... (price comparison pages): open the search with that query.
+  final q = uri.queryParameters['q']?.trim() ?? '';
+  if (q.length >= 2) {
+    Future<void> open([int tries = 0]) async {
+      final shell = Shell.current;
+      if (shell != null && shell.mounted) {
+        shell.openSearch(query: q, live: true);
+      } else if (tries < 40) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        await open(tries + 1);
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) { open(); });
+    return;
+  }
   final link = parseDeepLink(uri);
   if (link.categoryId != null) {
     _openSection(link.categoryId!);

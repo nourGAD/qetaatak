@@ -351,6 +351,17 @@ class StoreProductCard extends StatelessWidget {
                 else
                   Text(context.tr('seePriceInStore'),
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.primary)),
+                if (p.id > 0 && (p.atThirtyDayLow || p.hasObservedPriceDrop))
+                  InkWell(
+                    onTap: () => showPriceHistory(context, p),
+                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [
+                      Icon(p.atThirtyDayLow ? Icons.verified_outlined : Icons.trending_down, size: 13, color: const Color(0xFF168A62)),
+                      const SizedBox(width: 3),
+                      Flexible(child: Text(context.tr(p.atThirtyDayLow ? 'lowest30' : 'priceHistory'),
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF168A62)))),
+                    ])),
+                  ),
                 Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.3)),
                 const SizedBox(height: 4),
                 if (p.rating != null) StarRating(rating: p.rating!, count: p.reviewsCount, size: 12),
@@ -656,3 +667,69 @@ Future<void> showComparePrices(BuildContext context, List<ExternalProduct> produ
       backgroundColor: const Color(0xFFF7F7FA),
       builder: (_) => ComparePricesSheet(products: products),
     );
+
+/// The product's daily prices as a small chart, with the 30-day low and high.
+Future<void> showPriceHistory(BuildContext context, ExternalProduct p) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  builder: (context) => SafeArea(child: Padding(
+    padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+    child: FutureBuilder<List<(DateTime, num)>>(
+      future: Repo.priceHistory(p.id),
+      builder: (context, s) {
+        final points = s.data ?? const <(DateTime, num)>[];
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(context.tr('priceHistory'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          if (s.connectionState != ConnectionState.done)
+            const SizedBox(height: 140, child: Center(child: CircularProgressIndicator()))
+          else if (points.length < 2)
+            SizedBox(height: 80, child: Center(child: Text(context.tr('priceHistoryNew'), textAlign: TextAlign.center)))
+          else
+            SizedBox(height: 150, width: double.infinity, child: CustomPaint(painter: _PricePainter(points,
+              Theme.of(context).colorScheme.outlineVariant))),
+          const SizedBox(height: 10),
+          if (p.low30 != null && p.high30 != null)
+            Text(context.tr('priceRange30', args: {'low': '${p.low30}', 'high': '${p.high30}', 'c': p.currency}),
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (p.atThirtyDayLow)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text(context.tr('lowest30Note'),
+              style: const TextStyle(color: Color(0xFF168A62), fontWeight: FontWeight.w800))),
+        ]);
+      },
+    ),
+  )),
+);
+
+class _PricePainter extends CustomPainter {
+  final List<(DateTime, num)> points;
+  final Color grid;
+  _PricePainter(this.points, this.grid);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final prices = points.map((e) => e.$2.toDouble()).toList();
+    final lo = prices.reduce((a, b) => a < b ? a : b), hi = prices.reduce((a, b) => a > b ? a : b);
+    final span = (hi - lo).abs() < 0.01 ? 1.0 : hi - lo;
+    final t0 = points.first.$1.millisecondsSinceEpoch.toDouble();
+    final tSpan = (points.last.$1.millisecondsSinceEpoch - t0).clamp(1, double.infinity).toDouble();
+    Offset at(int i) => Offset(
+      (points[i].$1.millisecondsSinceEpoch - t0) / tSpan * size.width,
+      8 + (1 - (prices[i] - lo) / span) * (size.height - 16));
+    final g = Paint()..color = grid..strokeWidth = 1;
+    canvas.drawLine(Offset(0, size.height - 1), Offset(size.width, size.height - 1), g);
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < points.length; i++) {
+      final prev = at(i - 1), cur = at(i);
+      path.lineTo(cur.dx, prev.dy); // prices hold until they change
+      path.lineTo(cur.dx, cur.dy);
+    }
+    canvas.drawPath(path, Paint()..color = const Color(0xFFE8590C)..strokeWidth = 2.5..style = PaintingStyle.stroke);
+    canvas.drawCircle(at(points.length - 1), 4.5, Paint()..color = const Color(0xFF168A62));
+  }
+
+  @override
+  bool shouldRepaint(covariant _PricePainter old) => old.points != points;
+}
