@@ -1465,6 +1465,10 @@ const Map<String, Map<String, String>> _strings = {
   'newestCoupons': {'ar': 'أحدث أكواد الخصم والكوبونات', 'en': 'Latest coupons & promo codes'},
   'couponPrevious': {'ar': 'الكوبون السابق', 'en': 'Previous coupon'},
   'couponNext': {'ar': 'الكوبون التالي', 'en': 'Next coupon'},
+  'couponPushTitle': {'ar': 'تنبيهات الكوبونات الجديدة', 'en': 'New coupon alerts'},
+  'couponPushSubtitle': {'ar': 'اعرف لما ينزل كود خصم جديد؛ لازم إشعارات الموبايل تكون مفعّلة.', 'en': 'Get notified when new promo codes arrive; phone notifications must be enabled.'},
+  'couponPushMessageTitle': {'ar': 'كوبونات جديدة على قطعتك', 'en': 'New coupons on Qetaatak'},
+  'couponPushMessageBody': {'ar': 'افتح العروض وشوف الأكواد المتاحة لبلدك.', 'en': 'Open offers to see the codes available for your country.'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

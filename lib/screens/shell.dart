@@ -148,6 +148,7 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       NotificationsCenter.incoming();
       Push.register();
+      Push.syncTopics();
     }
   }
 

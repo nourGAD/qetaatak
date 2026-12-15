@@ -599,14 +599,13 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         controller: widget.controller,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          section(_couponSection()),
           section(Padding(padding: const EdgeInsets.only(top: 18), child: _hero(wide))),
           section(Padding(padding: const EdgeInsets.only(top: 16), child: _actions())),
           section(const Padding(padding: EdgeInsets.only(top: 12), child: TripsTravelRow(webCompact: true))),
-          section(const UnderPriceRow(webCompact: true)),
           if (widget.banners.isNotEmpty)
             section(Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: BannerCarousel(banners: widget.banners))),
           section(const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: DevelopmentServicesBanner(animated: true))),
+          section(_couponSection()),
           section(_title(context.tr('categories'), more: () => setState(() => _moreCategories = !_moreCategories))),
           if (widget.lookupsLoading && cats.isEmpty)
             section(const Center(child: CircularProgressIndicator()))
@@ -621,6 +620,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
             section(Align(alignment: AlignmentDirectional.centerEnd,
               child: TextButton.icon(onPressed: () => setState(() => _moreCategories = true),
                 icon: const Icon(Icons.expand_more), label: Text(context.tr('webAllCategories'))))),
+          section(const UnderPriceRow(webCompact: true)),
           section(_dealSection()),
           section(_title(context.tr('latest'), more: () => Shell.of(context)?.openSearch())),
           if (widget.listings.isEmpty && widget.loading)

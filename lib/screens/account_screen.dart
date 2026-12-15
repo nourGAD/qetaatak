@@ -36,6 +36,8 @@ class _AccountScreenState extends State<AccountScreen> {
   Profile? _profile;
   String? _waNumber; // Qetaatak's WhatsApp for confirming phones (null = not set up yet)
   bool _tips = true;
+  bool? _couponAlerts;
+  bool _couponBusy = false;
   bool _uploading = false;
 
   Future<void> _changePhoto() async {
@@ -56,7 +58,36 @@ class _AccountScreenState extends State<AccountScreen> {
   void initState() {
     super.initState();
     _load();
+    if (Push.supported) _loadCouponAlerts();
   }
+
+  Future<void> _loadCouponAlerts() async {
+    try {
+      final enabled = await Push.couponAlertsEnabled();
+      if (mounted) setState(() => _couponAlerts = enabled);
+    } catch (_) {}
+  }
+
+  Widget _couponAlertTile() => SwitchListTile(
+    secondary: const Icon(Icons.local_offer_outlined),
+    title: Text(context.tr('couponPushTitle')),
+    subtitle: Text(context.tr('couponPushSubtitle')),
+    value: _couponAlerts ?? false,
+    onChanged: _couponAlerts == null || _couponBusy ? null : (on) async {
+      setState(() => _couponBusy = true);
+      try {
+        await Push.setCouponAlerts(on);
+        if (on && await Push.notificationsEnabled() == false) {
+          await Push.openNotificationSettings();
+        }
+      } catch (_) {
+        if (mounted) showSnack(context, context.tr('error'));
+      } finally {
+        await _loadCouponAlerts();
+        if (mounted) setState(() => _couponBusy = false);
+      }
+    },
+  );
 
   Future<void> _load() async {
     if (myId == null) return;
@@ -168,6 +199,7 @@ class _AccountScreenState extends State<AccountScreen> {
             if (kIsWeb)
               Card(child: Column(children: [langTile, const Divider(height: 1), themeTile]))
             else ...[langTile, themeTile],
+            if (Push.supported) _couponAlertTile(),
           ],
         ),
       ).webFrame(maxWidth: 820);
@@ -303,6 +335,7 @@ class _AccountScreenState extends State<AccountScreen> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _push(const ContactScreen()),
         ),
+        if (Push.supported) _couponAlertTile(),
         SwitchListTile(
           secondary: const Icon(Icons.tips_and_updates_outlined),
           title: Text(context.tr('dailyTips')),

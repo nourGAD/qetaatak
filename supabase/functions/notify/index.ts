@@ -12,6 +12,7 @@
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { deliverCouponPush, type CouponLang } from "./coupon_push.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -593,6 +594,29 @@ async function sendTopic(condition: string, title: string, body: string, data: R
   return res.ok;
 }
 
+async function couponPush() {
+  const claim = async (lang: CouponLang): Promise<number[]> => {
+    const { data, error } = await supabase.rpc("claim_coupon_push", { p_lang: lang });
+    if (error) throw error;
+    return data ?? [];
+  };
+  const finish = async (lang: CouponLang, ids: number[], sent: boolean) => {
+    const { error } = await supabase.rpc("finish_coupon_push", {
+      p_lang: lang, p_ids: ids, p_sent: sent,
+    });
+    if (error) throw error;
+  };
+  // An error in one language must not block the other.
+  const results = await Promise.allSettled(
+    (["ar", "en"] as const).map((lang) => deliverCouponPush(lang, claim, finish, sendTopic)),
+  );
+  if (results.some((result) => result.status === "rejected")) {
+    console.error("Coupon notification dispatch failed", results);
+    throw new Error("Coupon dispatch failed; see logs");
+  }
+  return results;
+}
+
 type DailyPush = { id: number; title_ar: string; body_ar: string; title_en: string | null; body_en: string | null; action: string };
 
 /** The next message of an audience: the one sent longest ago (never-sent first). */
@@ -802,6 +826,9 @@ Deno.serve(async (req) => {
         break;
       case "listing_approved":
         result = await listingApproved(Number(body.listing_id));
+        break;
+      case "coupon_push":
+        result = await couponPush();
         break;
       case "daily_push":
         result = await dailyPush();

@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'l10n/strings.dart';
 
 import 'firebase_config.dart';
@@ -46,6 +47,7 @@ class Push {
   static Future<void> openNotificationSettings() async {
     if (!supported || !_ready) return;
     try { await FirebaseMessaging.instance.requestPermission(); } catch (_) {}
+    await syncTopics();
     final context = navigatorKey.currentContext;
     if (context != null && context.mounted && await notificationsEnabled() == false) {
       if (!context.mounted) return;
@@ -133,27 +135,51 @@ class Push {
   }
 
   static String _lang = 'ar';
-  static String? _subscribed; // "lang|guest" we are subscribed for
+  static String? _subscribed;
+  static Future<void> _topicWork = Future.value();
+  static const _couponPreference = 'coupon_push_enabled';
+
+  static Future<bool> couponAlertsEnabled() async =>
+      (await SharedPreferences.getInstance()).getBool(_couponPreference) ?? true;
+
+  static Future<void> setCouponAlerts(bool enabled) async {
+    await (await SharedPreferences.getInstance()).setBool(_couponPreference, enabled);
+    await syncTopics();
+    if (_ready && _subscribed == null) throw StateError('Coupon topic sync failed');
+  }
 
   /// FCM topics: news_<lang> for everybody, guests_<lang> while logged out.
   /// Call when the language changes and after login/logout.
   static Future<void> syncTopics({String? lang}) async {
     if (lang != null) _lang = lang;
     if (!_ready) return;
-    final guest = myId == null;
-    final want = '$_lang|$guest';
-    if (_subscribed == want) return;
-    _subscribed = want;
+    _topicWork = _topicWork.then((_) => _syncTopicsNow());
+    await _topicWork;
+  }
+
+  static Future<void> _syncTopicsNow() async {
     try {
+      final lang = _lang;
+      final guest = myId == null;
+      final coupons = await couponAlertsEnabled() && await notificationsEnabled() == true;
+      final want = '$lang|$guest|$coupons';
+      if (_subscribed == want) return;
+      _subscribed = want;
       final fm = FirebaseMessaging.instance;
-      final other = _lang == 'ar' ? 'en' : 'ar';
-      await fm.subscribeToTopic('news_$_lang');
+      final other = lang == 'ar' ? 'en' : 'ar';
+      await fm.subscribeToTopic('news_$lang');
       await fm.unsubscribeFromTopic('news_$other');
       await fm.unsubscribeFromTopic('guests_$other');
       if (guest) {
-        await fm.subscribeToTopic('guests_$_lang');
+        await fm.subscribeToTopic('guests_$lang');
       } else {
-        await fm.unsubscribeFromTopic('guests_$_lang');
+        await fm.unsubscribeFromTopic('guests_$lang');
+      }
+      await fm.unsubscribeFromTopic('coupons_$other');
+      if (coupons) {
+        await fm.subscribeToTopic('coupons_$lang');
+      } else {
+        await fm.unsubscribeFromTopic('coupons_$lang');
       }
     } catch (e) {
       _subscribed = null;
