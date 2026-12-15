@@ -774,6 +774,111 @@ async function decemberUpdateEmail(limit = 280) {
   return { users: people.length, sent, skipped, remaining: Math.max(0, people.length - skipped - sent) };
 }
 
+// ---------------------------------------------------------------- daily deals post / weekly deals email
+type Deal = { kind: "coupon" | "drop"; line: string; html: string; url: string };
+
+/** Today's best savings in Egypt: newest coupons and the biggest real price drops (last 2 days). */
+async function bestDeals(lang: Lang, coupons = 5, drops = 5): Promise<Deal[]> {
+  const now = new Date().toISOString();
+  const { data: cs } = await supabase.from("coupons").select("store, title, code, url, region, created_at")
+    .eq("active", true).or(`expires_at.is.null,expires_at.gt.${now}`)
+    .order("created_at", { ascending: false }).limit(60);
+  const here = (cs ?? []).filter((c: Record<string, unknown>) => {
+    const r = String(c.region ?? "").toUpperCase();
+    return !r || r.split(",").map((x) => x.trim()).includes("EG");
+  }).slice(0, coupons);
+  const since = new Date(Date.now() - 2 * 86400000).toISOString();
+  const { data: ps } = await supabase.from("external_products")
+    .select("title, price, previous_price, currency, source, product_url")
+    .eq("currency", "EGP").gt("price_dropped_at", since).gt("previous_price", 0).limit(200);
+  const best = (ps ?? [])
+    .map((p: Record<string, unknown>) => ({ ...p, pct: 1 - Number(p.price) / Number(p.previous_price) }) as Record<string, unknown> & { pct: number })
+    .filter((p) => p.pct >= 0.05 && p.pct < 0.9)
+    .sort((a, b) => b.pct - a.pct).slice(0, drops);
+  const site = "https://qetaatak.com";
+  const firstLine = (t: string) => t.split("\n")[lang === "en" && t.includes("\n") ? 1 : 0].trim();
+  const out: Deal[] = here.map((c: Record<string, unknown>) => {
+    const t = firstLine(String(c.title));
+    const code = c.code ? (lang === "ar" ? ` — كود: ${c.code}` : ` — code: ${c.code}`) : "";
+    return { kind: "coupon", url: String(c.url ?? site), line: `🏷️ ${c.store}: ${t}${code}`,
+      html: `<li><b>${esc(String(c.store))}</b>: ${esc(t)}${c.code ? ` — <code style="background:#fff4e6;padding:1px 6px;border-radius:6px">${esc(String(c.code))}</code>` : ""}</li>` };
+  });
+  for (const p of best) {
+    const pct = Math.round(p.pct * 100);
+    const t = String(p.title).slice(0, 70);
+    const price = Number(p.price).toLocaleString("en-US"), was = Number(p.previous_price).toLocaleString("en-US");
+    out.push({ kind: "drop", url: String(p.product_url),
+      line: lang === "ar" ? `📉 ${t} — ${price} ج.م بدل ${was} (-${pct}%) في ${p.source}`
+                          : `📉 ${t} — EGP ${price} instead of ${was} (-${pct}%) at ${p.source}`,
+      html: `<li><a href="${esc(String(p.product_url))}">${esc(t)}</a> — <b>${price}</b> ${lang === "ar" ? "ج.م بدل" : "EGP instead of"} <s>${was}</s> (-${pct}%) · ${esc(String(p.source))}</li>` });
+  }
+  return out;
+}
+
+/** The daily post for the Telegram channel (sent when TELEGRAM_BOT_TOKEN + TELEGRAM_CHANNEL are set)
+ * and kept in channel_posts so the admin can copy it to the WhatsApp channel. */
+async function dailyChannelPost() {
+  const deals = await bestDeals("ar", 5, 5);
+  if (!deals.length) return { posted: false, reason: "no deals" };
+  const day = new Date().toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
+  const coupons = deals.filter((d) => d.kind === "coupon").map((d) => d.line);
+  const drops = deals.filter((d) => d.kind === "drop").map((d) => `${d.line}\n${d.url}`);
+  const text = [
+    `🔥 عروض النهارده من قطعتك — ${day}`,
+    coupons.length ? `\nأكواد خصم:\n${coupons.join("\n")}` : "",
+    drops.length ? `\nأسعار نزلت فعلاً:\n${drops.join("\n\n")}` : "",
+    "\n👈 كل العروض وقارن الأسعار: https://qetaatak.com",
+    "📲 التطبيق: https://play.google.com/store/apps/details?id=com.Qetaatak",
+  ].filter(Boolean).join("\n");
+  await supabase.from("channel_posts").upsert({ day: new Date().toISOString().slice(0, 10), text_ar: text });
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN"), chat = Deno.env.get("TELEGRAM_CHANNEL");
+  if (!token || !chat) return { posted: false, saved: true, reason: "telegram not configured", deals: deals.length };
+  const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true }),
+  });
+  const body = await r.json().catch(() => ({}));
+  return { posted: r.ok, saved: true, deals: deals.length, telegram: r.ok ? "ok" : String(body?.description ?? r.status) };
+}
+
+/** Friday email: this week's best coupons and price drops, once per person per week. */
+async function weeklyDealsEmail(limit = 280) {
+  const week = (() => { const d = new Date(); const y = d.getUTCFullYear(); const start = Date.UTC(y, 0, 1);
+    return `${y}-${Math.ceil(((d.getTime() - start) / 86400000 + new Date(start).getUTCDay() + 1) / 7)}`; })();
+  const campaign = `weekly_deals_${week}`;
+  const byLang: Record<Lang, Deal[]> = { ar: await bestDeals("ar", 5, 5), en: await bestDeals("en", 5, 5) };
+  if (!byLang.ar.length) return { sent: 0, reason: "no deals" };
+  const { data: done } = await supabase.from("email_campaign_sends").select("user_id").eq("campaign", campaign);
+  const already = new Set((done ?? []).map((d: { user_id: string }) => d.user_id));
+  const { data: profs } = await supabase.from("profiles").select("id, name, locale, email_opt_out, is_banned");
+  const byId = new Map((profs ?? []).map((p: Record<string, unknown>) => [String(p.id), p]));
+  let sent = 0;
+  for (let page = 1; page < 50 && sent < limit; page++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    for (const u of data.users) {
+      if (sent >= limit) break;
+      const p = byId.get(u.id) as Record<string, unknown> | undefined;
+      if (!u.email || !p || p.email_opt_out === true || p.is_banned === true || already.has(u.id)) continue;
+      const lang: Lang = p.locale === "en" ? "en" : "ar";
+      const list = byLang[lang];
+      const html = (lang === "ar"
+        ? `<p>دي أحسن عروض الأسبوع اللي لقيناها لك 👇</p>`
+        : `<p>Here are the best deals we found this week 👇</p>`) +
+        `<ul style="padding-inline-start:18px">${list.map((d) => d.html).join("")}</ul>` +
+        `<p><a href="https://qetaatak.com" style="display:inline-block;background:#e8590c;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:bold">${lang === "ar" ? "شوف كل العروض وقارن الأسعار" : "See all deals and compare prices"}</a></p>`;
+      const { error: e2 } = await supabase.from("email_campaign_sends").insert({ campaign, user_id: u.id });
+      if (e2) continue;
+      if (await sendEmail({ email: u.email, name: (p.name as string) ?? null, locale: lang },
+        lang === "ar" ? "🔥 أحسن عروض الأسبوع في قطعتك" : "🔥 This week's best deals on Qetaatak",
+        layout(lang, hello(lang, (p.name as string) ?? null), html))) sent++;
+      else await supabase.from("email_campaign_sends").delete().eq("campaign", campaign).eq("user_id", u.id);
+    }
+    if (data.users.length < 1000) break;
+  }
+  return { campaign, sent };
+}
+
 // ---------------------------------------------------------------- entry
 
 Deno.serve(async (req) => {
@@ -819,6 +924,12 @@ Deno.serve(async (req) => {
         break;
       case "cleanup":
         result = await cleanupPhotos();
+        break;
+      case "daily_channel_post":
+        result = await dailyChannelPost();
+        break;
+      case "weekly_deals_email":
+        result = await weeklyDealsEmail(Number(body.limit ?? 280));
         break;
       case "december_update_email":
         result = await decemberUpdateEmail(Number(body.limit ?? 280));

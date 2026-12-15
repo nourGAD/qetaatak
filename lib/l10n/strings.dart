@@ -1506,6 +1506,11 @@ const Map<String, Map<String, String>> _strings = {
   'priceHistoryNew': {'ar': 'لسه بنتابع سعر المنتج ده. هيظهر الرسم بعد ما السعر يتغير.', 'en': 'We just started tracking this price. The chart appears once it changes.'},
   'priceRange30': {'ar': 'آخر 30 يوم: من {low} لحد {high} {c}', 'en': 'Last 30 days: {low} to {high} {c}'},
   'lowest30Note': {'ar': 'السعر دلوقتي هو الأقل في آخر 30 يوم ✅', 'en': 'Today\'s price is the lowest of the last 30 days ✅'},
+  'channelPost': {'ar': 'منشور عروض اليوم', 'en': 'Today\'s deals post'},
+  'channelPostNone': {'ar': 'لسه مفيش منشور. بيتعمل كل يوم الساعة 5 العصر.', 'en': 'No post yet. It is made every day at 5 pm.'},
+  'bankInstallments': {'ar': 'عروض البنوك والتقسيط', 'en': 'Bank & installment offers'},
+  'copy': {'ar': 'نسخ', 'en': 'Copy'},
+  'copied': {'ar': 'اتنسخ ✓', 'en': 'Copied ✓'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

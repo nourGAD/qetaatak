@@ -58,7 +58,7 @@ type Product = {
   query: string | null;
 };
 
-const SELECT = "id, provider, source, title, price, currency, image_url, product_url, rating, reviews_count, category_id";
+const SELECT = "id, provider, source, title, price, currency, image_url, product_url, rating, reviews_count, category_id, previous_price, price_dropped_at, low_30, high_30, tracked_since";
 
 async function fromDatabase(q: string, categoryId: number | null, browse: boolean) {
   const safe = q.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim().replace(/\s+/g, " ");
@@ -1530,7 +1530,8 @@ async function handle(req: Request): Promise<Response> {
       const path = boatQuery(q) ? "vehicles/boats-watercraft" : "ads";
       links.push({ id: 0, provider: "direct-search", source: "Dubizzle (OLX)", title: q,
         product_url: `https://www.dubizzle.com.eg/${path}/q-${slug}/`, price: null, currency: "EGP", image_url: null,
-        rating: null, reviews_count: null, category_id: null });
+        rating: null, reviews_count: null, category_id: null,
+        previous_price: null, price_dropped_at: null, low_30: null, high_30: null, tracked_since: null });
     }
     const out = {
       products, links, live, limited: allowed === "limit",

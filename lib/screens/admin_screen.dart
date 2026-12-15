@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -84,7 +85,10 @@ class _AdminScreenState extends State<AdminScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.tr('adminPanel'))),
+    appBar: AppBar(title: Text(context.tr('adminPanel')), actions: [
+      IconButton(tooltip: context.tr('channelPost'), icon: const Icon(Icons.campaign_outlined),
+        onPressed: () => _showChannelPost(context)),
+    ]),
     body: FutureBuilder<Profile?>(
       future: _profile,
       builder: (context, snapshot) {
@@ -2041,3 +2045,32 @@ class _WhatsappSettingState extends State<_WhatsappSetting> {
         ),
       ]);
 }
+
+/// Today's deals post (also sent to the Telegram channel): copy it or open WhatsApp with it.
+Future<void> _showChannelPost(BuildContext context) => showModalBottomSheet<void>(
+  context: context, isScrollControlled: true, showDragHandle: true,
+  builder: (context) => SafeArea(child: FutureBuilder<List<(String, String)>>(
+    future: Repo.channelPosts(),
+    builder: (context, s) {
+      if (s.connectionState != ConnectionState.done) return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+      final posts = s.data ?? const <(String, String)>[];
+      if (posts.isEmpty) return SizedBox(height: 160, child: Center(child: Text(context.tr('channelPostNone'), textAlign: TextAlign.center)));
+      final (day, text) = posts.first;
+      return Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('${context.tr('channelPost')} · $day', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .5),
+          child: SingleChildScrollView(child: SelectableText(text))),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.copy), label: Text(context.tr('copy')),
+            onPressed: () { Clipboard.setData(ClipboardData(text: text)); showSnack(context, context.tr('copied')); })),
+          const SizedBox(width: 8),
+          Expanded(child: FilledButton.icon(icon: const Icon(Icons.share), label: const Text('WhatsApp'),
+            onPressed: () => launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}'),
+              mode: LaunchMode.externalApplication))),
+        ]),
+      ]));
+    },
+  )),
+);

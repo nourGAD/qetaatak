@@ -58,7 +58,7 @@ class _Coupons extends StatefulWidget {
 class _CouponsState extends State<_Coupons> {
   String _query = '';
   late final TextEditingController _searchController = TextEditingController(text: widget.initialStore ?? '');
-  bool _codesOnly = false, _others = false;
+  bool _codesOnly = false, _others = false, _installments = false;
   String? _country;
   String _cc = 'EG';
 
@@ -129,7 +129,7 @@ class _CouponsState extends State<_Coupons> {
       final others = list.where((c) => !c.worksIn(_cc)).toList();
       final countryName = hasString('shopCountry$_cc') ? context.tr('shopCountry$_cc') : _cc;
       final filtered = (_others ? others : here).where((c) =>
-        (!_codesOnly || (c.code?.isNotEmpty ?? false)) &&
+        (!_codesOnly || (c.code?.isNotEmpty ?? false)) && (!_installments || c.isInstallment) &&
         '${c.store} ${c.title} ${c.code ?? ''}'.toLowerCase().contains(_query)).toList();
       return Column(children: [
         _countryPicker(),
@@ -153,8 +153,13 @@ class _CouponsState extends State<_Coupons> {
           ))),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Align(alignment: AlignmentDirectional.centerStart,
-            child: FilterChip(label: Text(context.tr('couponCodesOnly')), selected: _codesOnly,
-              onSelected: (v) => setState(() => _codesOnly = v)))),
+            child: Wrap(spacing: 8, children: [
+              FilterChip(label: Text(context.tr('couponCodesOnly')), selected: _codesOnly,
+                onSelected: (v) => setState(() => _codesOnly = v)),
+              FilterChip(avatar: const Icon(Icons.account_balance_outlined, size: 16),
+                label: Text(context.tr('bankInstallments')), selected: _installments,
+                onSelected: (v) => setState(() => _installments = v)),
+            ]))),
         if (_others) Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(context.tr('couponsOtherNote'), style: Theme.of(context).textTheme.bodySmall)),
         Expanded(child: RefreshIndicator(onRefresh: _reload, child: ListView.builder(

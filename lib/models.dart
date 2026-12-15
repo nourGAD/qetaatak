@@ -559,11 +559,14 @@ class Coupon {
   final DateTime? expiresAt, verifiedAt;
   /// Countries the code works in (empty = everywhere).
   final List<String> countries;
+  /// 'coupon' or 'installment' (bank / pay-later offers).
+  final String kind;
+  bool get isInstallment => kind == 'installment';
   bool worksIn(String cc) => countries.isEmpty || countries.contains(cc);
   bool expiresSoon(DateTime now) => active && expiresAt != null && expiresAt!.isAfter(now) &&
       expiresAt!.isBefore(now.add(const Duration(days: 7)));
   Coupon(this.id, this.store, this.title, this.code, this.url, this.active, this.expiresAt, this.copies, this.sort,
-      {this.verifiedAt, this.countries = const []});
+      {this.verifiedAt, this.countries = const [], this.kind = 'coupon'});
   factory Coupon.fromMap(Map<String, dynamic> m) => Coupon(
         m['id'] as int,
         m['store'] as String,
@@ -577,5 +580,6 @@ class Coupon {
         verifiedAt: DateTime.tryParse(m['verified_at'] as String? ?? ''),
         countries: ((m['region'] as String?) ?? '').toUpperCase().split(',')
             .map((v) => v.trim()).where((v) => v.length == 2).toList(),
+        kind: (m['kind'] as String?) ?? 'coupon',
       );
 }

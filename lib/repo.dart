@@ -1171,6 +1171,12 @@ class Repo {
   }
 
   // ---------- Coupons + store offers ----------
+  /// The daily deals posts (admin only), newest first: (day, text).
+  static Future<List<(String, String)>> channelPosts() async {
+    final rows = await db.rpc('admin_channel_posts') as List;
+    return rows.map<(String, String)>((r) => ('${r['day']}', r['text_ar'] as String)).toList();
+  }
+
   /// Daily prices of a store product (oldest first), for the price chart.
   static Future<List<(DateTime, num)>> priceHistory(int productId) async {
     final rows = await db.from('external_price_history').select('day, price')
