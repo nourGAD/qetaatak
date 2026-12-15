@@ -74,24 +74,27 @@ void main() {
   });
 
   testWidgets('official logo stays physically left in RTL and LTR at phone and desktop widths', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     final controller = AppController();
     addTearDown(controller.dispose);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     for (final width in [390.0, 1440.0]) {
       await tester.binding.setSurfaceSize(Size(width, 840));
       for (final direction in [TextDirection.rtl, TextDirection.ltr]) {
+        final arabic = direction == TextDirection.rtl;
+        await controller.setLocale(Locale(arabic ? 'ar' : 'en'));
         await tester.pumpWidget(AppState(controller: controller, child: MaterialApp(theme: _prodButtons,
-          home: Directionality(textDirection: direction, child: Scaffold(
+          home: MediaQuery(data: MediaQueryData(size: Size(width, 840)), child: Directionality(textDirection: direction, child: Scaffold(
             appBar: PreferredSize(preferredSize: const Size.fromHeight(70),
               child: WebMarketplaceHeader(selected: 0, onSelect: (_) {})),
-          )),
+          ))),
         )));
         await tester.pump();
         final logo = find.byType(Image).first;
         expect(tester.getTopLeft(logo).dx, lessThan(80));
         if (width > 1260) {
-          final home = tester.getCenter(find.text('الرئيسية')).dx;
-          final compare = tester.getCenter(find.text('قارن الأسعار')).dx;
+          final home = tester.getCenter(find.text(arabic ? 'الرئيسية' : 'Home')).dx;
+          final compare = tester.getCenter(find.text(arabic ? 'قارن الأسعار' : 'Compare prices')).dx;
           expect(direction == TextDirection.rtl ? home > compare : home < compare, isTrue);
         }
         expect(tester.takeException(), isNull);
