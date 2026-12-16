@@ -48,16 +48,14 @@ class GameScores {
 class GamesScreen extends StatelessWidget {
   const GamesScreen({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    final classics = <(String, String, IconData, List<Color>, Widget)>[
+  static final classics = <(String, String, IconData, List<Color>, Widget)>[
       ('game_snake', 'game_snake_sub', Icons.gesture, const [Color(0xFF2B8A3E), Color(0xFF69DB7C)], const SnakeGame()),
       ('game_2048', 'game_2048_sub', Icons.grid_4x4, const [Color(0xFFE8590C), Color(0xFFFFA94D)], const Game2048()),
       ('game_xo', 'game_xo_sub', Icons.close, const [Color(0xFF1C4FB8), Color(0xFF74C0FC)], const TicTacToe()),
       ('game_memory', 'game_memory_sub', Icons.style, const [Color(0xFF862E9C), Color(0xFFDA77F2)], const MemoryGame()),
       ('game_chess', 'game_chess_sub', Icons.castle_outlined, const [Color(0xFF2B2A33), Color(0xFF8D6E63)], const ChessGame()),
     ];
-    final browser = <(String, String, String, IconData, Color)>[
+  static final browser = <(String, String, String, IconData, Color)>[
       ('race', 'arcade_race', 'arcade_race_desc', Icons.directions_car_filled, const Color(0xFFB94E20)),
       ('build', 'arcade_build', 'arcade_build_desc', Icons.grid_view_rounded, const Color(0xFF287B55)),
       ('dash', 'arcade_dash', 'arcade_dash_desc', Icons.terrain, const Color(0xFF98652B)),
@@ -65,7 +63,7 @@ class GamesScreen extends StatelessWidget {
       ('speedball', 'arcade_speedball', 'arcade_speedball_desc', Icons.sports_tennis, const Color(0xFF1C718A)),
       ('bowling', 'arcade_bowling', 'arcade_bowling_desc', Icons.sports_baseball, const Color(0xFF6750A4)),
     ];
-    Future<void> browserGame(String id) async {
+  static Future<void> browserGame(BuildContext context,String id) async {
       var opened = false;
       try {
         final uri = kIsWeb ? Uri.base.resolve('/arcade/?game=$id') : Uri.https('qetaatak.com', '/arcade/', {'game': id});
@@ -75,6 +73,17 @@ class GamesScreen extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('externalLinkFailed'))));
       }
     }
+  static Widget homeLinks(BuildContext context)=>Wrap(spacing:8,runSpacing:6,children:[
+    ActionChip(avatar:const Icon(Icons.redeem),label:Text(context.tr('doorGame')),
+      onPressed:()=>openDailyGift(context)),
+    for(final g in classics) ActionChip(avatar:Icon(g.$3,color:g.$4.first),label:Text(context.tr(g.$1)),
+      onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>g.$5))),
+    for(final g in browser) ActionChip(avatar:Icon(g.$4,color:g.$5),label:Text(context.tr(g.$2)),
+      onPressed:()=>browserGame(context,g.$1)),
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
     Widget tile(String title, String sub, IconData icon, Color color, VoidCallback tap) {
       final scheme = Theme.of(context).colorScheme;
       return Material(
@@ -133,11 +142,12 @@ class GamesScreen extends StatelessWidget {
             label: Text(context.tr('doorGame')),
           ),
         )),
+        if(Shell.current!=null && myId!=null)SliverToBoxAdapter(child:_GamePreferences(key:ValueKey(myId),uid:myId!)),
         grid([
           for (final g in classics) tile(g.$1, g.$2, g.$3, g.$4.first, () {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => g.$5));
           }),
-          for (final g in browser) tile(g.$2, g.$3, g.$4, g.$5, () => browserGame(g.$1)),
+          for (final g in browser) tile(g.$2, g.$3, g.$4, g.$5, () => browserGame(context,g.$1)),
         ]),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ]),
@@ -238,4 +248,45 @@ class LeaderboardScreen extends StatelessWidget {
           ]),
         ),
       );
+}
+
+
+class _GamePreferences extends StatefulWidget{
+  final String uid;
+  const _GamePreferences({super.key,required this.uid});
+  @override
+  State<_GamePreferences> createState()=>_GamePreferencesState();
+}
+class _GamePreferencesState extends State<_GamePreferences>{
+  bool? enabled;
+  bool busy=false;
+  @override
+  void initState(){super.initState();load();}
+  Future<void> load()async{
+    try{
+      final row=await db.from('game_reminders').select('user_id').eq('user_id',widget.uid).maybeSingle();
+      if(mounted)setState(()=>enabled=row!=null);
+    }catch(_){if(mounted)setState(()=>enabled=false);}
+  }
+  Future<void> change(bool value)async{
+    setState(()=>busy=true);
+    try{
+      if(value){
+        await db.from('game_reminders').insert({'user_id':widget.uid});
+      }else{
+        await db.from('game_reminders').delete().eq('user_id',widget.uid);
+      }
+      enabled=value;
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(context.tr('error'))));
+      await load();
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override
+  Widget build(BuildContext context)=>Column(children:[
+    ValueListenableBuilder<GiftData?>(valueListenable:dailyScore,builder:(_,state,child)=>
+      state!=null&&state['owner']==widget.uid?StreakLine(state):const SizedBox.shrink()),
+    SwitchListTile(value:enabled??false,onChanged:busy||enabled==null?null:change,
+      title:Text(context.tr('gameReminder')),subtitle:Text(context.tr('gameReminderHint'))),
+  ]);
 }

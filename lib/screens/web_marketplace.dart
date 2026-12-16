@@ -671,6 +671,8 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           section(_trendingSection()),
           section(_priceDropsSection()),
           section(_expiringSection()),
+          section(_title(context.tr('games'), more: () => _open(const GamesScreen()))),
+          section(GamesScreen.homeLinks(context)),
           section(_servicesSection()),
           section(const Padding(padding: EdgeInsets.only(bottom: 8), child: TripsTravelRow(webCompact: true))),
           if (widget.banners.isNotEmpty)

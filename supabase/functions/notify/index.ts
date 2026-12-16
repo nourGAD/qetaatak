@@ -922,6 +922,19 @@ Deno.serve(async (req) => {
       case "listing_removed":
         result = await listingRemoved(Number(body.listing_id));
         break;
+      case "game_reminder": {
+        const { data: n, error } = await supabase.from("notifications")
+          .select("user_id,title,body,group_key,read_at").eq("id", Number(body.notification_id)).maybeSingle();
+        if (error) throw error;
+        result = { sent: 0 };
+        if (n && !n.read_at && String(n.group_key).startsWith("door-game:")) {
+          const { data: subscribed } = await supabase.from("game_reminders")
+            .select("user_id").eq("user_id", n.user_id).maybeSingle();
+          if (subscribed) result = { sent: await sendPush(n.user_id, n.title, n.body,
+            { type: "open", screen: "games" }, false) };
+        }
+        break;
+      }
       case "external_price_drop_push": {
         const { data: n, error } = await supabase.from("notifications")
           .select("user_id,title,body,data,group_key").eq("id", Number(body.notification_id)).maybeSingle();

@@ -11,13 +11,13 @@ import 'door_scene.dart';
 typedef GiftData = Map<String,dynamic>;
 
 final dailyScore=ValueNotifier<GiftData?>(null);
-Future<GiftData> _visit(bool show) async {
+Future<GiftData> _visit(bool show,{bool manual=false}) async {
   final id=myId;
   if(id==null){
     final date=await db.rpc('gift_today');
     return {'stage':'guest','day':date};
   }
-  final state=GiftData.from(await db.rpc('door_visit',params:{'p_show':show}).timeout(const Duration(seconds:10)) as Map);
+  final state=GiftData.from(await (manual?db.rpc('manual_gift'):db.rpc('door_visit',params:{'p_show':show})).timeout(const Duration(seconds:10)) as Map);
   if(myId!=id)throw StateError('account changed');
   dailyScore.value={...state,'owner':id};
   return state;
@@ -45,11 +45,11 @@ Future<void> openDailyGift(BuildContext context,{bool Function()? onHome})async{
   try{
     final prefs=await SharedPreferences.getInstance();
     if(!active())return;
-    final data=await _visit(true);
+    final data=await _visit(true,manual:onHome==null);
     if(!active())return;
     if(id==null)await prefs.reload();
     if(!active())return;
-    final key=dailyGiftMessage(data,prefs.getString('guest_door_day'));
+    final key=dailyGiftMessage(data,onHome==null?null:prefs.getString('guest_door_day'));
     if(key!=null){info(key);return;}
     if(id==null)unawaited(prefs.setString('guest_door_day',data['day'].toString()));
     if(!context.mounted)return;
@@ -69,7 +69,11 @@ class GiftTrigger extends StatefulWidget {
 }
 
 class _GiftTriggerState extends State<GiftTrigger> with WidgetsBindingObserver{
-  Timer? timer;
+  Timer? timer, idle;
+  void schedule(){
+    idle?.cancel();
+    if(widget.home)idle=Timer(const Duration(seconds:20),offer);
+  }
   DateTime? lastCheck;
   bool get visible=>mounted && widget.home && ModalRoute.of(context)?.isCurrent==true &&
     WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed &&
@@ -78,6 +82,7 @@ class _GiftTriggerState extends State<GiftTrigger> with WidgetsBindingObserver{
   void initState(){
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    schedule();
     record();
   }
   Future<void> record()async{
@@ -87,6 +92,7 @@ class _GiftTriggerState extends State<GiftTrigger> with WidgetsBindingObserver{
   @override
   void didUpdateWidget(GiftTrigger oldWidget){
     super.didUpdateWidget(oldWidget);
+    if(oldWidget.home!=widget.home || oldWidget.account!=widget.account)schedule();
     if(!widget.home||oldWidget.account!=widget.account){timer?.cancel();timer=null;}
     if(oldWidget.account!=widget.account){
       lastCheck=null;
@@ -95,13 +101,13 @@ class _GiftTriggerState extends State<GiftTrigger> with WidgetsBindingObserver{
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state){
-    if(state==AppLifecycleState.resumed){lastCheck=null;record();}
-    else{timer?.cancel();timer=null;}
+    if(state==AppLifecycleState.resumed){lastCheck=null;record();schedule();}
+    else{idle?.cancel();timer?.cancel();timer=null;}
   }
   @override
-  void dispose(){timer?.cancel();WidgetsBinding.instance.removeObserver(this);super.dispose();}
+  void dispose(){idle?.cancel();timer?.cancel();WidgetsBinding.instance.removeObserver(this);super.dispose();}
   Future<void> offer() async {
-    timer=null;
+    idle?.cancel();timer?.cancel();timer=null;
     if(!visible||_opening)return;
     lastCheck=DateTime.now().toUtc();
     await openDailyGift(context,onHome:()=>visible);
@@ -164,7 +170,7 @@ class _GiftPanelState extends State<GiftPanel> with SingleTickerProviderStateMix
   Future<void> refresh() async {
     if(myId==null)return;
     final first=stage=='guest';
-    final next=await _visit(first);
+    final next=await _visit(first,manual:first);
     if(!mounted)return;
     if(first && next['allowed']!=true){
       Navigator.pop(context);

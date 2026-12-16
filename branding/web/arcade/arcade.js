@@ -32,12 +32,12 @@
   let lastStats='';
   function setStatus(k){$('status').textContent=t(k)}
   function record(score){
-    if(id==='build')return;
+
     const n=Math.max(0,Math.floor(score));if(n>get('best.'+id,0))put('best.'+id,n);
   }
   function metrics(){
     if(!game)return;
-    const list=game.stats();if(id!=='build')list.push(['best',get('best.'+id,0)]);
+    const list=game.stats();list.push(['best',get('best.'+id,0)]);
     const key=JSON.stringify([lang,list]);if(key===lastStats)return;lastStats=key;
     $('hud').replaceChildren(...list.map(([label,value])=>{
       const el=document.createElement('div');el.className='stat';
@@ -209,7 +209,7 @@
         cells=data.cells.slice();night=data.night===true;occupied=cells.filter(x=>x>=0).length;renderTools();metrics();setStatus('loaded');beep(580);
       });
     }
-    return {reset,update,draw,tools,pointer,drag:paintPoint,stats:()=>[['blocks',occupied],['mode',t(night?'night':'day')]],score:()=>0};
+    return {reset,update,draw,tools,pointer,drag:paintPoint,stats:()=>[['blocks',occupied],['score',occupied*10],['mode',t(night?'night':'day')]],score:()=>occupied*10};
   }
 
   // Oasis Dash: an original side-scrolling platform adventure.
@@ -479,7 +479,7 @@
       const copy=document.createElement('div');copy.className='game-copy';
       const title=document.createElement('strong');title.textContent=t(def.title);
       const desc=document.createElement('p');desc.textContent=t(def.desc);
-      const row=document.createElement('div');row.className='play';const label=document.createElement('span');label.textContent=t('play')+' →';const best=document.createElement('span');best.textContent=key==='build'?t('sandbox_label'):t('best')+' '+get('best.'+key,0);row.append(label,best);copy.append(title,desc,row);b.append(can,copy);root.append(b);
+      const row=document.createElement('div');row.className='play';const label=document.createElement('span');label.textContent=t('play')+' →';const best=document.createElement('span');best.textContent=t('best')+' '+get('best.'+key,0);row.append(label,best);copy.append(title,desc,row);b.append(can,copy);root.append(b);
     }
   }
   function renderNav(){
