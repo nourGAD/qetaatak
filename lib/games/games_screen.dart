@@ -8,6 +8,7 @@ import '../repo.dart';
 import '../screens/shell.dart';
 import '../web_page_frame.dart';
 import 'chess_game.dart';
+import 'gift_doors.dart';
 import 'game_2048.dart';
 import 'memory_game.dart';
 import 'snake_game.dart';
@@ -123,6 +124,14 @@ class GamesScreen extends StatelessWidget {
         SliverToBoxAdapter(child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           child: Text(context.tr('gamesPlayIntro'), style: Theme.of(context).textTheme.bodyMedium),
+        )),
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: FilledButton.icon(
+            onPressed: () => showGiftDoors(context),
+            icon: const Icon(Icons.redeem_rounded),
+            label: Text(context.tr('doorGame')),
+          ),
         )),
         grid([
           for (final g in classics) tile(g.$1, g.$2, g.$3, g.$4.first, () {

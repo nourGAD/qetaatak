@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:app_links/app_links.dart';
 
 import 'analytics.dart';
+import 'games/gift_doors.dart';
 import 'app_state.dart';
 import 'config.dart';
 import 'errors.dart';
@@ -141,6 +142,7 @@ class QetaatakApp extends StatelessWidget {
       title: 'قطعتك',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
+      builder: (_, child) => GiftTrigger(nav: navigatorKey, child: child!),
       scaffoldMessengerKey: messengerKey,
       locale: locale,
       supportedLocales: const [Locale('ar'), Locale('en')],
