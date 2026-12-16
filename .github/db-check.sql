@@ -1,5 +1,8 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'channel_post', (select json_build_object('day', day, 'chars', length(text_ar)) from public.channel_posts order by day desc limit 1),
+  'channel_send', (select left(content::text, 300) from net._http_response
+                    where created > now() - interval '20 hours' and content::text like '%"saved"%' order by id desc limit 1),
   'coupon_sync', (select left(content::text, 400) from net._http_response
                    where created > now() - interval '3 hours' and content::text like '%admitad%' order by id desc limit 1),
   'coupons_by_source', (select json_agg(x) from (select coalesce(source, 'manual') src, region, count(*) n
