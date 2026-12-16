@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app_state.dart';
 import '../games/games_screen.dart';
+import '../games/gift_doors.dart';
 import '../invites.dart';
 import '../l10n/strings.dart';
 import '../push.dart';
@@ -186,7 +187,15 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
       body: IndexedStack(
         index: _index,
         children: [
-          const HomeScreen(),
+          GiftTrigger(home: _index == 0, account: myId, child: SafeArea(bottom: false,
+            child: Column(children: [
+              if (myId != null) ValueListenableBuilder<GiftData?>(
+                valueListenable: dailyScore,
+                builder: (_, state, child) => state != null && state['owner'] == myId
+                  ? StreakLine(state) : const SizedBox.shrink(),
+              ),
+              const Expanded(child: HomeScreen()),
+            ]))),
           SearchScreen(key: _searchKey),
           const SizedBox.shrink(), // "Sell" opens a full screen instead
           ChatsScreen(key: ValueKey('chats-$myId')),

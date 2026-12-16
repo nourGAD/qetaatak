@@ -6,7 +6,7 @@ import 'package:qetaatak/games/gift_doors.dart';
 import 'package:qetaatak/games/door_scene.dart';
 
 void main() {
-  testWidgets('small screen: guest, verification, follow and three doors', (tester) async {
+  testWidgets('small screen: guest, profile phone, follow and three doors', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320,568));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
     final controller=AppController();
@@ -17,6 +17,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('تواصل معانا'),findsOneWidget);
       if(stage!='done')expect(find.text('تخطّي'),findsOneWidget);
+      if(stage=='phone'){
+        expect(find.text('احفظ التعديلات'),findsOneWidget);
+        expect(find.textContaining('أكّد رقمك'),findsNothing);
+      }
       if(stage=='welcome'){
         for(int n=1;n<=3;n++) {
           expect(find.bySemanticsLabel('الباب رقم $n'),findsOneWidget);
@@ -28,6 +32,14 @@ void main() {
       await controller.setLocale(const Locale('ar'));
       await tester.pumpAndSettle();
       expect(tester.takeException(),isNull);
+    }
+  });
+  testWidgets('daily progress resets after each bonus cycle',(tester)async{
+    for(final n in [1,29,30,31,60]){
+      await tester.pumpWidget(AppState(controller:AppController(),child:MaterialApp(home:Scaffold(
+        body:StreakLine({'streak':n,'bonus':n%30==0?30:0})))));
+      expect(find.text('${n%30==0?30:n%30}/30'),findsOneWidget);
+      expect(find.textContaining('ضفنا'),n%30==0?findsOneWidget:findsNothing);
     }
   });
   testWidgets('all perspective animation phases paint on a small canvas',(tester)async{

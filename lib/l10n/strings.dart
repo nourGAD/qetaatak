@@ -1522,7 +1522,7 @@ const Map<String, Map<String, String>> _strings = {
   'doorGame': {'ar':'أبواب الهدايا','en':'Gift doors'},
   'doorGuest': {'ar':'أهلاً بيك! سجّل حساب جديد وافتح هديتك','en':'Welcome! Create an account to unlock a gift'},
   'doorStart': {'ar':'سجّل أو ادخل بحسابك','en':'Sign up or log in'},
-  'doorPhone': {'ar':'أكّد رقمك عشان تفتح الهدية','en':'Verify your phone to unlock a gift'},
+  'doorPhone': {'ar':'ضيف رقمك لحسابك وافتح هديتك','en':'Save your phone number to unlock a gift'},
   'doorInvalid': {'ar':'اكتب رقمك من ٨ لـ ١٥ رقم من غير مسافات','en':'Enter 8 to 15 digits without spaces'},
   'doorUnavailable': {'ar':'تأكيد الرقم مش متاح دلوقتي. جرّب بعدين أو تواصل معانا.','en':'Verification is unavailable. Try later or contact us.'},
   'doorCode': {'ar':'تأكيد {n}','en':'Verify {n}'},
@@ -1536,6 +1536,11 @@ const Map<String, Map<String, String>> _strings = {
   'doorOld': {'ar':'استلمت الهدية دي قبل كده','en':'Already collected'},
   'doorAll': {'ar':'استلمت كل هداياك المتاحة','en':'All available gifts collected'},
   'doorBalance': {'ar':'الهدية {n} نقط • رصيدك {b} نقطة','en':'Gift {n} pts • Balance {b} pts'},
+
+  'dailyPhoneHint': {'ar':'هنحفظ رقمك في البروفايل من غير تأكيد واتساب.','en':'Saved to your profile without WhatsApp verification.'},
+  'dailyGoal': {'ar':'فتحت قطعتك {n} يوم ورا بعض • ٣٠ نقطة كل ٣٠ يوم متواصل. لو فاتك يوم هتبدأ من الأول.','en':'{n} days in a row • Earn 30 points every 30 days. Miss a day and restart.'},
+  'dailyWon': {'ar':'برافو! {n} يوم متواصل • ضفنا ٣٠ نقطة لرصيدك','en':'{n} days in a row! 30 bonus points added.'},
+  'dailyGuest': {'ar':'افتح قطعتك بحسابك ٣٠ يوم ورا بعض واكسب ٣٠ نقطة.','en':'Open Qetaatak signed in for 30 consecutive days to earn 30 points.'},
 
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},

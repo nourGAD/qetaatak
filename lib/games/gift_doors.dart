@@ -10,59 +10,112 @@ import 'door_scene.dart';
 
 typedef GiftData = Map<String,dynamic>;
 
+final dailyScore=ValueNotifier<GiftData?>(null);
+Future<GiftData> _visit(bool show) async {
+  final id=myId;
+  if(id==null){
+    final date=await db.rpc('gift_today');
+    return {'stage':'guest','day':date};
+  }
+  final state=GiftData.from(await db.rpc('door_visit',params:{'p_show':show}).timeout(const Duration(seconds:10)) as Map);
+  if(myId!=id)throw StateError('account changed');
+  dailyScore.value={...state,'owner':id};
+  return state;
+}
+
 class GiftTrigger extends StatefulWidget {
   final Widget child;
-  final GlobalKey<NavigatorState> nav;
-  const GiftTrigger({super.key,required this.child,required this.nav});
+  final bool home;
+  final String? account;
+  const GiftTrigger({super.key,required this.child,required this.home,required this.account});
   @override
   State<GiftTrigger> createState()=>_GiftTriggerState();
 }
 
-class _GiftTriggerState extends State<GiftTrigger>{
+class _GiftTriggerState extends State<GiftTrigger> with WidgetsBindingObserver{
   Timer? timer;
+  bool showing=false;
+  String? seen;
+  bool get visible=>mounted && widget.home && ModalRoute.of(context)?.isCurrent==true &&
+    WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed &&
+    MediaQuery.viewInsetsOf(context).bottom==0 && !Uri.base.host.startsWith('admin.');
   @override
-  void dispose(){timer?.cancel();super.dispose();}
+  void initState(){
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    record();
+  }
+  Future<void> record()async{
+    if(widget.account==null)return;
+    try{await _visit(false);}catch(_){}
+  }
+  @override
+  void didUpdateWidget(GiftTrigger oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(!widget.home||oldWidget.account!=widget.account){timer?.cancel();timer=null;}
+    if(oldWidget.account!=widget.account){
+      seen=null;
+      record();
+    }
+  }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state==AppLifecycleState.resumed){seen=null;record();}
+    else{timer?.cancel();timer=null;}
+  }
+  @override
+  void dispose(){timer?.cancel();WidgetsBinding.instance.removeObserver(this);super.dispose();}
+  Future<void> offer() async {
+    timer=null;
+    if(!visible||showing)return;
+    showing=true;
+    final id=myId;
+    try{
+      final prefs=await SharedPreferences.getInstance();
+      if(!visible || id!=myId)return;
+      final data=await _visit(true);
+      if(!visible || id!=myId)return;
+      seen=data['day'].toString();
+      if(id==null){
+        await prefs.reload();
+        if(prefs.getString('guest_door_day')==seen)return;
+        if(!visible||id!=myId)return;
+        unawaited(prefs.setString('guest_door_day',seen!));
+      }else if(data['allowed']!=true){return;}
+      if(!mounted)return;
+      await showDialog<void>(context:context,barrierDismissible:false,builder:(_)=>GiftPanel(initial:data));
+    }catch(_){
+      // Offline: never block the marketplace or issue a client-side prize.
+    }finally{showing=false;}
+  }
   @override
   Widget build(BuildContext context)=>Listener(
     onPointerUp: (_){
-      if(Uri.base.host.startsWith('admin.')) return;
-      timer??=Timer(const Duration(seconds:3),(){
-        final ctx=widget.nav.currentState?.overlay?.context;
-        if(ctx!=null && FocusManager.instance.primaryFocus?.context?.widget is! EditableText &&
-            MediaQuery.viewInsetsOf(context).bottom==0 && WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed){
-          showGiftDoors(ctx,automatic:true);
-        }
-      });
+      if(!visible||showing||seen!=null)return;
+      timer??=Timer(const Duration(seconds:3),offer);
     },child:widget.child);
 }
 
-bool _showing=false;
-bool _visited=false;
-String get _skipKey=>'door_pause_${myId??"guest"}';
-Future<GiftData> _read() async => myId==null ? {'stage':'guest'} :
-  GiftData.from(await db.rpc('door_status').timeout(const Duration(seconds:10)) as Map);
-
-Future<void> showGiftDoors(BuildContext context,{bool automatic=false}) async {
-  if(_showing || (automatic && _visited)) return;
-  _showing=true;
-  _visited=true;
-  try{
-    final id=myId;
-    if(automatic){
-      final prefs=await SharedPreferences.getInstance();
-      if((prefs.getInt(_skipKey)??0)>DateTime.now().millisecondsSinceEpoch) return;
-    }
-    GiftData data;
-    try{data=await _read();}catch(_){
-      if(automatic) return;
-      data={'stage':'error'};
-    }
-    if(!context.mounted || myId!=id || (automatic && data['stage']=='done')) return;
-    if(automatic && (FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>()!=null ||
-        Navigator.of(context).userGestureInProgress)) return;
-    await showDialog<void>(context:context,barrierDismissible:false,
-      builder:(_)=>GiftPanel(initial:data));
-  }finally{_showing=false;}
+class StreakLine extends StatelessWidget{
+  final GiftData state;
+  const StreakLine(this.state,{super.key});
+  @override
+  Widget build(BuildContext context){
+    final n=state['streak'] as int? ?? 0;
+    final progress=n==0?0:(n-1)%30+1;
+    return Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:7),
+      child:Row(children:[
+        const Icon(Icons.local_fire_department_rounded,color:Color(0xffee7317)),
+        const SizedBox(width:8),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(context.tr(state['bonus']==30?'dailyWon':'dailyGoal',args:{'n':'$n'}),
+            style:const TextStyle(fontWeight:FontWeight.w700,fontSize:12)),
+          const SizedBox(height:4),
+          LinearProgressIndicator(value:progress/30,borderRadius:BorderRadius.circular(4)),
+        ])),
+        const SizedBox(width:10),Text('$progress/30',textDirection:TextDirection.ltr),
+      ])));
+  }
 }
 
 class GiftPanel extends StatefulWidget {
@@ -72,23 +125,17 @@ class GiftPanel extends StatefulWidget {
   State<GiftPanel> createState()=>_GiftPanelState();
 }
 
-class _GiftPanelState extends State<GiftPanel> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class _GiftPanelState extends State<GiftPanel> with SingleTickerProviderStateMixin {
   late GiftData data=widget.initial;
   final phone=TextEditingController();
   late final animation=AnimationController(vsync:this,duration:const Duration(milliseconds:1450));
   GiftData? result;
-  bool busy=false, acknowledged=false, sent=false;
+  bool busy=false, acknowledged=false;
   String? platform, warning;
   String get stage=>data['stage'] as String;
   bool get needsNumber=>stage=='phone'||(stage=='social' && data['hasPhone']!=true);
   @override
-  void initState(){super.initState();WidgetsBinding.instance.addObserver(this);}
-  @override
-  void dispose(){WidgetsBinding.instance.removeObserver(this);animation.dispose();phone.dispose();super.dispose();}
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state){
-    if(state==AppLifecycleState.resumed && sent && result==null && needsNumber && !busy) run(refresh);
-  }
+  void dispose(){animation.dispose();phone.dispose();super.dispose();}
   Future<void> run(Future<void> Function() job) async {
     if(busy)return;
     setState((){busy=true;warning=null;});
@@ -96,27 +143,24 @@ class _GiftPanelState extends State<GiftPanel> with SingleTickerProviderStateMix
     finally{if(mounted)setState((){busy=false;});}
   }
   Future<void> refresh() async {
-    final next=await _read();
+    if(myId==null)return;
+    final first=stage=='guest';
+    final next=await _visit(first);
     if(!mounted)return;
+    if(first && next['allowed']!=true){
+      Navigator.pop(context);
+      return;
+    }
     data=next;
-    if(data['ready']==true) sent=false;
   }
   Future<void> verify() async {
-    final number=phone.text.trim();
+    final number=phone.text.trim().replaceAll(RegExp(r'[ -]'),'').replaceAllMapped(
+      RegExp('[٠-٩]'),(match)=>(match[0]!.codeUnitAt(0)-0x660).toString());
     if(data['hasPhone']!=true && !RegExp(r'^\+?[0-9]{8,15}$').hasMatch(number)){
       warning='doorInvalid';return;
     }
-    final wa=await Repo.whatsappNumber();
-    if(wa==null){warning='doorUnavailable';return;}
-    if(data['hasPhone']!=true){
-      await Repo.setMyPhone(number);
-      await refresh();
-    }
-    if(!mounted || data['ready']==true) return;
-    final code=await Repo.startPhoneVerification();
-    if(!mounted)return;
-    final message=Uri.encodeComponent(context.tr('doorCode',args:{'n':code}));
-    await openExternalLink(context,'https://wa.me/$wa?text=$message',onOpened:(){sent=true;});
+    await Repo.setMyPhone(number);
+    await refresh();
   }
   Future<void> choose(int door) async {
     final uid=myId;
@@ -132,14 +176,7 @@ class _GiftPanelState extends State<GiftPanel> with SingleTickerProviderStateMix
       await animation.forward().orCancel;
     }
   }
-  Future<void> skip() async {
-    final key=_skipKey;
-    Navigator.pop(context);
-    try{
-      final prefs=await SharedPreferences.getInstance();
-      await prefs.setInt(key,DateTime.now().add(const Duration(days:1)).millisecondsSinceEpoch);
-    }catch(_){}
-  }
+  void skip()=>Navigator.pop(context);
   @override
   Widget build(BuildContext context){
     String tr(String key)=>context.tr(key);
@@ -189,6 +226,8 @@ class _GiftPanelState extends State<GiftPanel> with SingleTickerProviderStateMix
             ])),
           if(busy&&!won)const LinearProgressIndicator(),
           Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:10),child:Column(children:[
+            if(stage=='guest') Text(tr('dailyGuest'),textAlign:TextAlign.center),
+            if(data['streak']!=null) StreakLine(data),
             if(stage=='guest') action('doorStart',()async{
               await requireAuth(context);
               if(mounted)await refresh();
@@ -196,9 +235,8 @@ class _GiftPanelState extends State<GiftPanel> with SingleTickerProviderStateMix
             else if(!ready&&!finished&&needsNumber)...[
               if(data['hasPhone']!=true) TextField(controller:phone,enabled:!busy,keyboardType:TextInputType.phone,
                 textDirection:TextDirection.ltr,decoration:InputDecoration(labelText:tr('phone'))),
-              Text(tr(sent?'verifySent':'verifyPhoneHint'),textAlign:TextAlign.center),
-              action('verifyPhone',verify),
-              TextButton(onPressed:busy?null:()=>run(refresh),child:Text(tr('refresh'))),
+              Text(tr('dailyPhoneHint'),textAlign:TextAlign.center),
+              action('saveChanges',verify),
             ]else if(stage=='social'&&!ready&&!won)...[
               Text(tr('doorExplain'),textAlign:TextAlign.center),
               Wrap(alignment:WrapAlignment.center,spacing:6,children:[
