@@ -1542,6 +1542,9 @@ const Map<String, Map<String, String>> _strings = {
   'dailyWon': {'ar':'برافو! {n} يوم متواصل • ضفنا ٣٠ نقطة لرصيدك','en':'{n} days in a row! 30 bonus points added.'},
   'dailyGuest': {'ar':'افتح قطعتك بحسابك ٣٠ يوم ورا بعض واكسب ٣٠ نقطة.','en':'Open Qetaatak signed in for 30 consecutive days to earn 30 points.'},
 
+  'dailyTomorrow': {'ar':'هدية النهارده ظهرت لك خلاص. هتظهر تاني بكرة 🎁','en':'You saw today’s gift. Come back tomorrow 🎁'},
+  'dailyComplete': {'ar':'استلمت كل هدايا الأبواب. ارجع بكرة عشان تكمّل تحدي الـ٣٠ يوم 🔥','en':'All doors collected. Come back tomorrow for your 30-day streak 🔥'},
+
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

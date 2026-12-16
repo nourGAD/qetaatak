@@ -6,6 +6,14 @@ import 'package:qetaatak/games/gift_doors.dart';
 import 'package:qetaatak/games/door_scene.dart';
 
 void main() {
+  test('manual and automatic entry share a daily limit',(){
+    const guest={'stage':'guest','day':'2026-12-17'};
+    expect(dailyGiftMessage(guest,'2026-12-16'),isNull);
+    expect(dailyGiftMessage(guest,'2026-12-17'),'dailyTomorrow');
+    expect(dailyGiftMessage({'stage':'phone','allowed':false},null),'dailyTomorrow');
+    expect(dailyGiftMessage({'stage':'phone','allowed':true},null),isNull);
+    expect(dailyGiftMessage({'stage':'done','allowed':false},null),'dailyComplete');
+  });
   testWidgets('small screen: guest, profile phone, follow and three doors', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320,568));
     addTearDown(()=>tester.binding.setSurfaceSize(null));

@@ -23,6 +23,42 @@ Future<GiftData> _visit(bool show) async {
   return state;
 }
 
+bool _opening=false;
+
+String? dailyGiftMessage(GiftData data, String? guestDay){
+  if(data['stage']=='guest')return data['day']==guestDay?'dailyTomorrow':null;
+  if(data['stage']=='done')return 'dailyComplete';
+  return data['allowed']==true?null:'dailyTomorrow';
+}
+
+Future<void> openDailyGift(BuildContext context,{bool Function()? onHome})async{
+  if(_opening)return;
+  _opening=true;
+  final id=myId;
+  bool active()=>context.mounted && ModalRoute.of(context)?.isCurrent==true &&
+    id==myId && (onHome?.call()??true);
+  void info(String key){
+    if(onHome==null && active()){
+      ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content:Text(context.tr(key))));
+    }
+  }
+  try{
+    final prefs=await SharedPreferences.getInstance();
+    if(!active())return;
+    final data=await _visit(true);
+    if(!active())return;
+    if(id==null)await prefs.reload();
+    if(!active())return;
+    final key=dailyGiftMessage(data,prefs.getString('guest_door_day'));
+    if(key!=null){info(key);return;}
+    if(id==null)unawaited(prefs.setString('guest_door_day',data['day'].toString()));
+    if(!context.mounted)return;
+    await showDialog<void>(context:context,barrierDismissible:false,builder:(_)=>GiftPanel(initial:data));
+  }catch(_){
+    info('error');
+  }finally{_opening=false;}
+}
+
 class GiftTrigger extends StatefulWidget {
   final Widget child;
   final bool home;
@@ -34,8 +70,7 @@ class GiftTrigger extends StatefulWidget {
 
 class _GiftTriggerState extends State<GiftTrigger> with WidgetsBindingObserver{
   Timer? timer;
-  bool showing=false;
-  String? seen;
+  DateTime? lastCheck;
   bool get visible=>mounted && widget.home && ModalRoute.of(context)?.isCurrent==true &&
     WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed &&
     MediaQuery.viewInsetsOf(context).bottom==0 && !Uri.base.host.startsWith('admin.');
@@ -54,44 +89,28 @@ class _GiftTriggerState extends State<GiftTrigger> with WidgetsBindingObserver{
     super.didUpdateWidget(oldWidget);
     if(!widget.home||oldWidget.account!=widget.account){timer?.cancel();timer=null;}
     if(oldWidget.account!=widget.account){
-      seen=null;
+      lastCheck=null;
       record();
     }
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state){
-    if(state==AppLifecycleState.resumed){seen=null;record();}
+    if(state==AppLifecycleState.resumed){lastCheck=null;record();}
     else{timer?.cancel();timer=null;}
   }
   @override
   void dispose(){timer?.cancel();WidgetsBinding.instance.removeObserver(this);super.dispose();}
   Future<void> offer() async {
     timer=null;
-    if(!visible||showing)return;
-    showing=true;
-    final id=myId;
-    try{
-      final prefs=await SharedPreferences.getInstance();
-      if(!visible || id!=myId)return;
-      final data=await _visit(true);
-      if(!visible || id!=myId)return;
-      seen=data['day'].toString();
-      if(id==null){
-        await prefs.reload();
-        if(prefs.getString('guest_door_day')==seen)return;
-        if(!visible||id!=myId)return;
-        unawaited(prefs.setString('guest_door_day',seen!));
-      }else if(data['allowed']!=true){return;}
-      if(!mounted)return;
-      await showDialog<void>(context:context,barrierDismissible:false,builder:(_)=>GiftPanel(initial:data));
-    }catch(_){
-      // Offline: never block the marketplace or issue a client-side prize.
-    }finally{showing=false;}
+    if(!visible||_opening)return;
+    lastCheck=DateTime.now().toUtc();
+    await openDailyGift(context,onHome:()=>visible);
   }
   @override
   Widget build(BuildContext context)=>Listener(
     onPointerUp: (_){
-      if(!visible||showing||seen!=null)return;
+      if(!visible||_opening)return;
+      if(lastCheck!=null && DateTime.now().toUtc().difference(lastCheck!)<const Duration(minutes:5))return;
       timer??=Timer(const Duration(seconds:3),offer);
     },child:widget.child);
 }
@@ -114,7 +133,7 @@ class StreakLine extends StatelessWidget{
           LinearProgressIndicator(value:progress/30,borderRadius:BorderRadius.circular(4)),
         ])),
         const SizedBox(width:10),Text('$progress/30',textDirection:TextDirection.ltr),
-      ])));
+      ]));
   }
 }
 
