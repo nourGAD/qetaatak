@@ -25,7 +25,7 @@ export function admitadRow(c: any): Row | null {
   return {
     external_id: String(c.id), store: store.slice(0, 80), title: title.slice(0, 200), code,
     url: c.goto_link, expires_at: Number.isFinite(end) ? new Date(end).toISOString() : null,
-    region: titleRegion(String(c.name ?? "") + " " + String(c.description ?? "")) ?? (regions.length ? regions.join(",") : null),
+    region: confirmedCouponRegion(regions, String(c.name ?? "")),
     image_url: typeof c.image === "string" && c.image.startsWith("https://") ? c.image : null,
   };
 }
@@ -83,12 +83,21 @@ export async function refreshAdmitadCoupons(db: any) {
 /** Worldwide programs often carry country-only codes ("US New User Code", "UK only"):
  * keep those for that country instead of showing them in Egypt. */
 const TITLE_COUNTRIES: [RegExp, string][] = [
-  [/\b(US|USA|United States)\b/i, "US"], [/\b(UK|United Kingdom)\b/i, "GB"],
+  [/\b(?:US|USA)\b|\b[Uu]nited [Ss]tates\b/, "US"], [/\b(UK|United Kingdom)\b/i, "GB"],
   [/\b(KSA|Saudi)\b/i, "SA"], [/\b(UAE|Emirates)\b/i, "AE"], [/\b(EU|Europe)\b/i, "DE,FR,IT,ES,NL"],
   [/\b(Canada|CA)\b/, "CA"], [/\b(Australia|AU)\b/, "AU"], [/\b(Brazil|BR)\b/, "BR"],
 ];
 export function titleRegion(text: string): string | null {
-  if (/\b(egypt|EG)\b|مصر/i.test(text)) return null;
   const hit = TITLE_COUNTRIES.filter(([re]) => re.test(text)).map(([, r]) => r);
+  if (/\b(egypt|EG)\b|مصر/i.test(text)) hit.push("EG");
+  if (/\b(?:Russia|RUB)\b|руб\.?|₽|Россия/i.test(text)) hit.push("RU");
   return hit.length ? hit.join(",") : null;
+}
+
+/** Title hints may narrow explicit network regions, but cannot confer eligibility. */
+export function confirmedCouponRegion(regions: string[], title: string): string | null {
+  const explicit = [...new Set(regions.filter((r) => /^[A-Z]{2}$/.test(r) && !["WW", "EU", "XX"].includes(r)))];
+  const hint = titleRegion(title);
+  const confirmed = hint ? explicit.filter((r) => hint.split(",").includes(r)) : explicit;
+  return confirmed.length ? confirmed.join(",") : null;
 }

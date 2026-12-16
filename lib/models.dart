@@ -557,12 +557,12 @@ class Coupon {
   final String? code, url;
   final bool active;
   final DateTime? expiresAt, verifiedAt;
-  /// Countries the code works in (empty = everywhere).
+  /// Explicitly reported eligible countries (empty = worldwide or unverified).
   final List<String> countries;
   /// 'coupon' or 'installment' (bank / pay-later offers).
   final String kind;
   bool get isInstallment => kind == 'installment';
-  bool worksIn(String cc) => countries.isEmpty || countries.contains(cc);
+  bool worksIn(String cc) => countries.contains(cc.trim().toUpperCase());
   bool expiresSoon(DateTime now) => active && expiresAt != null && expiresAt!.isAfter(now) &&
       expiresAt!.isBefore(now.add(const Duration(days: 7)));
   Coupon(this.id, this.store, this.title, this.code, this.url, this.active, this.expiresAt, this.copies, this.sort,
@@ -579,7 +579,7 @@ class Coupon {
         (m['sort'] as int?) ?? 0,
         verifiedAt: DateTime.tryParse(m['verified_at'] as String? ?? ''),
         countries: ((m['region'] as String?) ?? '').toUpperCase().split(',')
-            .map((v) => v.trim()).where((v) => v.length == 2).toList(),
+            .map((v) => v.trim()).where((v) => RegExp(r'^[A-Z]{2}$').hasMatch(v)).toSet().toList(),
         kind: (m['kind'] as String?) ?? 'coupon',
       );
 }

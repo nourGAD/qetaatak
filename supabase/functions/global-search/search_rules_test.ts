@@ -88,3 +88,15 @@ Deno.test("general marine search matches boats, not unrelated shopping results",
   assert(relevantWebTitle("ايفون 15", "آيفون 15 للبيع"));
   assert(!relevantWebTitle("ايفون 15", "آيفون 14 للبيع"));
 });
+
+import { confirmedCouponRegion } from "./partner_coupons.ts";
+Deno.test("unknown and conflicting coupon regions never become local", () => {
+  assert(confirmedCouponRegion([], "Egypt sale") === null);
+  assert(confirmedCouponRegion(["EG"], "Скидка 100 000 руб") === null);
+  assert(confirmedCouponRegion(["EG", "SA"], "KSA offer") === "SA");
+  assert(confirmedCouponRegion(["EG", "SA"], "Egypt sale") === "EG");
+  assert(confirmedCouponRegion(["EG", "SA"], "Egypt and Saudi sale") === "EG,SA");
+  assert(confirmedCouponRegion(["EG", "SA"], "Sale") === "EG,SA");
+  assert(confirmedCouponRegion(["EG"], "Shop with us") === "EG");
+  assert(confirmedCouponRegion(["WW"], "Sale") === null);
+});

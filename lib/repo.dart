@@ -1194,15 +1194,12 @@ class Repo {
         ? await query.order('sort', ascending: true).order('created_at', ascending: false)
         : await query.order('created_at', ascending: false).order('id', ascending: false);
     final now = DateTime.now();
-    // Network coupons carry the countries they work in; show the visitor's (Egypt when unknown).
+    // Unspecified or worldwide coupons belong to the other-countries tab,
+    // not to the visitor's confirmed-country rail.
     final cc = all || everywhere ? null : await couponCountry();
-    bool here(Map<String, dynamic> m) {
-      final r = (m['region'] as String?)?.toUpperCase();
-      return cc == null || r == null || r.isEmpty || r.split(',').map((v) => v.trim()).contains(cc);
-    }
     return rows
-        .where(here)
         .map(Coupon.fromMap)
+        .where((c) => cc == null || c.worksIn(cc))
         .where((c) => all || (c.active && (c.expiresAt == null || c.expiresAt!.isAfter(now))))
         .toList();
   }

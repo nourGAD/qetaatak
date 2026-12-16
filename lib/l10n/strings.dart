@@ -1499,7 +1499,7 @@ const Map<String, Map<String, String>> _strings = {
   'illustrativeProductImage': {'ar': 'صورة توضيحية', 'en': 'Illustration only'},
   'couponsHere': {'ar': 'أكواد {c}', 'en': 'Codes for {c}'},
   'couponsOther': {'ar': 'دول تانية', 'en': 'Other countries'},
-  'couponsOtherNote': {'ar': 'الأكواد دي شغالة في البلاد المكتوبة على كل كود.', 'en': 'These codes work in the countries shown on each code.'},
+  'couponsOtherNote': {'ar': 'هنا عروض الدول التانية والعروض العالمية أو اللي لسه مش متأكدين من بلدها. اتأكد من شروط العرض قبل الاستخدام.', 'en': 'Other countries, worldwide offers and offers with unverified countries are shown here. Check the offer terms before use.'},
   'couponsWorldwide': {'ar': 'كل الدول', 'en': 'Worldwide'},
   'lowest30': {'ar': 'أقل سعر في 30 يوم', 'en': 'Lowest in 30 days'},
   'priceHistory': {'ar': 'تاريخ السعر', 'en': 'Price history'},
