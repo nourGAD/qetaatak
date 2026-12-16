@@ -16,7 +16,7 @@ export function channelRegion(region: string | null, lang: "ar" | "en" = "ar"): 
   const codes = [...new Set((region ?? "").toUpperCase().split(",").map((x) => x.trim()).filter(Boolean))].sort();
   if (!codes.length) return "🌍";
   const names = new Intl.DisplayNames([lang], { type: "region", fallback: "code" });
-  return codes.map((c) => /^[A-Z]{2}$/.test(c) ? (names.of(c) ?? c) : c).join(" · ");
+  return codes.map((c) => /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(ch=>127397+ch.charCodeAt(0)))+" "+(names.of(c) ?? c) : c).join(" · ");
 }
 
 export function channelCouponUrl(url: string | null): string {
@@ -27,7 +27,7 @@ export function channelCouponUrl(url: string | null): string {
   return "https://qetaatak.com";
 }
 
-export async function channelCoupons(supabase: SupabaseClient): Promise<ChannelCoupon[]> {
+export async function allChannelCoupons(supabase: SupabaseClient): Promise<ChannelCoupon[]> {
   const all: ChannelCoupon[] = [];
   const now = new Date().toISOString();
   const pageSize = 200;
@@ -65,7 +65,10 @@ export function channelCouponBlocks(coupons: ChannelCoupon[], lang: "ar" | "en" 
     entries.push(line);
     groups.set(region, entries);
   }
-  return [...groups].flatMap(([region, entries]) => entries.map((entry) => `${region}\n${entry}`));
+  const blocks = [...groups].flatMap(([region, entries]) => entries.map((entry) => `${region}\n${entry}`));
+  const products = (coupons as ChannelCoupon[] & {products?:string[]}).products;
+  if(products?.length) blocks.push(lang==="ar"?"🛒 أفضل عروض المنتجات":"🛒 Top products",...products);
+  return blocks;
 }
 
 // Keep normal coupon blocks intact; never drop characters or cut off the last countries.
@@ -94,3 +97,44 @@ export function splitChannelBlocks(blocks: string[], limit = 3800): string[] {
   return messages;
 }
 
+
+export function shortlist(all:ChannelCoupon[]) {
+  const regions=(c:ChannelCoupon)=>(c.region??"").toUpperCase().split(",").map(x=>x.trim());
+  const score=(c:ChannelCoupon)=>Number(c.title.match(/(\d{1,3})\s*[%٪]/)?.[1]??0);
+  const eligible=all.filter(c=>channelCouponAllowed(c)&&c.code?.trim()&&channelCouponUrl(c.url)!=="https://qetaatak.com")
+    .sort((a,b)=>score(b)-score(a)||b.created_at.localeCompare(a.created_at));
+  const seen=new Set<string>();
+  const selected:ChannelCoupon[]=[];
+  function take(country:string,count:number) {
+    for(const c of eligible) {
+      if(count<=0) break;
+      const codes=regions(c);
+      const target=country || codes.find(x=>/^[A-Z]{2}$/.test(x)&&!["EG","WW","XX","EU"].includes(x));
+      const key=c.store.trim().toLowerCase()+":"+c.code!.trim().toUpperCase();
+      if(!target||!codes.includes(target)||seen.has(key)) continue;
+      seen.add(key); selected.push({...c,region:target}); count--;
+    }
+    return count;
+  }
+  take("EG",3);
+  take("",take("SA",2));
+  return selected;
+}
+
+export async function channelCoupons(db:SupabaseClient) {
+  const coupons=shortlist(await allChannelCoupons(db));
+  const {data:feed}=await db.from("auto_deal_sources").select("enabled,configured").eq("id","offers_sheet").maybeSingle();
+  const products:string[]=[];
+  if(feed?.enabled && feed.configured) {
+    const now=new Date().toISOString();
+    const {data,error}=await db.from("external_products").select("source,title,price,original_price,currency,product_url")
+      .eq("provider","auto-deals:offers_sheet").gt("expires_at",now).gt("verified_until",now).limit(1000);
+    if(error) console.error("Sheet highlights unavailable");
+    const flags:Record<string,string>={EGP:"🇪🇬",SAR:"🇸🇦",AED:"🇦🇪",USD:"🇺🇸",GBP:"🇬🇧",KWD:"🇰🇼",QAR:"🇶🇦",JOD:"🇯🇴"};
+    const ranked=(data??[]).map(p=>({...p,pct:Math.round(100*(1-p.price/p.original_price))}))
+      .filter(p=>p.pct>0 && p.pct<100).sort((a,b)=>b.pct-a.pct).slice(0,5);
+    for(const p of ranked) products.push([flags[p.currency]??"🌍",p.source,p.title,"−"+p.pct+"%",p.price,p.currency].join(" ")+"\n"+p.product_url);
+    if(ranked.some(p=>p.source.toLowerCase()==="jumia" && p.currency==="EGP")) products.push("⚡ Jumia Flash Sale https://jmia.io/W8Us1uz");
+  }
+  return Object.assign(coupons,{products});
+}

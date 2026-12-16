@@ -1,5 +1,5 @@
 import {
-  channelCouponAllowed, channelCouponBlocks, channelCoupons, channelRegion,
+  channelCouponAllowed, channelCouponBlocks, allChannelCoupons, channelRegion,
   channelCouponUrl, splitChannelBlocks, type ChannelCoupon,
 } from "./channel_deals.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
@@ -37,7 +37,7 @@ Deno.test("all active country pages are read, even beyond default page size", as
       };
     },
   } as unknown as SupabaseClient;
-  const all = await channelCoupons(db);
+  const all = await allChannelCoupons(db);
   assert(all.length === 425 && queries === 4);
   assert(all[0].id === 425);
   const blocks = channelCouponBlocks(all);
@@ -66,4 +66,19 @@ Deno.test("oversized entries are not truncated or split inside emoji", () => {
   const chunks = splitChannelBlocks([long]);
   assert(chunks.every((c) => c.length <= 3800));
   assert(chunks.join("") === long);
+});
+
+import { shortlist } from "./channel_deals.ts";
+import { csv, offers } from "../global-search/sheet.ts";
+Deno.test("three EG codes then Saudi and another country, no duplicate codes",()=>{
+  const rows=["EG","EG","EG","EG","SA","AE"].map((region,i)=>({...sample,region,code:"C"+i,title:i+"%"}));
+  const selected=shortlist([...rows,rows[4]]);
+  assert(selected.map(c=>c.code).join()==="C3,C2,C1,C4,C5");
+  assert(channelRegion("EG").includes("🇪🇬"));
+});
+Deno.test("sheet preserves tracking, deduplicates and expires at Cairo time",()=>{
+ const rows=csv('Date,Product Name,Category,Sale Price,Original Price,Discount,Affiliate URL,Product URL,Offer Type,Country,Image URL,Expiry Date,Store\n2026-12-16,"TV, 55","TV","1,100",2000,45%,https://jmia.io/test,https://www.jumia.com.eg/item,Flash Sale,EG,,2026-12-17 11:00,Jumia');
+ const out=offers([...rows,rows[1]],Date.parse("2026-12-17T08:59Z"));
+ assert(out.result.length===1 && out.result[0].product_url==="https://jmia.io/test");
+ assert(offers(rows,Date.parse("2026-12-17T09:00Z")).result.length===0);
 });

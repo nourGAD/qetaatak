@@ -17,6 +17,7 @@
 // Deploy with "Verify JWT" OFF (the app calls it with the publishable key).
 
 import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks, categoryTitleMatches, coursePage, normalizeEgyptianSearch, allowFashionBrands, legitimateSoftwareTitle, boatQuery, relevantWebTitle } from "./search_rules.ts";
+import { refreshSheet, currencies } from "./sheet.ts";
 import { refreshAutoDeals } from "./auto_deals.ts";
 import { refreshAdmitadCoupons } from "./partner_coupons.ts";
 import { refreshAwinCoupons } from "./awin_coupons.ts";
@@ -1007,7 +1008,7 @@ async function fromSerpApi(q: string, categoryId: number | null, ctx?: SearchCtx
 // ---------------------------------------------------------------- deals
 
 /** Offers from deal/coupon and supermarket sites (DEALS_SITES, default Waffarha + Carrefour). Cached 3 days. */
-async function searchDeals(q: string, wantLive: boolean, force = false) {
+async function searchDeals(q: string, wantLive: boolean, force = false, country = "EG") {
   const key = `deals:${q}`;
   const allowed = force ? "ok" : wantLive ? await canUseOutsideApi(key, 72) : "cached";
   if (allowed === "ok") {
@@ -1037,13 +1038,14 @@ async function searchDeals(q: string, wantLive: boolean, force = false) {
   if (enabled.length) {
     let req = supabase.from("external_products").select("*").in("provider", enabled)
       .gt("expires_at", now).gt("verified_until", now).order("updated_at", { ascending: false }).limit(60);
+    req = req.or("provider.neq.auto-deals:offers_sheet,currency.eq."+(currencies[country]??"NONE"));
     if (!generic) req = req.ilike("title", `%${safe}%`);
     const result = await req;
     if (result.error) throw result.error;
     imported = result.data;
   }
   const list = [...(imported ?? []), ...(data ?? [])];
-  return { products: cleanOffers(uniqueLinks(list.filter(p => safeExternalUrl(p.product_url)))).slice(0, 60).map((p) => ({ ...p, product_url: withAffiliate(p.product_url) })), limited: allowed === "limit" };
+  return { products: cleanOffers(uniqueLinks(list.filter(p => safeExternalUrl(p.product_url)))).slice(0, 60).map((p) => ({ ...p, product_url: p.provider==="auto-deals:offers_sheet" ? p.product_url : withAffiliate(p.product_url) })), limited: allowed === "limit" };
 }
 
 /** Offers list: no "Untitled" / empty titles, and one card per title (same offer from several pages). */
@@ -1341,11 +1343,12 @@ async function handle(req: Request): Promise<Response> {
       return Response.json({ products: [], error: "invalid category" }, { status: 400, headers: cors });
     }
     // Free six-hour merchant feed sync, protected by the existing internal secret.
-    if (body.kind === "deals_auto") {
+    if (body.kind === "deals_auto" || body.kind === "sheet_auto") {
       const secret = Deno.env.get("NOTIFY_SECRET") ?? "";
       if (!secret || req.headers.get("x-notify-secret") !== secret) {
         return Response.json({ error: "forbidden" }, { status: 403, headers: cors });
       }
+      if (body.kind === "sheet_auto") return Response.json({sheet:await refreshSheet(supabase)});
       const feeds = await refreshAutoDeals(supabase, Deno.env.get("DEALS_PUBLIC_FEEDS") ?? "[]");
       const coupons = await refreshAdmitadCoupons(supabase).catch((e) => ({ admitad: "error: " + String(e).slice(0, 80) }));
       const awin = await refreshAwinCoupons(supabase).catch(() => ({ awin: "sync failed" }));
@@ -1395,7 +1398,7 @@ async function handle(req: Request): Promise<Response> {
         live = false;
         userLimit = true;
       }
-      const out = await searchDeals(dq, live);
+      const out = await searchDeals(dq, live, false, visitorCountry(req,body));
       const res = userLimit ? { ...out, limited: true, limit_reason: "user", user_limit: lastLimit, guest: lastLimit === GUEST_DAILY_LIMIT && lastLimit !== USER_DAILY_LIMIT } : out;
       return Response.json(res, { headers: cors });
     }

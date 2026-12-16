@@ -1255,7 +1255,7 @@ class Repo {
   /// Offers from Waffarha / supermarkets (saved results; live=true searches again, max once every 3 days).
   static Future<List<ExternalProduct>> storeDeals(String query, {bool live = false}) async {
     final res = await db.functions
-        .invoke('global-search', body: {'q': query, 'kind': 'deals', 'live': live, 'device': Analytics.deviceId});
+        .invoke('global-search', body: {'q': query, 'kind': 'deals', 'country': await couponCountry(), 'live': live, 'device': Analytics.deviceId});
     final data = (res.data as Map).cast<String, dynamic>();
     return ((data['products'] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
   }
