@@ -8,6 +8,7 @@
 //   WA_TOKEN         (optional) access token, to reply "✅ اتأكد رقمك"
 //   WA_PHONE_ID      (optional) the WhatsApp phone number ID, for the reply
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { channelCoupons, channelCouponBlocks, splitChannelBlocks } from "../_shared/channel_deals.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const VERIFY_TOKEN = Deno.env.get("WA_VERIFY_TOKEN") ?? "";
@@ -28,14 +29,29 @@ async function validSignature(body: string, header: string | null): Promise<bool
   return diff === 0;
 }
 
-async function reply(to: string, text: string) {
-  if (!WA_TOKEN || !WA_PHONE_ID) return;
+async function reply(to: string, text: string): Promise<boolean> {
+  if (!WA_TOKEN || !WA_PHONE_ID) return false;
   // A reply within 24 hours of the user's message is free.
-  await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+  const response = await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: text } }),
-  }).catch(() => {});
+  }).catch(() => null);
+  return response?.ok === true;
+}
+
+// Reply only to a customer's explicit request; never send unsolicited marketing DMs.
+async function replyDeals(to: string, lang: "ar" | "en") {
+  if (!WA_TOKEN || !WA_PHONE_ID) return;
+  const coupons = channelCouponBlocks(await channelCoupons(supabase), lang);
+  const messages = splitChannelBlocks([
+    lang === "ar" ? "🏷️ أكواد خصم:" : "🏷️ Coupons:",
+    ...coupons,
+    "https://qetaatak.com",
+  ]);
+  for (const message of messages) {
+    if (!await reply(to, message)) break;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -66,7 +82,22 @@ Deno.serve(async (req) => {
       for (const msg of change?.value?.messages ?? []) {
         const from = String(msg?.from ?? "");
         const text = String(msg?.text?.body ?? "");
-        if (!from || !/\d{6}/.test(text)) continue;
+        if (!from) continue;
+        const command = text.trim().toLowerCase();
+        const arabic = ["عروض", "خصومات", "كوبونات", "اكواد الخصم", "أكواد الخصم"];
+        const english = ["deals", "coupons", "discounts"];
+        if (arabic.includes(command) || english.includes(command)) {
+          // Finish the HTTP acknowledgement promptly while the user-requested replies are sent.
+          const work = replyDeals(from, english.includes(command) ? "en" : "ar")
+            .catch(() => console.error("WhatsApp deals reply failed"));
+          const runtime = (globalThis as typeof globalThis & {
+            EdgeRuntime?: { waitUntil(promise: Promise<unknown>): void };
+          }).EdgeRuntime;
+          if (runtime) runtime.waitUntil(work);
+          else await work;
+          continue;
+        }
+        if (!/\d{6}/.test(text)) continue;
         const { data: ok } = await supabase.rpc("confirm_phone_from_whatsapp", { p_from: from, p_text: text });
         await reply(from, ok
           ? "✅ تمام، رقمك اتأكد على قطعتك. هتظهر علامة «رقم متأكد» على إعلاناتك."

@@ -13,6 +13,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { deliverCouponPush, type CouponLang } from "./coupon_push.ts";
+import { channelCoupons, channelCouponBlocks, splitChannelBlocks } from "../_shared/channel_deals.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -815,31 +816,43 @@ async function bestDeals(lang: Lang, coupons = 5, drops = 5): Promise<Deal[]> {
   return out;
 }
 
-/** The daily post for the Telegram channel (sent when TELEGRAM_BOT_TOKEN + TELEGRAM_CHANNEL are set)
- * and kept in channel_posts so the admin can copy it to the WhatsApp channel. */
+/** All active, eligible coupons for Telegram and the WhatsApp channel's admin copy. */
 async function dailyChannelPost() {
-  const deals = await bestDeals("ar", 5, 5);
-  if (!deals.length) return { posted: false, reason: "no deals" };
-  const day = new Date().toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
-  const coupons = deals.filter((d) => d.kind === "coupon").map((d) => d.line);
+  const [all, deals] = await Promise.all([channelCoupons(supabase), bestDeals("ar", 0, 5)]);
+  const coupons = channelCouponBlocks(all);
   const drops = deals.filter((d) => d.kind === "drop").map((d) => `${d.line}\n${d.url}`);
-  const text = [
+  if (!coupons.length && !drops.length) return { posted: false, reason: "no deals" };
+  const today = new Date();
+  const day = today.toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
+  const cairoDate = today.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const blocks = [
     `🔥 عروض النهارده من قطعتك — ${day}`,
-    coupons.length ? `\nأكواد خصم:\n${coupons.join("\n")}` : "",
-    drops.length ? `\nأسعار نزلت فعلاً:\n${drops.join("\n\n")}` : "",
-    "\n👈 كل العروض وقارن الأسعار: https://qetaatak.com",
+    ...(coupons.length ? ["أكواد خصم:", ...coupons] : []),
+    ...(drops.length ? ["أسعار نزلت فعلاً:", ...drops] : []),
+    "👈 كل العروض وقارن الأسعار: https://qetaatak.com",
     "📲 التطبيق: https://play.google.com/store/apps/details?id=com.Qetaatak",
     "📣 تليجرام: https://t.me/qetaatak · واتساب: https://whatsapp.com/channel/0029VbES0mr2P59rgX8GKE1o",
-  ].filter(Boolean).join("\n");
-  await supabase.from("channel_posts").upsert({ day: new Date().toISOString().slice(0, 10), text_ar: text });
+  ];
+  const messages = splitChannelBlocks(blocks);
+  const { error: saveError } = await supabase.from("channel_posts").upsert({ day: cairoDate, text_ar: blocks.join("\n\n") });
+  if (saveError) throw saveError;
   const token = Deno.env.get("TELEGRAM_BOT_TOKEN"), chat = Deno.env.get("TELEGRAM_CHANNEL");
-  if (!token || !chat) return { posted: false, saved: true, reason: "telegram not configured", deals: deals.length };
-  const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true }),
-  });
-  const body = await r.json().catch(() => ({}));
-  return { posted: r.ok, saved: true, deals: deals.length, telegram: r.ok ? "ok" : String(body?.description ?? r.status) };
+  if (!token || !chat) return { posted: false, saved: true, reason: "telegram not configured", deals: coupons.length + drops.length };
+  let sent = 0;
+  for (const message of messages) {
+    if (sent) await new Promise((resolve) => setTimeout(resolve, 1100));
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chat, text: message, disable_web_page_preview: true }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok || body.ok !== true) {
+      return { posted: false, saved: true, deals: coupons.length + drops.length,
+        sent, total: messages.length, telegram: String(body?.description ?? r.status) };
+    }
+    sent++;
+  }
+  return { posted: true, saved: true, deals: coupons.length + drops.length, sent, total: messages.length, telegram: "ok" };
 }
 
 /** Friday email: this week's best coupons and price drops, once per person per week. */

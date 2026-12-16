@@ -22,6 +22,8 @@ jobs:
         run: |
           npx -y deno@2 check supabase/functions/global-search/index.ts
           npx -y deno@2 check supabase/functions/notify/index.ts
+          npx -y deno@2 check supabase/functions/wa-webhook/index.ts
+          npx -y deno@2 test supabase/functions/_shared/channel_deals_test.ts
           npx -y deno@2 test supabase/functions/notify/coupon_push_test.ts
           npx -y deno@2 test supabase/functions/global-search/search_rules_test.ts
 
