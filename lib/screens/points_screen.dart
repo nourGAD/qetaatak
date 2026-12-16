@@ -185,6 +185,8 @@ class _PointsScreenState extends State<PointsScreen> {
                   ('instagram', 'Instagram', Icons.camera_alt_outlined, const Color(0xFFE1306C), Contacts.instagram),
                   ('youtube', 'YouTube', Icons.smart_display, const Color(0xFFFF0000), Contacts.youtube),
                   ('tiktok', 'TikTok', Icons.music_note, const Color(0xFF111111), Contacts.tiktok),
+                  ('whatsapp', context.tr('dealsWhatsapp'), Icons.campaign_outlined, const Color(0xFF25D366), Contacts.whatsappChannel),
+                  ('telegram', context.tr('dealsTelegram'), Icons.send_rounded, const Color(0xFF229ED9), Contacts.telegram),
                 ])
                   ListTile(
                     contentPadding: EdgeInsets.zero,

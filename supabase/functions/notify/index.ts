@@ -746,7 +746,7 @@ async function decemberUpdateEmail(limit = 280) {
       <p><b>🌐 موقعنا الجديد شغال:</b> افتح قطعتك من أي موبايل أو كمبيوتر على <a href="${site}">qetaatak.com</a></p>
       <p>${btn(site, "افتح قطعتك")}&nbsp; ${btn("https://play.google.com/store/apps/details?id=com.Qetaatak", "حمّل التطبيق")}</p>
       <p>تابعنا عشان العروض والمسابقات الجاية (ومتابعة إنستجرام من التطبيق = 10 نقط 🎁):<br>
-      <a href="https://www.instagram.com/qetaatak/">Instagram</a> · <a href="https://www.facebook.com/Qetaatak/">Facebook</a> · <a href="https://www.tiktok.com/@qetaatak">TikTok</a> · <a href="https://youtube.com/@qatatak">YouTube</a></p>
+      <a href="https://www.instagram.com/qetaatak/">Instagram</a> · <a href="https://www.facebook.com/Qetaatak/">Facebook</a> · <a href="https://www.tiktok.com/@qetaatak">TikTok</a> · <a href="https://youtube.com/@qatatak">YouTube</a> · <a href="https://t.me/qetaatak">Telegram</a> · <a href="https://whatsapp.com/channel/0029VbES0mr2P59rgX8GKE1o">WhatsApp</a></p>
       <p>أي سؤال؟ ابعتلنا على <a href="mailto:support@qetaatak.com">support@qetaatak.com</a></p>` : `
       <p>Lots of good news at Qetaatak 🎉</p>
       <p><b>🏷️ Real discount coupons are live:</b> working codes for Amazon, Carrefour, Talabat and more. Open the app → Offers → Coupons, copy a code and use it before it expires (most run until 31 December).</p>
@@ -762,7 +762,7 @@ async function decemberUpdateEmail(limit = 280) {
       <p><b>🌐 Our new website is live:</b> open Qetaatak from any phone or computer at <a href="${site}">qetaatak.com</a></p>
       <p>${btn(site, "Open Qetaatak")}&nbsp; ${btn("https://play.google.com/store/apps/details?id=com.Qetaatak", "Get the app")}</p>
       <p>Follow us for upcoming offers and competitions (following on Instagram from the app = 10 points 🎁):<br>
-      <a href="https://www.instagram.com/qetaatak/">Instagram</a> · <a href="https://www.facebook.com/Qetaatak/">Facebook</a> · <a href="https://www.tiktok.com/@qetaatak">TikTok</a> · <a href="https://youtube.com/@qatatak">YouTube</a></p>
+      <a href="https://www.instagram.com/qetaatak/">Instagram</a> · <a href="https://www.facebook.com/Qetaatak/">Facebook</a> · <a href="https://www.tiktok.com/@qetaatak">TikTok</a> · <a href="https://youtube.com/@qatatak">YouTube</a> · <a href="https://t.me/qetaatak">Telegram</a> · <a href="https://whatsapp.com/channel/0029VbES0mr2P59rgX8GKE1o">WhatsApp</a></p>
       <p>Questions? Write to <a href="mailto:support@qetaatak.com">support@qetaatak.com</a></p>`;
     const subject = lang === "ar" ? "🎁 كوبونات خصم حقيقية + أقسام وألعاب جديدة في قطعتك" : "🎁 Real coupons + new sections and games on Qetaatak";
     const { error } = await supabase.from("email_campaign_sends").insert({ campaign, user_id: u.id });
@@ -829,6 +829,7 @@ async function dailyChannelPost() {
     drops.length ? `\nأسعار نزلت فعلاً:\n${drops.join("\n\n")}` : "",
     "\n👈 كل العروض وقارن الأسعار: https://qetaatak.com",
     "📲 التطبيق: https://play.google.com/store/apps/details?id=com.Qetaatak",
+    "📣 تليجرام: https://t.me/qetaatak · واتساب: https://whatsapp.com/channel/0029VbES0mr2P59rgX8GKE1o",
   ].filter(Boolean).join("\n");
   await supabase.from("channel_posts").upsert({ day: new Date().toISOString().slice(0, 10), text_ar: text });
   const token = Deno.env.get("TELEGRAM_BOT_TOKEN"), chat = Deno.env.get("TELEGRAM_CHANNEL");
@@ -866,7 +867,8 @@ async function weeklyDealsEmail(limit = 280) {
         ? `<p>دي أحسن عروض الأسبوع اللي لقيناها لك 👇</p>`
         : `<p>Here are the best deals we found this week 👇</p>`) +
         `<ul style="padding-inline-start:18px">${list.map((d) => d.html).join("")}</ul>` +
-        `<p><a href="https://qetaatak.com" style="display:inline-block;background:#e8590c;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:bold">${lang === "ar" ? "شوف كل العروض وقارن الأسعار" : "See all deals and compare prices"}</a></p>`;
+        `<p><a href="https://qetaatak.com" style="display:inline-block;background:#e8590c;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:bold">${lang === "ar" ? "شوف كل العروض وقارن الأسعار" : "See all deals and compare prices"}</a></p>` +
+        `<p>${lang === "ar" ? "عروض كل يوم على" : "Daily deals on"} <a href="https://whatsapp.com/channel/0029VbES0mr2P59rgX8GKE1o">WhatsApp</a> · <a href="https://t.me/qetaatak">Telegram</a></p>`;
       const { error: e2 } = await supabase.from("email_campaign_sends").insert({ campaign, user_id: u.id });
       if (e2) continue;
       if (await sendEmail({ email: u.email, name: (p.name as string) ?? null, locale: lang },

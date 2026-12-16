@@ -19,6 +19,9 @@ class Contacts {
   static const youtube = 'https://youtube.com/@qatatak';
   static const tiktok = 'https://www.tiktok.com/@qetaatak';
   static const instagram = 'https://www.instagram.com/qetaatak/';
+  // Daily deals channels.
+  static const whatsappChannel = 'https://whatsapp.com/channel/0029VbES0mr2P59rgX8GKE1o';
+  static const telegram = 'https://t.me/qetaatak';
 
   static Future<void> whatsapp(String number, [String text = '']) => launchUrl(
         Uri.parse('https://wa.me/$number${text.isEmpty ? '' : '?text=${Uri.encodeComponent(text)}'}'),
@@ -245,12 +248,19 @@ class SocialRow extends StatelessWidget {
             ),
           ),
         );
-    return Row(children: [
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
       btn('facebook', 'Facebook', Icons.facebook, const Color(0xFF1877F2), Contacts.facebook),
       btn('instagram', 'Instagram', Icons.camera_alt_outlined, const Color(0xFFE1306C), Contacts.instagram),
       btn('youtube', 'YouTube', Icons.smart_display, const Color(0xFFFF0000), Contacts.youtube),
       btn('tiktok', 'TikTok', Icons.music_note, const Color(0xFF111111), Contacts.tiktok),
       btn('website', context.tr('website'), Icons.language, const Color(0xFF001C52), Contacts.website),
+      ]),
+      // Daily deals channels.
+      Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
+        btn('whatsapp', context.tr('dealsWhatsapp'), Icons.campaign_outlined, const Color(0xFF25D366), Contacts.whatsappChannel),
+        btn('telegram', context.tr('dealsTelegram'), Icons.send_rounded, const Color(0xFF229ED9), Contacts.telegram),
+      ])),
     ]);
   }
 }

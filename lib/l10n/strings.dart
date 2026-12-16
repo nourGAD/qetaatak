@@ -1511,6 +1511,8 @@ const Map<String, Map<String, String>> _strings = {
   'bankInstallments': {'ar': 'عروض البنوك والتقسيط', 'en': 'Bank & installment offers'},
   'copy': {'ar': 'نسخ', 'en': 'Copy'},
   'copied': {'ar': 'اتنسخ ✓', 'en': 'Copied ✓'},
+  'dealsWhatsapp': {'ar': 'قناة العروض واتساب', 'en': 'Deals on WhatsApp'},
+  'dealsTelegram': {'ar': 'قناة العروض تليجرام', 'en': 'Deals on Telegram'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},
