@@ -79,6 +79,6 @@ Deno.test("three EG codes then Saudi and another country, no duplicate codes",()
 Deno.test("sheet preserves tracking, deduplicates and expires at Cairo time",()=>{
  const rows=csv('Date,Product Name,Category,Sale Price,Original Price,Discount,Affiliate URL,Product URL,Offer Type,Country,Image URL,Expiry Date,Store\n2026-12-16,"TV, 55","TV","1,100",2000,45%,https://jmia.io/test,https://www.jumia.com.eg/item,Flash Sale,EG,,2026-12-17 11:00,Jumia');
  const out=offers([...rows,rows[1]],Date.parse("2026-12-17T08:59Z"));
- assert(out.result.length===1 && out.result[0].product_url==="https://jmia.io/test");
+ assert(out.result[0].flash_sale && out.result.length===1 && out.result[0].product_url==="https://jmia.io/test");
  assert(offers(rows,Date.parse("2026-12-17T09:00Z")).result.length===0);
 });

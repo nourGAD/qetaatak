@@ -5,6 +5,20 @@ import 'package:qetaatak/models.dart';
 import 'package:qetaatak/screens/deals_screen.dart';
 
 void main() {
+  test('foreign copy stays available in other countries without changing the code', () {
+    final coupon = Coupon.fromMap({'id': 20, 'title':'Скидка', 'store':'Shop', 'code':'SAVE','region':'EG'});
+    expect(coupon.worksIn('EG'), isFalse);
+    expect(coupon.code, 'SAVE');
+    expect(coupon.active, isTrue);
+    expect(coupon.countries, ['EG']);
+  });
+  test('flash deals show the rounded original discount', () {
+    final p = ExternalProduct.fromMap({'id':11,'source':'Jumia','title':'TV','provider':'auto-deals:offers_sheet',
+      'product_url':'https://jmia.io/test','price':677,'previous_price':700,'original_price':1292,
+      'flash_sale':true,'expires_at':'2020-01-01T00:00:00Z'});
+    expect(p.savingsPercent,48);
+    expect(p.flashSale && p.expired,isTrue);
+  });
   test('only explicitly listed countries count as local coupons', () {
     Coupon fromRegion(String? region) => Coupon.fromMap({
       'id': 1, 'store': 'Store', 'title': 'Offer', 'region': region,

@@ -99,7 +99,7 @@ export function splitChannelBlocks(blocks: string[], limit = 3800): string[] {
 
 
 export function shortlist(all:ChannelCoupon[]) {
-  const regions=(c:ChannelCoupon)=>(c.region??"").toUpperCase().split(",").map(x=>x.trim());
+  const regions=(c:ChannelCoupon)=>/[Ѐ-ӿ₽]/u.test(c.store+" "+c.title+" "+(c.code??"")) ? [] : (c.region??"").toUpperCase().split(",").map(x=>x.trim());
   const score=(c:ChannelCoupon)=>Number(c.title.match(/(\d{1,3})\s*[%٪]/)?.[1]??0);
   const eligible=all.filter(c=>channelCouponAllowed(c)&&c.code?.trim()&&channelCouponUrl(c.url)!=="https://qetaatak.com")
     .sort((a,b)=>score(b)-score(a)||b.created_at.localeCompare(a.created_at));

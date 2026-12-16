@@ -1513,6 +1513,12 @@ const Map<String, Map<String, String>> _strings = {
   'copied': {'ar': 'اتنسخ ✓', 'en': 'Copied ✓'},
   'dealsWhatsapp': {'ar': 'قناة العروض واتساب', 'en': 'Deals on WhatsApp'},
   'dealsTelegram': {'ar': 'قناة العروض تليجرام', 'en': 'Deals on Telegram'},
+  'dealSpotlight': {'ar':'🔥 صفقات اليوم','en':'🔥 Today’s deals'},
+  'dealBell': {'ar':'نبّهني بالعروض الجديدة في جرس الإشعارات','en':'Show new deals in my notification inbox'},
+  'dealSyncWarning': {'ar':'راجع الشيت، الاستيراد فشل أو اتأخر أكتر من ٧ ساعات','en':'Check the sheet. Import failed or is over 7 hours late.'},
+  'dealStoreStats': {'ar':'نقرات كل متجر خلال ٧ أيام','en':'Store clicks · 7 days'},
+  'dealItemStats': {'ar':'نقرات كل منتج خلال ٧ أيام','en':'Product clicks · 7 days'},
+  'dealFlash': {'ar':'فلاش سيل','en':'Flash sale'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

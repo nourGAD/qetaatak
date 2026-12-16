@@ -7,6 +7,7 @@ import '../push.dart';
 import '../repo.dart';
 import '../widgets.dart';
 import 'auth_screen.dart';
+import 'deals_screen.dart';
 
 /// Unread count for the bell in the bottom bar.
 class NotificationsCenter {
@@ -127,6 +128,10 @@ class NotificationsScreenState extends State<NotificationsScreen> with WidgetsBi
       setState(() => n['read_at'] = DateTime.now().toIso8601String());
     }
     final data = Map<String, dynamic>.from((n['data'] as Map?) ?? const {});
+    if (data['type'] == 'sheet_deals') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen(initialTab: 1)));
+      return;
+    }
     await Push.openData(data);
   }
 

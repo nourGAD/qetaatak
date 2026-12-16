@@ -307,6 +307,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
   }
 
   String? _language;
+  Timer? _expiryTimer;
   Future<List<Coupon>>? _coupons;
   Future<List<ExternalProduct>>? _offers, _drops;
   Future<List<String>>? _trending;
@@ -323,7 +324,19 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
   void _loadDeals() {
     _coupons = Repo.coupons();
     // Only saved offers. Browsing the homepage must never spend search credits.
-    _offers = Repo.storeDeals(context.tr('dq_offers'), live: false);
+    _expiryTimer?.cancel();
+    _offers = Repo.storeDeals(context.tr('dq_offers'), live: false).then((items) {
+      if (mounted) {
+        final deadlines = items.map((p) => p.dealExpiry).whereType<DateTime>().where((d) => d.isAfter(DateTime.now())).toList()..sort();
+        _expiryTimer?.cancel();
+        if (deadlines.isNotEmpty) {
+          _expiryTimer = Timer(deadlines.first.difference(DateTime.now()) + const Duration(seconds: 1), () {
+            if (mounted) setState(_loadDeals);
+          });
+        }
+      }
+      return items;
+    });
     _drops = Repo.homePriceDrops();
     _trending = Repo.homeTrendingSearches();
   }
@@ -333,6 +346,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
   }
   @override
   void dispose() {
+    _expiryTimer?.cancel();
     _heroTimer?.cancel();
     _query.dispose();
     super.dispose();
@@ -592,9 +606,11 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     final now = DateTime.now();
     final today = all.where((p) => p.updatedAt != null && p.updatedAt!.toLocal().year == now.year &&
       p.updatedAt!.toLocal().month == now.month && p.updatedAt!.toLocal().day == now.day).toList();
-    final items = (today.isNotEmpty ? today : all).take(8).toList();
+    final ranked = all.where((p) => p.isAutoDeal && !p.expired).toList()
+      ..sort((a,b) => b.savingsPercent.compareTo(a.savingsPercent));
+    final items = [...ranked, ...(today.isNotEmpty ? today : all).where((p) => !p.isAutoDeal && !p.expired)].take(12).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _title(context.tr(today.isNotEmpty ? 'homeTodayOffers' : 'storeOffers'),
+      _title(context.tr(ranked.isNotEmpty ? 'dealSpotlight' : today.isNotEmpty ? 'homeTodayOffers' : 'storeOffers'),
         more: () => _open(const DealsScreen(initialTab: 1))),
       if (s.connectionState != ConnectionState.done) const LinearProgressIndicator()
       else if (items.isEmpty) Card(child: ListTile(
@@ -602,7 +618,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         title: Text(context.tr('webBrowseDeals')),
         trailing: const Icon(Icons.chevron_right), onTap: () => _open(const DealsScreen(initialTab: 1)),
       )) else HomeAutoCarousel(key: const ValueKey('home-store-offers'),
-        itemCount: items.length, cardHeight: 310, cardWidth: 205, spacing: 12,
+        itemCount: items.length, cardHeight: 350, cardWidth: 205, spacing: 12,
         itemBuilder: (_, i) => StoreProductCard(product: items[i], width: 205),
       ),
       Text(context.tr('storesNote'), style: Theme.of(context).textTheme.bodySmall),
@@ -634,6 +650,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         slivers: [
           section(Padding(padding: const EdgeInsets.only(top: 12), child: _hero(wide))),
           section(_couponSection()),
+          section(_dealSection()),
           // Sections: one row that scrolls sideways (all of them opens the full grid).
           section(_title(context.tr('categories'), more: () => setState(() => _moreCategories = !_moreCategories))),
           if (widget.lookupsLoading && cats.isEmpty)
@@ -651,7 +668,6 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
               )),
           // What people come for: discounts and price comparison.
           section(const UnderPriceRow(webCompact: true)),
-          section(_dealSection()),
           section(_trendingSection()),
           section(_priceDropsSection()),
           section(_expiringSection()),

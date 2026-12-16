@@ -40,7 +40,12 @@ class ExternalProduct {
   final String? provider;
   bool get isAutoDeal => provider?.startsWith('auto-deals:') ?? false;
   final num? price, rating, originalPrice, previousPrice, low30, high30;
-  final DateTime? priceDroppedAt, updatedAt, trackedSince;
+  final DateTime? priceDroppedAt, updatedAt, trackedSince, dealExpiry;
+  final bool flashSale;
+  bool get expired => dealExpiry?.isAfter(DateTime.now()) == false;
+  num? get comparisonPrice => isAutoDeal ? originalPrice ?? previousPrice : previousPrice ?? originalPrice;
+  int get savingsPercent => price != null && (comparisonPrice ?? 0) > price! && price! > 0
+      ? ((1 - price! / comparisonPrice!) * 100).round().clamp(0, 99).toInt() : 0;
   /// Today's price is the lowest of the last 30 days, and it really was higher before.
   bool get atThirtyDayLow => (price ?? 0) > 0 && low30 != null && high30 != null && price! <= low30! && high30! > price!;
   bool get hasObservedPriceDrop => price != null && price! > 0 && previousPrice != null && previousPrice! > price! && priceDroppedAt != null;
@@ -56,7 +61,7 @@ class ExternalProduct {
     this.currency = 'EGP',
     this.provider,
     this.price,
-    this.originalPrice,
+    this.originalPrice, this.dealExpiry, this.flashSale = false,
     this.previousPrice,
     this.low30,
     this.high30,
@@ -78,6 +83,8 @@ class ExternalProduct {
         provider: m['provider'] as String?,
         price: m['price'] as num?,
         originalPrice: m['original_price'] as num?,
+        flashSale: m['flash_sale'] == true,
+        dealExpiry: DateTime.tryParse(m['expires_at'] as String? ?? ''),
         previousPrice: m['previous_price'] as num?,
         low30: m['low_30'] as num?,
         high30: m['high_30'] as num?,
@@ -562,7 +569,21 @@ class Coupon {
   /// 'coupon' or 'installment' (bank / pay-later offers).
   final String kind;
   bool get isInstallment => kind == 'installment';
-  bool worksIn(String cc) => countries.contains(cc.trim().toUpperCase());
+  bool worksIn(String cc) {
+    final market = cc.trim().toUpperCase();
+    if (!countries.contains(market)) return false;
+    final copy = '$store $title ${code ?? ""}';
+    if (market != 'RU' && RegExp(r'[Ѐ-ӿ₽]').hasMatch(copy)) return false;
+    final hints = <String, RegExp>{
+      'US': RegExp(r'\b(USA|US)\b|United States'),
+      'GB': RegExp(r'\bUK\b|United Kingdom'),
+      'EG': RegExp(r'\bEgypt\b|مصر', caseSensitive: false),
+      'SA': RegExp(r'\b(KSA|Saudi)\b|السعودية', caseSensitive: false),
+      'AE': RegExp(r'\b(UAE|Emirates)\b|الإمارات', caseSensitive: false),
+    };
+    final matches = hints.entries.where((e) => e.value.hasMatch(title)).map((e) => e.key);
+    return matches.isEmpty || matches.contains(market);
+  }
   bool expiresSoon(DateTime now) => active && expiresAt != null && expiresAt!.isAfter(now) &&
       expiresAt!.isBefore(now.add(const Duration(days: 7)));
   Coupon(this.id, this.store, this.title, this.code, this.url, this.active, this.expiresAt, this.copies, this.sort,

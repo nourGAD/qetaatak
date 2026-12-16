@@ -170,7 +170,7 @@ class _CouponsState extends State<_Coupons> {
             : _others
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Padding(padding: const EdgeInsetsDirectional.only(start: 6, top: 4, bottom: 2),
-                    child: Text(_countriesLabel(filtered[i].countries), style: Theme.of(context).textTheme.labelMedium)),
+                    child: Text(_countriesLabel(filtered[i].countries.where(filtered[i].worksIn).toList()), style: Theme.of(context).textTheme.labelMedium)),
                   CouponCard(filtered[i]),
                 ])
               : CouponCard(filtered[i]),
@@ -438,6 +438,37 @@ class _StoreDeals extends StatefulWidget {
 }
 
 class _StoreDealsState extends State<_StoreDeals> {
+  bool? _alerts;
+  bool _saving = false;
+  Timer? _expiry;
+  Future<void> _readAlerts() async {
+    if (myId == null) return;
+    try {
+      final market = await Repo.couponCountry();
+      final saved = await db.from('deal_subscriptions').select('market').eq('user_id',myId!).maybeSingle();
+      if (mounted && const ['EG','SA','AE','US','GB','KW','QA','JO'].contains(market)) {
+        setState(() => _alerts = saved?['market'] == market);
+      }
+    } catch (_) { /* Keep browsing available during migration. */ }
+  }
+  Future<void> _toggleAlerts(bool value) async {
+    final uid = myId;
+    if (uid == null || _saving) return;
+    final lang = context.isAr ? 'ar' : 'en';
+    setState(() => _saving = true);
+    try {
+      if (value) {
+        await db.from('deal_subscriptions').upsert({'user_id':uid,'market':await Repo.couponCountry(),'lang':lang});
+      } else {
+        await db.from('deal_subscriptions').delete().eq('user_id',uid);
+      }
+      if (mounted) setState(() => _alerts = value);
+    } catch (_) {
+      if (mounted) showSnack(context,context.tr('error'));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
   final _q = TextEditingController();
   String? _store;
   List<ExternalProduct> _items = const [];
@@ -449,11 +480,13 @@ class _StoreDealsState extends State<_StoreDeals> {
   void initState() {
     super.initState();
     _store = widget.initialStore;
+    _readAlerts();
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _load(); });
   }
 
   @override
   void dispose() {
+    _expiry?.cancel();
     _q.dispose();
     super.dispose();
   }
@@ -464,7 +497,13 @@ class _StoreDealsState extends State<_StoreDeals> {
     try {
       // Saved offers are free; the sites are asked only when the person taps refresh.
       final list = await Repo.storeDeals(q, live: live);
-      if (mounted) setState(() => _items = list);
+      if (!mounted) return;
+      _expiry?.cancel();
+      final times = list.map((p)=>p.dealExpiry).whereType<DateTime>().where((d)=>d.isAfter(DateTime.now())).toList()..sort();
+      if (times.isNotEmpty) {
+        _expiry = Timer(times.first.difference(DateTime.now()) + const Duration(seconds:1), () { if(mounted) _load(); });
+      }
+      setState(() => _items = list);
     } catch (_) {
       if (mounted) setState(() => _items = const []);
     } finally {
@@ -474,10 +513,13 @@ class _StoreDealsState extends State<_StoreDeals> {
 
   @override
   Widget build(BuildContext context) {
-    final shown = _items.where((p) => _store == null || p.source.toLowerCase() == _store!.toLowerCase()).toList();
+    final shown = _items.where((p) => !p.expired && (_store == null || p.source.toLowerCase() == _store!.toLowerCase())).toList();
     return RefreshIndicator(
         onRefresh: () => _load(),
         child: ListView(padding: const EdgeInsets.all(12), children: [
+          if (myId != null) const _DealReport(),
+          if (_alerts != null) SwitchListTile.adaptive(
+            title: Text(context.tr('dealBell')), value: _alerts!, onChanged: _saving ? null : _toggleAlerts),
           if (_store != null) Align(alignment: AlignmentDirectional.centerStart,
             child: InputChip(label: Text(context.tr('homeStoreFilter', args: {'store': _store!})),
               onDeleted: () => setState(() => _store = null))),
@@ -526,7 +568,7 @@ class _StoreDealsState extends State<_StoreDeals> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 220, mainAxisExtent: 320, crossAxisSpacing: 10, mainAxisSpacing: 10),
+                  maxCrossAxisExtent: 220, mainAxisExtent: 365, crossAxisSpacing: 10, mainAxisSpacing: 10),
               itemCount: shown.length,
               itemBuilder: (_, i) => StoreProductCard(product: shown[i]),
             ),
@@ -638,4 +680,41 @@ String _countriesLabel(List<String> countries) {
   if (countries.isEmpty) return '🌍';
   final shown = countries.take(6).map(_flag).join(' ');
   return countries.length > 6 ? '$shown +${countries.length - 6}' : shown;
+}
+
+class _DealReport extends StatefulWidget {
+  const _DealReport();
+  @override
+  State<_DealReport> createState() => _DealReportState();
+}
+
+class _DealReportState extends State<_DealReport> {
+  late final Future<bool> admin = Repo.myProfile().then((p) => p?.isAdmin ?? false);
+  Future<Map<String,dynamic>> _report() async {
+    final stats = await Repo.adminAutoDeals();
+    final breakdown = await db.rpc('admin_deal_breakdown') as Map;
+    return {...stats,...breakdown.cast<String,dynamic>()};
+  }
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(future: admin,builder:(context,auth) {
+    if (auth.data != true) return const SizedBox.shrink();
+    return FutureBuilder<Map<String,dynamic>>(future:_report(),builder:(context,s) {
+      if (s.hasError) return Text(context.tr('error'));
+      final stats = s.data;
+      if (stats == null) return const LinearProgressIndicator();
+      final sources = (stats['sources'] as List).cast<Map>();
+      return Column(children:[
+        if (sources.any((source) => source['enabled'] == true && source['configured'] == true &&
+          (source['last_status']=='error' || (DateTime.tryParse('${source['last_run']}')?.isBefore(DateTime.now().subtract(const Duration(hours:7))) ?? true))))
+          ListTile(leading: const Icon(Icons.warning_amber,color:Colors.orange),title: Text(context.tr('dealSyncWarning'))),
+        for (final group in ['stores','products'])
+          ExpansionTile(title:Text(context.tr(group=='stores'?'dealStoreStats':'dealItemStats')),children:[
+            if ((stats[group] as List).isEmpty) const ListTile(title:Text('0')),
+            for (final row in (stats[group] as List).cast<Map>())
+              ListTile(title: Text('${row['source']}'),subtitle:group=='products'?Text('${row['title']}'):null,
+                trailing: Text('${row['clicks']}')),
+          ]),
+      ]);
+    });
+  });
 }

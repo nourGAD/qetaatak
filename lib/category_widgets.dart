@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'external_links.dart';
 
@@ -310,6 +311,36 @@ class StarRating extends StatelessWidget {
 }
 
 /// Card for a store product: opens the store page in the browser.
+class DealClock extends StatefulWidget {
+  final DateTime end;
+  const DealClock(this.end, {super.key});
+  @override
+  State<DealClock> createState() => _DealClockState();
+}
+class _DealClockState extends State<DealClock> {
+  Timer? timer;
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!widget.end.isAfter(DateTime.now())) t.cancel();
+      if (mounted) setState(() {});
+    });
+  }
+  @override
+  void dispose() { timer?.cancel(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.end.difference(DateTime.now());
+    if (d.isNegative) return const SizedBox.shrink();
+    final time = [d.inHours,d.inMinutes % 60,d.inSeconds % 60].map((n)=>n.toString().padLeft(2,'0')).join(':');
+    return DecoratedBox(decoration: BoxDecoration(color: const Color(0xffa32c09), borderRadius: BorderRadius.circular(9)),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        child: Text('⚡ ${context.tr("dealFlash")}  $time', maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11))));
+  }
+}
+
 class StoreProductCard extends StatelessWidget {
   final ExternalProduct product;
   final double? width;
@@ -323,7 +354,7 @@ class StoreProductCard extends StatelessWidget {
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => openExternalLink(context, p.productUrl,
+          onTap: () => p.expired ? null : openExternalLink(context, p.productUrl,
               onOpened: p.isAutoDeal ? () { Repo.trackAutoDealClick(p.id); } : null),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             AspectRatio(
@@ -331,6 +362,9 @@ class StoreProductCard extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 Container(color: Colors.white, padding: const EdgeInsets.all(8),
                   child: ProductPhoto(p.imageUrl, title: p.title, categoryId: p.categoryId, fit: BoxFit.contain)),
+                if (p.flashSale && p.dealExpiry != null)
+                  PositionedDirectional(start: 6, end: 6, bottom: 4, child: Align(alignment: AlignmentDirectional.centerStart,
+                    child: DealClock(p.dealExpiry!, key: ValueKey(p.dealExpiry)))),
                 if (p.id > 0 && (p.price ?? 0) > 0)
                   PositionedDirectional(top: 4, end: 4, child: _StoreWatchButton(key: ValueKey(p.id), product: p)),
               ]),
@@ -338,12 +372,12 @@ class StoreProductCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (p.price != null && (p.previousPrice ?? p.originalPrice ?? 0) > p.price!)
+                if (p.price != null && (p.comparisonPrice ?? 0) > p.price!)
                   Row(children: [
-                    Expanded(child: Text('${p.previousPrice ?? p.originalPrice} ${p.currency}',
+                    Expanded(child: Text('${p.comparisonPrice} ${p.currency}',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(decoration: TextDecoration.lineThrough, fontSize: 11))),
-                    Text('-${((1 - p.price! / (p.previousPrice ?? p.originalPrice)!) * 100).floor()}%',
+                    Text('-${p.savingsPercent}%',
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF168A62), fontSize: 11)),
                   ]),
                 if (p.price != null)

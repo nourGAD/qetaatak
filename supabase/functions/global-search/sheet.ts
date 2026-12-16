@@ -49,7 +49,7 @@ export function offers(rows:string[][],now:number) {
   const result=[];
   for(const row of data) {
     if(!row.some(Boolean)) continue;
-    const [date,title,,sale,original,,affiliate,product,,country,image,end,store]=row;
+    const [date,title,,sale,original,,affiliate,product,kind,country,image,end,store]=row;
     const price=Number(sale?.replaceAll(",","")), old=Number(original?.replaceAll(",",""));
     const until=expiry(end), cc=country?.toUpperCase();
     const start=expiry(date+" 00:00");
@@ -58,7 +58,7 @@ export function offers(rows:string[][],now:number) {
     const key=cc+":"+new URL(product).origin+new URL(product).pathname+new URL(product).search;
     if(seen.has(key)||links.has(affiliate)){ rejected++; continue; }
     seen.add(key); links.add(affiliate);
-    result.push({source:store.slice(0,80),title:title.replace(/\s+/g," ").slice(0,180),price,original_price:old,
+    result.push({flash_sale:kind.trim().toLowerCase()==="flash sale",source:store.slice(0,80),title:title.replace(/\s+/g," ").slice(0,180),price,original_price:old,
       currency:currencies[cc],product_url:affiliate,image_url:valid(image)?image:null,
       expires_at:new Date(until).toISOString(),verified_until:new Date(Math.min(until,now+86400000)).toISOString(),
       updated_at:new Date(now).toISOString()});
@@ -83,7 +83,7 @@ export async function refreshSheet(db:SupabaseClient) {
       if(text.length>2000000) throw Error("Oversize");
     }
     const {result,rejected}=offers(csv(text+decoder.decode()),Date.now());
-    const write=await db.rpc("replace_auto_deals",{p_source:source,p_offers:result});
+    const write=await db.rpc("refresh_sheet_snapshot",{p_offers:result});
     if(write.error) throw Error("Sheet write");
     Object.assign(report,{last_status:"ok",accepted:result.length,rejected});
   } catch { console.error("Offers sheet import failed; check access, header, dates and database"); }
