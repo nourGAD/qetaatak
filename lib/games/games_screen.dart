@@ -73,6 +73,16 @@ class GamesScreen extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('externalLinkFailed'))));
       }
     }
+  /// Opens a classic game by its short name (snake, 2048, xo, memory, chess), as linked from the website's games page.
+  static void openClassic(BuildContext context, String? key) {
+    for (final g in classics) {
+      if (g.$1 == 'game_$key') {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => g.$5));
+        return;
+      }
+    }
+  }
+
   static Widget homeLinks(BuildContext context)=>Wrap(spacing:8,runSpacing:6,children:[
     ActionChip(avatar:const Icon(Icons.redeem),label:Text(context.tr('doorGame')),
       onPressed:()=>openDailyGift(context)),
