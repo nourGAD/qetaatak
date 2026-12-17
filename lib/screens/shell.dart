@@ -191,14 +191,7 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
         index: _index,
         children: [
           GiftTrigger(home: _index == 0, account: myId, child: SafeArea(bottom: false,
-            child: Column(children: [
-              if (myId != null) ValueListenableBuilder<GiftData?>(
-                valueListenable: dailyScore,
-                builder: (_, state, child) => state != null && state['owner'] == myId
-                  ? StreakLine(state) : const SizedBox.shrink(),
-              ),
-              const Expanded(child: HomeScreen()),
-            ]))),
+            child: const HomeScreen())), // the daily streak line lives on the Games page
           SearchScreen(key: _searchKey),
           const SizedBox.shrink(), // "Sell" opens a full screen instead
           ChatsScreen(key: ValueKey('chats-$myId')),

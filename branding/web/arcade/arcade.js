@@ -516,7 +516,6 @@
     race:{title:'race',desc:'race_desc',hint:'race_hint',factory:racer,controls:[left,right,upControl,downControl,['boost','action']]},
     build:{title:'build',desc:'build_desc',hint:'build_hint',factory:sandbox,controls:[left,right,upControl,downControl,['place','action'],['erase','remove']]},
     dash:{title:'dash',desc:'dash_desc',hint:'dash_hint',factory:platformer,controls:[left,right,['jump','action']]},
-    soccer:{title:'soccer',desc:'soccer_desc',hint:'soccer_hint',factory:soccer,controls:[left,right,upControl,downControl,['aim_left','aimLeft'],['aim_right','aimRight'],['shoot','action']]},
     speedball:{title:'speedball',desc:'speedball_desc',hint:'speedball_hint',factory:tetherball,controls:[left,right,['swing','action']]},
     bowling:{title:'bowling',desc:'bowling_desc',hint:'bowling_hint',factory:bowling,controls:[left,right,upControl,downControl,['spin_left','aimLeft'],['spin_right','aimRight'],['lock_throw','action']]}
   };

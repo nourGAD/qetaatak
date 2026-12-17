@@ -923,6 +923,10 @@ const MILESTONES: Record<string, { ar: [string, string, string[]]; en: [string, 
     ar: ["📱 رقمك اتوثّق", "رقم موبايلك اتأكد.", ["20 نقطة اتضافت لرصيدك", "الناس تقدر تكلمك على الرقم بثقة", "إعلاناتك بتبان أوثق للمشترين"]],
     en: ["📱 Your phone is verified", "Your phone number is confirmed.", ["20 points were added", "People can call you with confidence", "Your ads look more trustworthy"]],
   },
+  power_seller: {
+    ar: ["🚀 عندك 5 إعلانات على قطعتك — شغلك بيكبر", "واضح إن عندك شغل بيكبر، وده يفرّحنا.", ["لو محتاج موقع لمحلك أو برنامج يرتّب شغلك (مخزون، طلبات، فواتير) أو تطبيق موبايل — فريق قطعتك بيعمله", "رد على رسالتنا في التطبيق (الدعم) وقولنا محتاج إيه، والاستشارة ببلاش", "نماذج من شغلنا: https://nourgad.github.io"]],
+    en: ["🚀 You have 5 ads on Qetaatak — your business is growing", "Your business is growing, and we love to see it.", ["Need a website for your shop, software to run it (stock, orders, invoices) or a mobile app? The Qetaatak team builds them", "Reply to our message in the app (Support) and tell us what you need — the first consultation is free", "Our work: https://nourgad.github.io"]],
+  },
   store: {
     ar: ["🏪 مبروك! متجرك اتفعّل", "حسابك بقى متجر في قطعتك.", ["صفحة متجر برابط خاص بيك تشاركه مع زباينك", "تقدر ترفع إعلاناتك لفوق كل يوم بدل كل أسبوع", "شارة متجر جنب اسمك وفي إعلاناتك"]],
     en: ["🏪 Congrats! Your store is live", "Your account is now a store on Qetaatak.", ["Your own store page with a link to share", "Bump your ads to the top every day instead of weekly", "A store badge next to your name and ads"]],
@@ -936,7 +940,8 @@ async function milestone(userId: string, kind: string) {
   const lang: Lang = p?.locale === "en" ? "en" : "ar";
   const [title, line, perks] = m[lang];
   const pushBody = `${line} ${lang === "ar" ? "مزاياك:" : "Your perks:"} ${perks[0]}`;
-  const pushed = await sendPush(userId, title, pushBody, { type: "points" });
+  // power_seller arrives as a message from قطعتك in the app (with its own push), so only the email is sent here.
+  const pushed = kind === "power_seller" ? false : await sendPush(userId, title, pushBody, { type: "points" });
   let emailed = false;
   if (p?.email_opt_out !== true) {
     const { data: u } = await supabase.auth.admin.getUserById(userId);

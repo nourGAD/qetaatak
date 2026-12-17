@@ -15,7 +15,7 @@ try {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     const totals=await page.evaluate(()=>[Array(12).fill(10),Array(21).fill(5),Array(20).fill(4),Array(20).fill(0)].map(r=>window.QetaatakBowlingScore(r).total));
     assert.deepEqual(totals,[300,150,80,0]);
-    for(const name of ['race','build','dash','soccer','speedball','bowling']){
+    for(const name of ['race','build','dash','speedball','bowling']){
       await page.locator('.game-card[data-game="'+name+'"]').click();
       await page.waitForTimeout(100);
       assert.ok(await page.locator('#player').isVisible());

@@ -43,8 +43,11 @@ function valid(value:string) {
 
 // Jumia's jmia.io short links send shoppers to the Jumia app's store listing, not to the product,
 // and on iPhone they end on "Can't reach page". Jumia offers open the product page itself.
-export function offerLink(affiliate:string,product:string) {
-  return new URL(affiliate).hostname==="jmia.io" ? product : affiliate;
+// Set JUMIA_DEEPLINK (Edge secret) to a deep-link template with {url}, e.g. an Admitad or Jumia KOL
+// link like https://ad.admitad.com/g/XXXX/?ulp={url}, and Jumia rows keep the commission while opening the product.
+export function offerLink(affiliate:string,product:string,deeplink=(globalThis as {Deno?:{env:{get(k:string):string|undefined}}}).Deno?.env.get("JUMIA_DEEPLINK")??"") {
+  if (new URL(affiliate).hostname!=="jmia.io") return affiliate;
+  return deeplink.includes("{url}") ? deeplink.replace("{url}", encodeURIComponent(product)) : product;
 }
 
 export function offers(rows:string[][],now:number) {

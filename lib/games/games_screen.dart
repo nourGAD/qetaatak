@@ -62,7 +62,6 @@ class GamesScreen extends StatelessWidget {
       ('race', 'arcade_race', 'arcade_race_desc', Icons.directions_car_filled, const Color(0xFFB94E20)),
       ('build', 'arcade_build', 'arcade_build_desc', Icons.grid_view_rounded, const Color(0xFF287B55)),
       ('dash', 'arcade_dash', 'arcade_dash_desc', Icons.terrain, const Color(0xFF98652B)),
-      ('soccer', 'arcade_soccer', 'arcade_soccer_desc', Icons.sports_soccer, const Color(0xFF236C58)),
       ('speedball', 'arcade_speedball', 'arcade_speedball_desc', Icons.sports_tennis, const Color(0xFF1C718A)),
       ('bowling', 'arcade_bowling', 'arcade_bowling_desc', Icons.sports_baseball, const Color(0xFF6750A4)),
     ];
@@ -215,7 +214,6 @@ class LeaderboardScreen extends StatelessWidget {
     ('arcade_race', 'arcade_race', false),
     ('arcade_build', 'arcade_build', false),
     ('arcade_dash', 'arcade_dash', false),
-    ('arcade_soccer', 'arcade_soccer', false),
     ('arcade_speedball', 'arcade_speedball', false),
     ('arcade_bowling', 'arcade_bowling', false),
   ];
