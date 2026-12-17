@@ -975,6 +975,18 @@ class Repo {
     } catch (_) {}
   }
 
+  /// Points for a browser game result saved to the account (1 per game, 5 games a day; see supabase/080_game_points.sql).
+  /// Returns the points added now (0 when today's limit is reached), or null when it failed.
+  static Future<int?> claimGamePoints(String game) async {
+    try {
+      if (myId == null) return null;
+      final r = await db.rpc('claim_game_points', params: {'p_game': game});
+      return ((r as Map)['added'] as num?)?.toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// This account's saved best score for a game (null when not logged in / never played).
   static Future<int?> myScore(String game) async {
     try {

@@ -93,8 +93,11 @@ class GamesScreen extends StatelessWidget {
     if (!browser.any((g) => g.$1 == game) || n == null || n < 0 || n > 10000000) return;
     if (!await requireAuth(context) || !context.mounted) return;
     await Repo.submitScore('arcade_$game', n);
+    final added = await Repo.claimGamePoints(game!);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('arcadeScoreSaved'))));
+    final note = added == null || added == 0 ? context.tr(added == 0 ? 'arcadePointsLimit' : 'arcadeScoreSaved')
+        : context.tr('arcadePointsAdded').replaceAll('{n}', '$added');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
     await openDailyGift(context);
   }
 

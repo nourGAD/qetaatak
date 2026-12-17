@@ -1563,6 +1563,8 @@ const Map<String, Map<String, String>> _strings = {
   'arcade_signup_go': {'ar': 'سجّل وخد هديتك', 'en': 'Sign in and get your gift'},
   'arcade_signup_skip': {'ar': 'تخطّي وكمّل لعب', 'en': 'Skip and keep playing'},
   'arcadeScoreSaved': {'ar': 'نتيجتك اتحفظت على حسابك ✅', 'en': 'Your score is saved to your account ✅'},
+  'arcadePointsAdded': {'ar': 'نتيجتك اتحفظت على حسابك وكسبت {n} نقطة ✅', 'en': 'Score saved to your account, +{n} point ✅'},
+  'arcadePointsLimit': {'ar': 'نتيجتك اتحفظت ✅ خدت نقط الألعاب بتاعة النهارده، كمّل بكرة', 'en': 'Score saved ✅ You got today\'s game points, more tomorrow'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},
