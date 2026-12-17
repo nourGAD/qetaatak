@@ -46,17 +46,55 @@
     }));
   }
   function showOverlay(title,info,button,fn){
-    $('signup').hidden=true;$('overlay-action').hidden=false;
+    $('signup').hidden=true;$('saved').hidden=true;$('overlay-action').hidden=false;
     $('overlay-title').textContent=t(title);$('overlay-info').textContent=t(info);$('overlay-action').textContent=t(button);$('overlay-action').onclick=fn;$('overlay').hidden=false;
   }
-  // After every result: sign in (email) so the score goes on the account and the gift doors open, or skip and play on.
+  // After every result: a signed-in player's score and game points are saved straight away.
+  // Anyone else gets the sign-in prompt (email) so the score goes on the account and the gift doors open, or skips and plays on.
   // The app's Games page saves the score after sign-in and opens today's gift when it is still unclaimed.
+  const SB='https://bzwowgnodhctdygdbrip.supabase.co',SB_KEY='sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt';
+  // The website (Flutter) keeps its sign-in in this browser's storage; the arcade is on the same site, so it can read it.
+  function session(){
+    for(const k of ['sb-bzwowgnodhctdygdbrip-auth-token','flutter.sb-bzwowgnodhctdygdbrip-auth-token']){
+      try{let v=localStorage.getItem(k);if(!v)continue;v=JSON.parse(v);if(typeof v==='string')v=JSON.parse(v);if(v&&v.access_token)return v}catch(e){}
+    }
+    return null;
+  }
+  async function rpc(token,name,body){
+    const r=await fetch(SB+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok)throw new Error('rpc '+r.status);const txt=await r.text();return txt?JSON.parse(txt):null;
+  }
+  const appSave=r=>'/?games=1&save='+encodeURIComponent(r.game)+'&score='+r.score;
   let lastResult=null;
-  function showSignup(score,won){
-    lastResult={score,won};
+  function renderSaved(){
+    const r=lastResult,s=r.save;
+    $('saved-score').textContent=t('score')+': '+r.score;
+    $('saved-note').textContent=s==='saving'?t('saving'):s==='link'?t('save_note'):s>0?t('score_saved_points').replace('{n}',s):t(s===0?'score_saved_limit':'score_saved');
+    $('save-go').href=appSave(r);$('save-go').hidden=s!=='link';
+  }
+  async function saveScore(s,r){
+    r.save='saving';renderSaved();
+    try{
+      // An expired sign-in is left to the website, which renews it; the player saves through it with one tap.
+      if(!(Number(s.expires_at)*1000>Date.now()+30000))throw new Error('expired');
+      await rpc(s.access_token,'submit_score',{p_game:'arcade_'+r.game,p_score:r.score});
+      let added='ok';
+      try{const j=await rpc(s.access_token,'claim_game_points',{p_game:r.game});if(typeof j?.added==='number')added=j.added}catch(e){}
+      r.save=added;
+    }catch(e){r.save='link'}
+    if(lastResult===r&&!$('saved').hidden)renderSaved();
+  }
+  function showSignup(score,won,again=false){
+    if(!again)lastResult={score,won,game:id};
     showOverlay(won?'won':'gameover',won?'win_note':'tryagain','restart',restart);
+    const s=again?null:session();
+    if(lastResult.save!==undefined||s){
+      $('saved').hidden=false;
+      if(lastResult.save===undefined)saveScore(s,lastResult);else renderSaved();
+      return;
+    }
     $('signup-score').textContent=t('score')+': '+score;
-    $('signup-go').href='/?games=1&save='+encodeURIComponent(id)+'&score='+score;
+    $('signup-go').href=appSave(lastResult);
     $('overlay-action').hidden=true;$('signup').hidden=false;
   }
   $('signup-skip').onclick=()=>restart();
@@ -545,7 +583,7 @@
     $('language').textContent=lang==='ar'?'EN':'عربي';$('sound').textContent=t(sound?'sound':'muted');renderCards();renderNav();
     if(game){$('title').textContent=t(definitions[id].title);$('instruction').textContent=t(definitions[id].hint);$('pause').textContent=t(paused?'resume':'pause');renderControls();renderTools();lastStats='';metrics();
       if(paused&&!finished)showOverlay('paused','pause_note','resume',togglePause);
-      if(finished&&lastResult)showSignup(lastResult.score,lastResult.won);
+      if(finished&&lastResult)showSignup(lastResult.score,lastResult.won,true);
     }
   }
   $('language').onclick=()=>{lang=lang==='ar'?'en':'ar';put('lang',lang);translate()};
