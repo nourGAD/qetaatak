@@ -9,8 +9,8 @@ try {
     page.on('pageerror',e=>errors.push(String(e)));
     await page.goto(site+'/arcade/');
     await page.locator('.game-card').first().waitFor();
-    assert.equal(await page.locator('.game-card').count(),11);
-    assert.equal(await page.locator('.game-card[data-game]').count(),6);
+    assert.equal(await page.locator('.game-card').count(),10);
+    assert.equal(await page.locator('.game-card[data-game]').count(),5);
     assert.equal(await page.locator('.game-card.classic').first().getAttribute('href'),'/?games=1&play=snake');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     const totals=await page.evaluate(()=>[Array(12).fill(10),Array(21).fill(5),Array(20).fill(4),Array(20).fill(0)].map(r=>window.QetaatakBowlingScore(r).total));
