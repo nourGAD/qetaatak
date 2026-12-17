@@ -1309,6 +1309,17 @@ async function mirrorOne(src: string): Promise<void> {
   } catch (_) { /* slow or blocked: the app shows a placeholder */ }
 }
 
+/** Store-offer photos (feeds, sheet, Waffarha…) that still point at the store: copy them to our storage. */
+async function mirrorRecentImages(limit: number): Promise<number> {
+  const since = new Date(Date.now() - 3 * 86400000).toISOString();
+  const { data } = await supabase.from("external_products").select("image_url")
+    .gte("updated_at", since).like("image_url", "https://%").not("image_url", "like", `${OUR_IMAGES}%`)
+    .order("updated_at", { ascending: false }).limit(limit * 3);
+  const todo = [...new Set((data ?? []).map((r: { image_url: string }) => r.image_url))].slice(0, limit);
+  for (let i = 0; i < todo.length; i += 6) await Promise.allSettled(todo.slice(i, i + 6).map(mirrorOne));
+  return todo.length;
+}
+
 function mirrorImages(products: unknown): void {
   if (!Array.isArray(products)) return;
   const todo = [...new Set(products.map((p) => String((p as Record<string, unknown>)?.image_url ?? ""))
@@ -1350,9 +1361,10 @@ async function handle(req: Request): Promise<Response> {
       }
       if (body.kind === "sheet_auto") return Response.json({sheet:await refreshSheet(supabase)});
       const feeds = await refreshAutoDeals(supabase, Deno.env.get("DEALS_PUBLIC_FEEDS") ?? "[]");
+      const mirrored = await mirrorRecentImages(60).catch(() => 0);
       const coupons = await refreshAdmitadCoupons(supabase).catch((e) => ({ admitad: "error: " + String(e).slice(0, 80) }));
       const awin = await refreshAwinCoupons(supabase).catch(() => ({ awin: "sync failed" }));
-      return Response.json({ ...feeds, ...coupons, ...awin }, { headers: cors });
+      return Response.json({ ...feeds, ...coupons, ...awin, mirrored }, { headers: cors });
     }
     // Weekly refresh (pg_cron) of the quick offer searches so the Offers tab is never empty.
     // Outside the daily user limit; protected by NOTIFY_SECRET.
