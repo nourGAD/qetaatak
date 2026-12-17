@@ -1070,19 +1070,13 @@ class Repo {
     return rows.map((r) => r['seller']).whereType<Map<String, dynamic>>().map(Profile.fromMap).toList();
   }
 
-  /// Newest listings from sellers I follow.
-  static Future<List<Listing>> fromFollowed() async {
-    if (myId == null) return const [];
-    final ids = (await db.from('follows').select('seller_id').eq('follower_id', myId!))
-        .map((r) => r['seller_id'] as String)
-        .toList();
-    if (ids.isEmpty) return const [];
+  /// Newest listings anyone posted, from every category (home "Latest offers").
+  static Future<List<Listing>> latestListings() async {
     final rows = await db
         .from('listings')
         .select(_listingSelect)
-        .inFilter('seller_id', ids)
         .inFilter('status', const ['active', 'reserved'])
-        .order('bumped_at', ascending: false)
+        .order('created_at', ascending: false)
         .limit(20);
     return rows.map(Listing.fromMap).toList();
   }

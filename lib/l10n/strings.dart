@@ -580,7 +580,7 @@ const Map<String, Map<String, String>> _strings = {
   'followedMsg': {'ar': 'هيوصلك إشعار لما ينزّل حاجة جديدة', 'en': "You'll be notified when they post"},
   'followingList': {'ar': 'بتابعهم', 'en': 'Following'},
   'followingEmpty': {'ar': 'لسه مش متابع حد. تابع البايعين والمتاجر من صفحتهم.', 'en': "You don't follow anyone yet. Follow sellers from their page."},
-  'fromFollowed': {'ar': 'جديد من اللي بتتابعهم', 'en': 'New from sellers you follow'},
+  'latestOffers': {'ar': 'أحدث العروض', 'en': 'Latest offers'},
 
   // Banners
   'adminBanners': {'ar': 'البانرات', 'en': 'Banners'},

@@ -17,7 +17,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Listing> _forYou = const [];
   List<Listing> _recent = const [];
   List<Listing> _myParts = const [];
-  List<Listing> _followed = const [];
+  List<Listing> _latest = const [];
   List<HomeBanner> _banners = const [];
   final _scroll = ScrollController();
   int _generation = 0;
@@ -57,8 +57,8 @@ class _HomeScreenState extends State<HomeScreen> {
     Repo.partsForMyCars().then((l) {
       if (mounted && gen == _generation) setState(() => _myParts = l);
     }).catchError((_) {});
-    Repo.fromFollowed().then((l) {
-      if (mounted && gen == _generation) setState(() => _followed = l);
+    Repo.latestListings().then((l) {
+      if (mounted && gen == _generation) setState(() => _latest = l);
     }).catchError((_) {});
     Repo.recentlyViewed().then((l) {
       if (mounted && gen == _generation) setState(() => _recent = l);
@@ -79,7 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final marketplace = WebMarketplaceHome(
       controller: _scroll, refresh: _refresh,
       featured: _featured, forYou: _forYou, recent: _recent, myParts: _myParts,
-      followed: _followed, banners: _banners,
+      latest: _latest, banners: _banners,
       lookupsLoading: _lookupsLoading,
     );
     if (kIsWeb) return marketplace;
