@@ -74,7 +74,9 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (kIsWeb && Uri.base.queryParameters['games'] == '1' && mounted) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamesScreen()));
+        final q = Uri.base.queryParameters;
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => GamesScreen(saveGame: q['save'], saveScore: q['score'])));
+        GamesScreen.openClassic(context, q['play']);
       }
       if (kIsWeb && Uri.base.queryParameters['view'] == 'contact' && mounted) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen()));

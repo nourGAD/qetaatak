@@ -46,7 +46,10 @@ class GameScores {
 
 /// Small classic games to pass the time.
 class GamesScreen extends StatelessWidget {
-  const GamesScreen({super.key});
+  const GamesScreen({super.key, this.saveGame, this.saveScore});
+
+  /// A browser game's result passed by the website (see [saveArcadeScore]).
+  final String? saveGame, saveScore;
 
   static final classics = <(String, String, IconData, List<Color>, Widget)>[
       ('game_snake', 'game_snake_sub', Icons.gesture, const [Color(0xFF2B8A3E), Color(0xFF69DB7C)], const SnakeGame()),
@@ -73,6 +76,31 @@ class GamesScreen extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('externalLinkFailed'))));
       }
     }
+  /// Opens a classic game by its short name (snake, 2048, xo, memory, chess), as linked from the website's games page.
+  static void openClassic(BuildContext context, String? key) {
+    for (final g in classics) {
+      if (g.$1 == 'game_$key') {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => g.$5));
+        return;
+      }
+    }
+  }
+
+  /// After a browser game the website links here with the result. Asks for sign-in if needed,
+  /// saves the score on the account, then opens the gift doors (they say so when today's gift is already taken).
+  static Future<void> saveArcadeScore(BuildContext context, String? game, String? score) async {
+    final n = int.tryParse(score ?? '');
+    if (!browser.any((g) => g.$1 == game) || n == null || n < 0 || n > 10000000) return;
+    if (!await requireAuth(context) || !context.mounted) return;
+    await Repo.submitScore('arcade_$game', n);
+    final added = await Repo.claimGamePoints(game!);
+    if (!context.mounted) return;
+    final note = added == null || added == 0 ? context.tr(added == 0 ? 'arcadePointsLimit' : 'arcadeScoreSaved')
+        : context.tr('arcadePointsAdded').replaceAll('{n}', '$added');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
+    await openDailyGift(context);
+  }
+
   static Widget homeLinks(BuildContext context)=>Wrap(spacing:8,runSpacing:6,children:[
     ActionChip(avatar:const Icon(Icons.redeem),label:Text(context.tr('doorGame')),
       onPressed:()=>openDailyGift(context)),
@@ -142,6 +170,7 @@ class GamesScreen extends StatelessWidget {
             label: Text(context.tr('doorGame')),
           ),
         )),
+        if (saveGame != null) SliverToBoxAdapter(child: _SaveArcadeScore(game: saveGame!, score: saveScore)),
         if(Shell.current!=null && myId!=null)SliverToBoxAdapter(child:_GamePreferences(key:ValueKey(myId),uid:myId!)),
         grid([
           for (final g in classics) tile(g.$1, g.$2, g.$3, g.$4.first, () {
@@ -183,6 +212,12 @@ class LeaderboardScreen extends StatelessWidget {
     ('memory_8', 'game_memory', true),
     ('chess_wins', 'game_chess', false),
     ('xo_hard_wins', 'game_xo', false),
+    ('arcade_race', 'arcade_race', false),
+    ('arcade_build', 'arcade_build', false),
+    ('arcade_dash', 'arcade_dash', false),
+    ('arcade_soccer', 'arcade_soccer', false),
+    ('arcade_speedball', 'arcade_speedball', false),
+    ('arcade_bowling', 'arcade_bowling', false),
   ];
 
   @override
@@ -289,4 +324,26 @@ class _GamePreferencesState extends State<_GamePreferences>{
     SwitchListTile(value:enabled??false,onChanged:busy||enabled==null?null:change,
       title:Text(context.tr('gameReminder')),subtitle:Text(context.tr('gameReminderHint'))),
   ]);
+}
+
+/// Runs [GamesScreen.saveArcadeScore] once, from the Games page itself, so the gift doors open on top of it.
+class _SaveArcadeScore extends StatefulWidget {
+  final String game;
+  final String? score;
+  const _SaveArcadeScore({required this.game, this.score});
+  @override
+  State<_SaveArcadeScore> createState() => _SaveArcadeScoreState();
+}
+
+class _SaveArcadeScoreState extends State<_SaveArcadeScore> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) GamesScreen.saveArcadeScore(context, widget.game, widget.score);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

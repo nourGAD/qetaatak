@@ -46,11 +46,23 @@
     }));
   }
   function showOverlay(title,info,button,fn){
+    $('signup').hidden=true;$('overlay-action').hidden=false;
     $('overlay-title').textContent=t(title);$('overlay-info').textContent=t(info);$('overlay-action').textContent=t(button);$('overlay-action').onclick=fn;$('overlay').hidden=false;
   }
+  // After every result: sign in (email) so the score goes on the account and the gift doors open, or skip and play on.
+  // The app's Games page saves the score after sign-in and opens today's gift when it is still unclaimed.
+  let lastResult=null;
+  function showSignup(score,won){
+    lastResult={score,won};
+    showOverlay(won?'won':'gameover',won?'win_note':'tryagain','restart',restart);
+    $('signup-score').textContent=t('score')+': '+score;
+    $('signup-go').href='/?games=1&save='+encodeURIComponent(id)+'&score='+score;
+    $('overlay-action').hidden=true;$('signup').hidden=false;
+  }
+  $('signup-skip').onclick=()=>restart();
   function finish(score,won=false){
     if(finished)return;finished=true;record(score);metrics();clear();
-    beep(won?880:120,.3,won?'sine':'triangle');showOverlay(won?'won':'gameover',won?'win_note':'tryagain','restart',restart);
+    beep(won?880:120,.3,won?'sine':'triangle');showSignup(Math.max(0,Math.floor(score)),won);
     setStatus(won?'won':'gameover');
   }
   function togglePause(){
@@ -87,11 +99,21 @@
   cv.addEventListener('pointermove',e=>{if(painting&&!paused&&!finished)game?.drag?.(coords(e),e.buttons===2)});
   for(const event of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(event,()=>{painting=false});
   cv.addEventListener('contextmenu',e=>e.preventDefault());
+  // iPhone Safari: a long press would select text or open Copy / Look Up and cancel the hold.
+  // Pointer events still fire after touchstart is cancelled, so steering and boost keep working.
+  const noTouchDefault=e=>{if(e.cancelable)e.preventDefault()};
+  cv.addEventListener('touchstart',noTouchDefault,{passive:false});
+  for(const zone of [$('controls'),$('stage')]){
+    zone.addEventListener('contextmenu',e=>e.preventDefault());
+    zone.addEventListener('selectstart',e=>e.preventDefault());
+  }
   function control(label,k){
     const b=document.createElement('button');b.textContent=t(label);b.type='button';b.setAttribute('aria-label',t(label));
     const start=e=>{e.preventDefault();if(paused||finished)return;try{b.setPointerCapture(e.pointerId)}catch{};down(k);b.classList.add('active')};
     const stop=e=>{e.preventDefault();up(k);b.classList.remove('active')};
     b.addEventListener('pointerdown',start);for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,stop);
+    for(const event of ['touchstart','touchmove','touchend'])b.addEventListener(event,noTouchDefault,{passive:false});
+    b.addEventListener('contextmenu',e=>e.preventDefault());
     b.addEventListener('keydown',e=>{if(['Space','Enter'].includes(e.code)){e.preventDefault();down(k)}});
     b.addEventListener('keyup',e=>{if(['Space','Enter'].includes(e.code)){e.preventDefault();up(k)}});
     return b;
@@ -460,6 +482,26 @@
     speedball:{title:'speedball',desc:'speedball_desc',hint:'speedball_hint',factory:tetherball,controls:[left,right,['swing','action']]},
     bowling:{title:'bowling',desc:'bowling_desc',hint:'bowling_hint',factory:bowling,controls:[left,right,upControl,downControl,['spin_left','aimLeft'],['spin_right','aimRight'],['lock_throw','action']]}
   };
+  // The app's classic games (Flutter). They open inside the app's Games page, so every game shows in one menu.
+  // An array keeps the order: '2048' would jump first as an object key.
+  const classicList=[
+    ['snake',{title:'classic_snake',desc:'classic_snake_desc',color:'#2b8a3e'}],
+    ['2048',{title:'classic_2048',desc:'classic_2048_desc',color:'#e8590c'}],
+    ['xo',{title:'classic_xo',desc:'classic_xo_desc',color:'#1c4fb8'}],
+    ['memory',{title:'classic_memory',desc:'classic_memory_desc',color:'#862e9c'}],
+    ['chess',{title:'classic_chess',desc:'classic_chess_desc',color:'#5d4037'}]
+  ];
+  const classics=Object.fromEntries(classicList);
+  const classicUrl=key=>'/?games=1&play='+encodeURIComponent(key);
+  function classicThumbnail(canvas,key){
+    const d=canvas.getContext('2d'),w=canvas.width,h=canvas.height,color=classics[key].color;
+    const g=d.createLinearGradient(0,0,w,h);g.addColorStop(0,'#172743');g.addColorStop(1,color);rect(d,0,0,w,h,g);
+    if(key==='snake'){const cells=[[6,3],[7,3],[8,3],[9,3],[9,4],[9,5],[10,5],[11,5]];for(const [x,y] of cells)rounded(d,x*26+40,y*26+12,23,23,6,'#69db7c');circle(d,14*26+52,5*26+24,10,'#ff6b6b')}
+    if(key==='2048'){const n=[2,4,8,16,32,64,128,2048];for(let i=0;i<8;i++){const x=w/2-130+(i%4)*66,y=h/2-62+Math.floor(i/4)*66;rounded(d,x,y,58,58,10,i===7?'#ffa94d':'#f8e6cf');text(d,n[i],x+29,y+30,n[i]>999?16:22,'#3b2a1a','center')}}
+    if(key==='xo'){for(let i=1;i<3;i++){line(d,w/2-90+i*60,h/2-90,w/2-90+i*60,h/2+90,'#e7f0ff',5);line(d,w/2-90,h/2-90+i*60,w/2+90,h/2-90+i*60,'#e7f0ff',5)}text(d,'X',w/2-60,h/2-60,40,'#74c0fc','center');text(d,'O',w/2,h/2,40,'#ffd43b','center');text(d,'X',w/2+60,h/2+60,40,'#74c0fc','center')}
+    if(key==='memory'){for(let i=0;i<6;i++){const x=w/2-150+(i%3)*104,y=h/2-88+Math.floor(i/3)*92;rounded(d,x,y,92,80,12,i===1||i===5?'#f3d9fa':'#da77f2');if(i===1||i===5)text(d,'★',x+46,y+42,34,'#862e9c','center')}}
+    if(key==='chess'){const s=26,x0=w/2-4*s,y0=h/2-4*s;for(let y=0;y<8;y++)for(let x=0;x<8;x++)rect(d,x0+x*s,y0+y*s,s,s,(x+y)%2?'#8d6e63':'#efe3d0');text(d,'♞',w/2-s*1.5,h/2-s*.5,34,'#1b1b1b','center');text(d,'♛',w/2+s*1.5,h/2+s*1.5,34,'#1b1b1b','center')}
+  }
   function thumbnail(canvas,id){
     const d=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
     const g=d.createLinearGradient(0,0,w,h);g.addColorStop(0,'#172743');g.addColorStop(1,'#35516b');rect(d,0,0,w,h,g);
@@ -481,10 +523,20 @@
       const desc=document.createElement('p');desc.textContent=t(def.desc);
       const row=document.createElement('div');row.className='play';const label=document.createElement('span');label.textContent=t('play')+' →';const best=document.createElement('span');best.textContent=t('best')+' '+get('best.'+key,0);row.append(label,best);copy.append(title,desc,row);b.append(can,copy);root.append(b);
     }
+    for(const [key,def] of classicList){
+      const a=document.createElement('a');a.className='game-card classic';a.dataset.classic=key;a.href=classicUrl(key);
+      const can=document.createElement('canvas');can.width=540;can.height=240;can.setAttribute('aria-hidden','true');classicThumbnail(can,key);
+      const copy=document.createElement('div');copy.className='game-copy';
+      const title=document.createElement('strong');title.textContent=t(def.title);const badge=document.createElement('span');badge.className='badge';badge.textContent=t('classic_badge');title.append(badge);
+      const desc=document.createElement('p');desc.textContent=t(def.desc);
+      const row=document.createElement('div');row.className='play';const label=document.createElement('span');label.textContent=t('play')+' →';row.append(label);copy.append(title,desc,row);a.append(can,copy);root.append(a);
+    }
   }
   function renderNav(){
     $('game-nav').replaceChildren(...Object.entries(definitions).map(([key,def])=>{
       const b=document.createElement('button');b.dataset.game=key;b.textContent=t(def.title);b.setAttribute('aria-pressed',String(key===id));b.onclick=()=>openGame(key);return b;
+    }),...classicList.map(([key,def])=>{
+      const a=document.createElement('a');a.dataset.classic=key;a.href=classicUrl(key);a.textContent=t(def.title);return a;
     }));
   }
   function translate(){
@@ -493,7 +545,7 @@
     $('language').textContent=lang==='ar'?'EN':'عربي';$('sound').textContent=t(sound?'sound':'muted');renderCards();renderNav();
     if(game){$('title').textContent=t(definitions[id].title);$('instruction').textContent=t(definitions[id].hint);$('pause').textContent=t(paused?'resume':'pause');renderControls();renderTools();lastStats='';metrics();
       if(paused&&!finished)showOverlay('paused','pause_note','resume',togglePause);
-      if(finished)showOverlay('gameover','tryagain','restart',restart);
+      if(finished&&lastResult)showSignup(lastResult.score,lastResult.won);
     }
   }
   $('language').onclick=()=>{lang=lang==='ar'?'en':'ar';put('lang',lang);translate()};
