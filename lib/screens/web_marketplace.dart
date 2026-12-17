@@ -276,12 +276,12 @@ class _WebDownloadBadgeState extends State<WebDownloadBadge> {
 class WebMarketplaceHome extends StatefulWidget {
   final ScrollController controller;
   final Future<void> Function() refresh;
-  final List<Listing> featured, forYou, recent, myParts, followed;
+  final List<Listing> featured, forYou, recent, myParts, latest;
   final List<HomeBanner> banners;
   final bool lookupsLoading;
   const WebMarketplaceHome({super.key, required this.controller, required this.refresh,
     required this.featured, required this.forYou, required this.recent,
-    required this.myParts, required this.followed, required this.banners,
+    required this.myParts, required this.latest, required this.banners,
     required this.lookupsLoading});
   @override
   State<WebMarketplaceHome> createState() => _WebMarketplaceHomeState();
@@ -679,7 +679,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
             section(Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: BannerCarousel(banners: widget.banners))),
           section(_strip(context.tr('recentlyViewed'), widget.recent)),
           section(_strip(context.tr('partsForYourCar'), widget.myParts, more: () => _open(const GarageScreen()))),
-          section(_strip(context.tr('fromFollowed'), widget.followed)),
+          section(_strip(context.tr('latestOffers'), widget.latest, more: () => Shell.of(context)?.openSearch())),
           section(const Padding(padding: EdgeInsets.only(top: 20), child: DevelopmentServicesBanner(animated: true))),
           section(_strip(context.tr('featuredListings'), widget.featured)),
           section(_strip(context.tr('forYou'), widget.forYou)),
