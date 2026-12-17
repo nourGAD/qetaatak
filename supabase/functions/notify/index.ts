@@ -825,11 +825,14 @@ async function dailyChannelPost() {
   const today = new Date();
   const day = today.toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
   const cairoDate = today.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const { count: moreCodes } = await supabase.from("coupons").select("id", { count: "exact", head: true })
+    .eq("active", true).or(`expires_at.is.null,expires_at.gt.${today.toISOString()}`);
   const blocks = [
     `🔥 عروض النهارده من قطعتك — ${day}`,
-    ...(coupons.length ? ["أكواد خصم:", ...coupons] : []),
-    ...(drops.length ? ["أسعار نزلت فعلاً:", ...drops] : []),
-    "👈 كل العروض وقارن الأسعار: https://qetaatak.com",
+    ...(drops.length ? ["📉 أسعار نزلت فعلاً النهارده:", ...drops] : []),
+    ...(coupons.length ? ["🎁 أقوى أكواد الخصم:", ...coupons] : []),
+    `🔓 وفيه ${Math.max((moreCodes ?? 0) - coupons.length, 0)} كود تاني لكل الدول، وتنبيه أول ما سعر أي منتج ينزل — في تطبيق قطعتك ببلاش:\nhttps://qetaatak.com/?view=offers`,
+    "👈 قارن سعر أي حاجة في كل المتاجر: https://qetaatak.com",
     "📲 التطبيق: https://play.google.com/store/apps/details?id=com.Qetaatak",
     "📣 تليجرام: https://t.me/qetaatak · واتساب: https://whatsapp.com/channel/0029VbES0mr2P59rgX8GKE1o",
   ];
@@ -894,6 +897,61 @@ async function weeklyDealsEmail(limit = 280) {
   return { campaign, sent };
 }
 
+// ---------------------------------------------------------------- milestones (rank up, verified, store)
+const MILESTONES: Record<string, { ar: [string, string, string[]]; en: [string, string, string[]] }> = {
+  bronze: {
+    ar: ["🥉 مبروك! بقيت برونزي في قطعتك", "وصلت 100 نقطة وبقيت برونزي.", ["إعلان مميز مجاني لمدة 3 أيام — اطلبه من صفحة النقاط", "شارة 🥉 جنب اسمك في إعلاناتك", "كمّل لـ 300 نقطة وخد متجر موثّق شهر ببلاش"]],
+    en: ["🥉 Congrats! You're Bronze on Qetaatak", "You reached 100 points and became Bronze.", ["A free featured ad for 3 days — claim it on the Points page", "A 🥉 badge next to your name", "Reach 300 points for a free verified store for a month"]],
+  },
+  silver: {
+    ar: ["🥈 مبروك! بقيت فضي في قطعتك", "وصلت 300 نقطة وبقيت فضي.", ["متجر موثّق شهر مجاناً — اطلبه من صفحة النقاط", "شارة 🥈 جنب اسمك", "كمّل لـ 700 نقطة وخد متجر 3 شهور ببلاش"]],
+    en: ["🥈 Congrats! You're Silver on Qetaatak", "You reached 300 points and became Silver.", ["A verified store free for 1 month — claim it on the Points page", "A 🥈 badge next to your name", "Reach 700 points for 3 free months"]],
+  },
+  gold: {
+    ar: ["🥇 مبروك! بقيت ذهبي في قطعتك", "وصلت 700 نقطة وبقيت ذهبي.", ["متجر موثّق 3 شهور مجاناً — اطلبه من صفحة النقاط", "شارة 🥇 جنب اسمك", "كمّل لـ 1500 نقطة وبقى شريك قطعتك"]],
+    en: ["🥇 Congrats! You're Gold on Qetaatak", "You reached 700 points and became Gold.", ["A verified store free for 3 months — claim it on the Points page", "A 🥇 badge next to your name", "Reach 1500 points to become a Qetaatak Partner"]],
+  },
+  partner: {
+    ar: ["💎 مبروك! بقيت شريك قطعتك", "وصلت 1500 نقطة وبقيت من شركاء قطعتك.", ["متجر دايم مجاناً — اطلبه من صفحة النقاط", "أولوية في الظهور لإعلاناتك", "شارة 💎 جنب اسمك"]],
+    en: ["💎 Congrats! You're a Qetaatak Partner", "You reached 1500 points and joined our partners.", ["A permanent free store — claim it on the Points page", "Priority placement for your ads", "A 💎 badge next to your name"]],
+  },
+  verified: {
+    ar: ["✅ مبروك! حسابك اتوثّق", "فريق قطعتك وثّق حسابك.", ["علامة التوثيق ✓ جنب اسمك وفي كل إعلاناتك", "المشترين بيثقوا ويكلّموا الحسابات الموثّقة أكتر", "تقدر تطلب متجر وتفتح صفحة متجرك برابط خاص"]],
+    en: ["✅ Congrats! Your account is verified", "The Qetaatak team verified your account.", ["A ✓ badge next to your name and on all your ads", "Buyers trust and contact verified accounts more", "You can ask for a store with its own page and link"]],
+  },
+  phone: {
+    ar: ["📱 رقمك اتوثّق", "رقم موبايلك اتأكد.", ["20 نقطة اتضافت لرصيدك", "الناس تقدر تكلمك على الرقم بثقة", "إعلاناتك بتبان أوثق للمشترين"]],
+    en: ["📱 Your phone is verified", "Your phone number is confirmed.", ["20 points were added", "People can call you with confidence", "Your ads look more trustworthy"]],
+  },
+  store: {
+    ar: ["🏪 مبروك! متجرك اتفعّل", "حسابك بقى متجر في قطعتك.", ["صفحة متجر برابط خاص بيك تشاركه مع زباينك", "تقدر ترفع إعلاناتك لفوق كل يوم بدل كل أسبوع", "شارة متجر جنب اسمك وفي إعلاناتك"]],
+    en: ["🏪 Congrats! Your store is live", "Your account is now a store on Qetaatak.", ["Your own store page with a link to share", "Bump your ads to the top every day instead of weekly", "A store badge next to your name and ads"]],
+  },
+};
+
+async function milestone(userId: string, kind: string) {
+  const m = MILESTONES[kind];
+  if (!m) return { sent: 0, reason: "unknown milestone" };
+  const { data: p } = await supabase.from("profiles").select("name, locale, email_opt_out").eq("id", userId).single();
+  const lang: Lang = p?.locale === "en" ? "en" : "ar";
+  const [title, line, perks] = m[lang];
+  const pushBody = `${line} ${lang === "ar" ? "مزاياك:" : "Your perks:"} ${perks[0]}`;
+  const pushed = await sendPush(userId, title, pushBody, { type: "points" });
+  let emailed = false;
+  if (p?.email_opt_out !== true) {
+    const { data: u } = await supabase.auth.admin.getUserById(userId);
+    if (u.user?.email) {
+      const html = `<p style="font-size:17px"><b>${esc(line)}</b></p>
+        <p>${lang === "ar" ? "المزايا اللي بقت ليك:" : "What you get now:"}</p>
+        <ul style="padding-inline-start:18px">${perks.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+        <p style="text-align:center;margin:22px 0"><a href="https://qetaatak.com" style="background:#E8590C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:12px;font-weight:800">${lang === "ar" ? "افتح قطعتك" : "Open Qetaatak"}</a></p>`;
+      emailed = await sendEmail({ email: u.user.email, name: p?.name ?? null, locale: lang }, title,
+        layout(lang, hello(lang, p?.name ?? null), html));
+    }
+  }
+  return { pushed, emailed };
+}
+
 // ---------------------------------------------------------------- entry
 
 Deno.serve(async (req) => {
@@ -955,6 +1013,9 @@ Deno.serve(async (req) => {
         break;
       case "daily_channel_post":
         result = await dailyChannelPost();
+        break;
+      case "milestone":
+        result = await milestone(String(body.user_id), String(body.milestone));
         break;
       case "weekly_deals_email":
         result = await weeklyDealsEmail(Number(body.limit ?? 280));

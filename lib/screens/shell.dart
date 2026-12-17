@@ -61,6 +61,7 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
     Shell.current = this;
     _badgeTimer = Timer.periodic(const Duration(seconds: 45), (_) {
       if (myId != null) NotificationsCenter.refresh();
+      NotificationsCenter.startPolling();
     });
     WidgetsBinding.instance.addObserver(this);
     if (kIsWeb) {

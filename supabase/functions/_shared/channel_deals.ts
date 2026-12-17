@@ -98,10 +98,25 @@ export function splitChannelBlocks(blocks: string[], limit = 3800): string[] {
 }
 
 
+/** Codes that only work with one bank's card don't excite the channel: leave them to the app's bank-offers filter. */
+export function needsBankCard(c: ChannelCoupon): boolean {
+  const t = `${c.store} ${c.title} ${c.code ?? ""}`;
+  return /بطاق|ائتمان|بنك|البنك|\b(NBE|CIB|QNB|HSBC|ADCB|FAB|bank|credit card|debit card|card ?holders?|mastercard|visa)\b/i.test(t);
+}
+
+/** Bigger, simpler savings first: the percentage, plus a bump for money off, free delivery and first-order codes. */
+export function channelScore(c: ChannelCoupon): number {
+  const t = c.title;
+  const pct = Number(t.match(/(\d{1,3})\s*[%٪]/)?.[1] ?? 0);
+  const money = Number(t.replace(/,/g, "").match(/(\d{2,5})\s*(ج\.?م|جنيه|EGP|SAR|ريال|AED|درهم|\$|USD)/i)?.[1] ?? 0);
+  const bonus = (/مجان|free (delivery|shipping)/i.test(t) ? 8 : 0) + (/أول طلب|first order|new (user|customer)/i.test(t) ? 5 : 0);
+  return pct + Math.min(money / 20, 40) + bonus;
+}
+
 export function shortlist(all:ChannelCoupon[]) {
   const regions=(c:ChannelCoupon)=>/[Ѐ-ӿ₽]/u.test(c.store+" "+c.title+" "+(c.code??"")) ? [] : (c.region??"").toUpperCase().split(",").map(x=>x.trim());
-  const score=(c:ChannelCoupon)=>Number(c.title.match(/(\d{1,3})\s*[%٪]/)?.[1]??0);
-  const eligible=all.filter(c=>channelCouponAllowed(c)&&c.code?.trim()&&channelCouponUrl(c.url)!=="https://qetaatak.com")
+  const score=channelScore;
+  const eligible=all.filter(c=>channelCouponAllowed(c)&&!needsBankCard(c)&&c.code?.trim()&&channelCouponUrl(c.url)!=="https://qetaatak.com")
     .sort((a,b)=>score(b)-score(a)||b.created_at.localeCompare(a.created_at));
   const seen=new Set<string>();
   const selected:ChannelCoupon[]=[];

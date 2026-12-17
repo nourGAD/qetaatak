@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -17,6 +18,19 @@ class NotificationsCenter {
   static void incoming() {
     revision.value++;
     refresh();
+  }
+
+  static Timer? _poll;
+
+  /// While the app is open, look for new notifications every 30 seconds (pushes can be late,
+  /// blocked or missing on the web), and reload the list when something new arrived.
+  static void startPolling() {
+    _poll ??= Timer.periodic(const Duration(seconds: 30), (_) async {
+      if (myId == null) return;
+      final before = unread.value;
+      await refresh();
+      if (unread.value > before) revision.value++;
+    });
   }
 
   /// Unread support and marketplace messages (badge on the Messages tab).
@@ -196,18 +210,20 @@ class NotificationsScreenState extends State<NotificationsScreen> with WidgetsBi
                             final unread = n['read_at'] == null;
                             final data = Map<String, dynamic>.from((n['data'] as Map?) ?? const {});
                             return Material(
-                              color: unread ? scheme.secondaryContainer : scheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(16),
+                              // Not opened yet: grey. Opened: white.
+                              color: unread ? scheme.surfaceContainerHighest : scheme.surface,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+                                side: BorderSide(color: scheme.outlineVariant.withValues(alpha: unread ? 0 : .7))),
                               child: ListTile(
                                 leading: CircleAvatar(
                                   backgroundColor: scheme.primaryContainer,
                                   child: Icon(_iconFor(data), color: scheme.onPrimaryContainer),
                                 ),
                                 title: Text('${n['title']}',
-                                    style: TextStyle(color: unread ? scheme.onSecondaryContainer : scheme.onSurface, fontWeight: unread ? FontWeight.w800 : FontWeight.w600)),
+                                    style: TextStyle(color: scheme.onSurface, fontWeight: unread ? FontWeight.w800 : FontWeight.w500)),
                                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                   if ((n['body'] ?? '').toString().isNotEmpty)
-                                    Text('${n['body']}', style: TextStyle(color: unread ? scheme.onSecondaryContainer : scheme.onSurface), maxLines: 3, overflow: TextOverflow.ellipsis),
+                                    Text('${n['body']}', style: TextStyle(color: unread ? scheme.onSurface : scheme.onSurfaceVariant), maxLines: 3, overflow: TextOverflow.ellipsis),
                                   const SizedBox(height: 2),
                                   Text(context.timeAgo(DateTime.parse('${n['created_at']}')),
                                       style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
