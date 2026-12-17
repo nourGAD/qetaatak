@@ -18,21 +18,25 @@ import '../external_links.dart';
 
 /// Admin panel (only shown to admins; every action is checked again in the database).
 class AdminScreen extends StatefulWidget {
+  /// -1 = the "Today" overview.
   final int initialTab;
-  const AdminScreen({super.key, this.initialTab = 0});
+  /// Opened from admin.qetaatak.com: no back button, with sign-out.
+  final bool standalone;
+  const AdminScreen({super.key, this.initialTab = -1, this.standalone = false});
 
   @override
   State<AdminScreen> createState() => _AdminScreenState();
 }
 
 class _AdminScreenState extends State<AdminScreen> {
-  late int _index = widget.initialTab.clamp(0, 15).toInt();
+  late int _index = widget.initialTab < 0 ? 16 : widget.initialTab.clamp(0, 16).toInt();
   late Future<Profile?> _profile = Repo.myProfile();
   static const _labels = [
     'adminStats', 'adminReview', 'adminRequests', 'adminReports',
     'adminListings', 'adminUsers', 'adminSupportTab', 'adminBanners',
     'coupons', 'adminTools', 'adminQualityTab', 'adminActivityTab',
     'adminMarketTab', 'adminAutoDealsTab', 'adminRevenue', 'adminSecurity',
+    'adminToday',
   ];
   static const _icons = [
     Icons.dashboard_outlined, Icons.fact_check_outlined, Icons.assignment_outlined,
@@ -40,10 +44,10 @@ class _AdminScreenState extends State<AdminScreen> {
     Icons.support_agent, Icons.image_outlined, Icons.confirmation_number_outlined,
     Icons.notifications_outlined, Icons.search, Icons.timeline,
     Icons.insights, Icons.discount_outlined, Icons.payments_outlined,
-    Icons.security,
+    Icons.security, Icons.space_dashboard_outlined,
   ];
   static const _groups = {
-    'adminGroupOverview': [0, 11, 12, 10],
+    'adminGroupOverview': [16, 0, 11, 12, 10],
     'adminGroupManagement': [1, 2, 3, 4, 5, 15],
     'adminGroupCommunication': [6, 9],
     'adminGroupMarketing': [7, 8, 13, 14],
@@ -55,6 +59,7 @@ class _AdminScreenState extends State<AdminScreen> {
     _MetricPanel(title: 'adminActivityTab', keys: ['devices_today', 'opens_today', 'installs_today', 'installs_7d', 'android_active_30d', 'devices_total', 'web_today', 'web_new_7d', 'web_facebook_7d', 'active_today', 'active_7d', 'users', 'new_users_7d', 'messages_7d']),
     _MetricPanel(title: 'adminMarketTab', keys: ['listings_active', 'new_listings_7d', 'listings_sold', 'listings_removed', 'views_7d', 'featured_now', 'stores', 'pending_featured', 'pending_stores', 'listing_reports', 'user_reports']),
     _AutoDealsAdmin(), _RevenueAdmin(), _Tools(securityOnly: true),
+    SizedBox.shrink(), // 16: built in build() (needs to switch tabs)
   ];
 
   Widget _menu({bool sheet = false}) => ListView(
@@ -85,10 +90,19 @@ class _AdminScreenState extends State<AdminScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.tr('adminPanel')), actions: [
-      IconButton(tooltip: context.tr('channelPost'), icon: const Icon(Icons.campaign_outlined),
-        onPressed: () => _showChannelPost(context)),
-    ]),
+    appBar: AppBar(
+      automaticallyImplyLeading: !widget.standalone,
+      title: Text(context.tr('adminPanel')),
+      actions: [
+        IconButton(tooltip: context.tr('channelPost'), icon: const Icon(Icons.campaign_outlined),
+          onPressed: () => _showChannelPost(context)),
+        IconButton(tooltip: context.tr('adminOpenSite'), icon: const Icon(Icons.open_in_new),
+          onPressed: () => launchUrl(Uri.parse('https://qetaatak.com'), mode: LaunchMode.externalApplication)),
+        if (widget.standalone)
+          IconButton(tooltip: context.tr('logout'), icon: const Icon(Icons.logout),
+            onPressed: () => db.auth.signOut()),
+      ],
+    ),
     body: FutureBuilder<Profile?>(
       future: _profile,
       builder: (context, snapshot) {
@@ -125,7 +139,8 @@ class _AdminScreenState extends State<AdminScreen> {
                       ]),
                     ),
               ),
-              Expanded(child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index])),
+              Expanded(child: KeyedSubtree(key: ValueKey(_index),
+                child: _index == 16 ? _Today(open: (i) => setState(() => _index = i)) : _pages[_index])),
             ])),
           ]);
         });
@@ -2074,3 +2089,117 @@ Future<void> _showChannelPost(BuildContext context) => showModalBottomSheet<void
     },
   )),
 );
+
+/// "Today": what needs the admin now (with counts) and the main numbers, one tap from each tab.
+class _Today extends StatefulWidget {
+  final ValueChanged<int> open;
+  const _Today({required this.open});
+
+  @override
+  State<_Today> createState() => _TodayState();
+}
+
+class _TodayState extends State<_Today> {
+  late Future<List<Object>> _data = _load();
+
+  Future<List<Object>> _load() => Future.wait<Object>([
+    Repo.adminStats(),
+    Repo.adminPending().catchError((_) => <Map<String, dynamic>>[]),
+    Repo.adminRequests().catchError((_) => <Map<String, dynamic>>[]),
+    Repo.adminReports().catchError((_) => <Map<String, dynamic>>[]),
+    Repo.adminSupportInbox().catchError((_) => <Map<String, dynamic>>[]),
+  ]);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Object>>(
+    future: _data,
+    builder: (context, s) {
+      if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (s.hasError || s.data == null) {
+        return EmptyState(icon: Icons.error_outline, text: context.tr('error'),
+          action: OutlinedButton(onPressed: () => setState(() => _data = _load()), child: Text(context.tr('retry'))));
+      }
+      final stats = s.data![0] as Map<String, dynamic>;
+      final pending = (s.data![1] as List).length;
+      final requests = (s.data![2] as List).length;
+      final reports = (s.data![3] as List).length;
+      final inbox = (s.data![4] as List).cast<Map<String, dynamic>>();
+      final unread = inbox.where((t) => ((t['unread'] as num?) ?? 0) > 0 && t['last_from_app'] != true).length;
+      final scheme = Theme.of(context).colorScheme;
+      num v(String k) => (stats[k] as num?) ?? 0;
+
+      Widget todo(String label, int n, IconData icon, int tab) => SizedBox(width: 230, child: Card(
+        color: n > 0 ? scheme.errorContainer : scheme.surfaceContainerLow,
+        child: ListTile(
+          leading: Icon(icon, color: n > 0 ? scheme.onErrorContainer : scheme.onSurfaceVariant),
+          title: Text(context.tr(label), style: const TextStyle(fontWeight: FontWeight.w700)),
+          trailing: Text('$n', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900,
+            color: n > 0 ? scheme.onErrorContainer : scheme.onSurfaceVariant)),
+          onTap: () => widget.open(tab),
+        ),
+      ));
+      Widget kpi(String label, num n, {int? tab}) => SizedBox(width: 170, child: Card(child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: tab == null ? null : () => widget.open(tab),
+        child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('$n', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+          Text(context.tr(label), style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5)),
+        ])),
+      )));
+
+      return RefreshIndicator(
+        onRefresh: () async { setState(() => _data = _load()); await _data; },
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Text(context.tr('adminNeedsYou'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            todo('adminSupportTab', unread, Icons.support_agent, 6),
+            todo('adminReview', pending, Icons.fact_check_outlined, 1),
+            todo('adminRequests', requests, Icons.assignment_outlined, 2),
+            todo('adminReports', reports, Icons.flag_outlined, 3),
+          ]),
+          const SizedBox(height: 20),
+          Text(context.tr('adminNumbers'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            kpi('statUsers', v('users'), tab: 5),
+            kpi('statNewUsers7d', v('new_users_7d'), tab: 5),
+            kpi('statActiveToday', v('active_today'), tab: 11),
+            kpi('statInstalls7d', v('installs_7d'), tab: 11),
+            kpi('statListingsActive', v('listings_active'), tab: 4),
+            kpi('statSearchesToday', v('searches_today'), tab: 10),
+            kpi('statStores', v('stores'), tab: 5),
+            kpi('statMessages7d', v('messages_7d'), tab: 6),
+          ]),
+          const SizedBox(height: 20),
+          Text(context.tr('adminQuick'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.tonalIcon(onPressed: () => widget.open(5), icon: const Icon(Icons.people_outline), label: Text(context.tr('adminUsers'))),
+            FilledButton.tonalIcon(onPressed: () => widget.open(6), icon: const Icon(Icons.forum_outlined), label: Text(context.tr('messageAsApp'))),
+            FilledButton.tonalIcon(onPressed: () => widget.open(9), icon: const Icon(Icons.notifications_outlined), label: Text(context.tr('adminTools'))),
+            FilledButton.tonalIcon(onPressed: () => widget.open(8), icon: const Icon(Icons.confirmation_number_outlined), label: Text(context.tr('coupons'))),
+            FilledButton.tonalIcon(onPressed: () => _showChannelPost(context), icon: const Icon(Icons.campaign_outlined), label: Text(context.tr('channelPost'))),
+            OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse('https://qetaatak.com'), mode: LaunchMode.externalApplication),
+              icon: const Icon(Icons.open_in_new), label: Text(context.tr('adminOpenSite'))),
+          ]),
+          if (inbox.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Text(context.tr('adminLatestMessages'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            for (final t in inbox.take(6))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(child: Text(('${t['name'] ?? '?'}').characters.first)),
+                title: Text('${t['name'] ?? '—'}', style: TextStyle(fontWeight: ((t['unread'] as num?) ?? 0) > 0 ? FontWeight.w800 : FontWeight.w500)),
+                subtitle: Text('${t['last_from_app'] == true ? '↩ ' : ''}${t['last_body'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminSupportScreen(
+                  userId: '${t['user_id']}', name: t['name'] as String?, phone: t['phone'] as String?))),
+              ),
+          ],
+        ]),
+      );
+    },
+  );
+}

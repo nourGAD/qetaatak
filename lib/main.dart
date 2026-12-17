@@ -13,7 +13,7 @@ import 'errors.dart';
 import 'invites.dart';
 import 'push.dart';
 import 'repo.dart';
-import 'screens/admin_screen.dart';
+import 'screens/admin_gate.dart';
 import 'screens/category_screen.dart';
 import 'screens/listing_screen.dart';
 import 'screens/seller_screen.dart';
@@ -45,13 +45,11 @@ Future<void> main() async {
   Invites.checkReferrer().then((_) => Invites.applyPending()).catchError((_) => null);
   if (kIsWeb) {
     // admin.qetaatak.com opens the admin panel (it checks that the account is an admin).
-    if (Uri.base.host.startsWith('admin.')) {
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        final nav = navigatorKey.currentState;
-        final ctx = navigatorKey.currentContext;
-        if (nav == null || ctx == null) return;
-        if (myId == null && !await requireAuth(ctx)) return;
-        nav.push(MaterialPageRoute(builder: (_) => const AdminScreen()));
+    // admin.qetaatak.com or /admin: the admin dashboard with its own email + password sign-in.
+    if (Uri.base.host.startsWith('admin.') || Uri.base.path == '/admin') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        navigatorKey.currentState?.pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const AdminGate()), (_) => false);
       });
     }
     Invites.capture(Uri.base);
