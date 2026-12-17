@@ -1559,6 +1559,10 @@ const Map<String, Map<String, String>> _strings = {
   'arcade_classic_chess': {'ar': 'شطرنج', 'en': 'Chess'},
   'arcade_classic_chess_desc': {'ar': 'العب ضد الموبايل أو مع صاحبك ♟️', 'en': 'Play the phone or a friend ♟️'},
   'arcade_classic_badge': {'ar': 'كلاسيك', 'en': 'Classic'},
+  'arcade_signup_note': {'ar': 'سجّل دخولك بالإيميل عشان نضيف نتيجتك ونقطك لحسابك، وكمان ليك هدية 🎁', 'en': 'Sign in with your email to add this score and your points to your account, plus a gift 🎁'},
+  'arcade_signup_go': {'ar': 'سجّل وخد هديتك', 'en': 'Sign in and get your gift'},
+  'arcade_signup_skip': {'ar': 'تخطّي وكمّل لعب', 'en': 'Skip and keep playing'},
+  'arcadeScoreSaved': {'ar': 'نتيجتك اتحفظت على حسابك ✅', 'en': 'Your score is saved to your account ✅'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

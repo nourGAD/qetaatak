@@ -46,11 +46,23 @@
     }));
   }
   function showOverlay(title,info,button,fn){
+    $('signup').hidden=true;$('overlay-action').hidden=false;
     $('overlay-title').textContent=t(title);$('overlay-info').textContent=t(info);$('overlay-action').textContent=t(button);$('overlay-action').onclick=fn;$('overlay').hidden=false;
   }
+  // After every result: sign in (email) so the score goes on the account and the gift doors open, or skip and play on.
+  // The app's Games page saves the score after sign-in and opens today's gift when it is still unclaimed.
+  let lastResult=null;
+  function showSignup(score,won){
+    lastResult={score,won};
+    showOverlay(won?'won':'gameover',won?'win_note':'tryagain','restart',restart);
+    $('signup-score').textContent=t('score')+': '+score;
+    $('signup-go').href='/?games=1&save='+encodeURIComponent(id)+'&score='+score;
+    $('overlay-action').hidden=true;$('signup').hidden=false;
+  }
+  $('signup-skip').onclick=()=>restart();
   function finish(score,won=false){
     if(finished)return;finished=true;record(score);metrics();clear();
-    beep(won?880:120,.3,won?'sine':'triangle');showOverlay(won?'won':'gameover',won?'win_note':'tryagain','restart',restart);
+    beep(won?880:120,.3,won?'sine':'triangle');showSignup(Math.max(0,Math.floor(score)),won);
     setStatus(won?'won':'gameover');
   }
   function togglePause(){
@@ -533,7 +545,7 @@
     $('language').textContent=lang==='ar'?'EN':'عربي';$('sound').textContent=t(sound?'sound':'muted');renderCards();renderNav();
     if(game){$('title').textContent=t(definitions[id].title);$('instruction').textContent=t(definitions[id].hint);$('pause').textContent=t(paused?'resume':'pause');renderControls();renderTools();lastStats='';metrics();
       if(paused&&!finished)showOverlay('paused','pause_note','resume',togglePause);
-      if(finished)showOverlay('gameover','tryagain','restart',restart);
+      if(finished&&lastResult)showSignup(lastResult.score,lastResult.won);
     }
   }
   $('language').onclick=()=>{lang=lang==='ar'?'en':'ar';put('lang',lang);translate()};
