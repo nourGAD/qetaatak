@@ -17,3 +17,7 @@ jobs:
           curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @body.json \
             | jq '.[0].report // .'
+          echo "== auth settings (read only)"
+          curl -sS "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            | jq '{mailer_autoconfirm, external_email_enabled, external_google_enabled, disable_signup, password_min_length}'
