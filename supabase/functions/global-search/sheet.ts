@@ -41,6 +41,12 @@ function valid(value:string) {
   } catch { return false; }
 }
 
+// Jumia's jmia.io short links send shoppers to the Jumia app's store listing, not to the product,
+// and on iPhone they end on "Can't reach page". Jumia offers open the product page itself.
+export function offerLink(affiliate:string,product:string) {
+  return new URL(affiliate).hostname==="jmia.io" ? product : affiliate;
+}
+
 export function offers(rows:string[][],now:number) {
   const [header,...data]=rows;
   if (!header || header.slice(0,13).join("|")!=="Date|Product Name|Category|Sale Price|Original Price|Discount|Affiliate URL|Product URL|Offer Type|Country|Image URL|Expiry Date|Store") throw Error("Offers header");
@@ -59,7 +65,7 @@ export function offers(rows:string[][],now:number) {
     if(seen.has(key)||links.has(affiliate)){ rejected++; continue; }
     seen.add(key); links.add(affiliate);
     result.push({flash_sale:kind.trim().toLowerCase()==="flash sale",source:store.slice(0,80),title:title.replace(/\s+/g," ").slice(0,180),price,original_price:old,
-      currency:currencies[cc],product_url:affiliate,image_url:valid(image)?image:null,
+      currency:currencies[cc],product_url:offerLink(affiliate,product),image_url:valid(image)?image:null,
       expires_at:new Date(until).toISOString(),verified_until:new Date(Math.min(until,now+86400000)).toISOString(),
       updated_at:new Date(now).toISOString()});
   }
