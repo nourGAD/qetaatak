@@ -50,8 +50,10 @@ function jumiaDeeplink(): string {
   catch { return ""; } // tests run without env access
 }
 export function offerLink(affiliate:string,product:string,deeplink=jumiaDeeplink()) {
-  if (new URL(affiliate).hostname!=="jmia.io") return affiliate;
-  return deeplink.includes("{url}") ? deeplink.replace("{url}", encodeURIComponent(product)) : product;
+  // The sheet's affiliate links (jmia.io included) open the product with our commission: always use them,
+  // unless a JUMIA_DEEPLINK template is set on purpose.
+  if (new URL(affiliate).hostname==="jmia.io" && deeplink.includes("{url}")) return deeplink.replace("{url}", encodeURIComponent(product));
+  return affiliate;
 }
 
 export function offers(rows:string[][],now:number) {
