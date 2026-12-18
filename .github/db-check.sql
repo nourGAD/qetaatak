@@ -1,5 +1,23 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'sizes', json_build_object('db_mb', pg_database_size(current_database())/1048576,
+     'storage_mb', (select coalesce(sum((metadata->>'size')::bigint),0)/1048576 from storage.objects),
+     'storage_files', (select count(*) from storage.objects)),
+  'totals', json_build_object(
+     'users', (select count(*) from public.profiles),
+     'users_7d', (select count(*) from public.profiles where created_at > now() - interval '7 days'),
+     'active_7d', (select count(*) from public.profiles where last_seen_at > now() - interval '7 days'),
+     'devices', (select count(*) from public.device_tokens),
+     'listings_live', (select count(*) from public.listings where status in ('active','reserved')),
+     'listings_all', (select count(*) from public.listings),
+     'stores', (select count(*) from public.profiles where is_store),
+     'store_requests', (select count(*) from public.store_requests),
+     'coupons_live', (select count(*) from public.coupons where active and (expires_at is null or expires_at > now())),
+     'store_products', (select count(*) from public.external_products),
+     'messages', (select count(*) from public.messages),
+     'searches_30d', (select coalesce(sum(n),0) from public.search_terms where day > current_date - 30),
+     'installs', (select count(*) from public.app_devices),
+     'first_user', (select min(created_at)::date from public.profiles)),
   'sheet_source', (select row_to_json(a) from public.auto_deal_sources a where id = 'offers_sheet'),
   'sheet_rows', (select json_agg(x) from (select source, currency, count(*) n,
                   count(*) filter (where expires_at > now()) live, max(updated_at) last

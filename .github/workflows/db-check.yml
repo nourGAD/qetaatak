@@ -21,3 +21,6 @@ jobs:
           curl -sS "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             | jq '{mailer_autoconfirm, external_email_enabled, external_google_enabled, disable_signup, password_min_length}'
+          echo "== plan (read only)"
+          ORG=$(curl -sS "https://api.supabase.com/v1/projects/$PROJECT_REF" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.organization_id')
+          curl -sS "https://api.supabase.com/v1/organizations/$ORG" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq '{plan, opt_in_tags}'
