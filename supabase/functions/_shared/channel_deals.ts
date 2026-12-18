@@ -109,7 +109,8 @@ export function channelScore(c: ChannelCoupon): number {
   const t = c.title;
   const pct = Number(t.match(/(\d{1,3})\s*[%٪]/)?.[1] ?? 0);
   const money = Number(t.replace(/,/g, "").match(/(\d{2,5})\s*(ج\.?م|جنيه|EGP|SAR|ريال|AED|درهم|\$|USD)/i)?.[1] ?? 0);
-  const bonus = (/مجان|free (delivery|shipping)/i.test(t) ? 8 : 0) + (/أول طلب|first order|new (user|customer)/i.test(t) ? 5 : 0);
+  const bonus = (/مجان|free (delivery|shipping)/i.test(t) ? 8 : 0) + (/أول طلب|first order|new (user|customer)/i.test(t) ? 5 : 0)
+    + (/حصري|exclusive|QATATAK|QETAATAK/i.test(`${t} ${c.code ?? ""}`) ? 100 : 0); // our own codes always lead
   return pct + Math.min(money / 20, 40) + bonus;
 }
 
