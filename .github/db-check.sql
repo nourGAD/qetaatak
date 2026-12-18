@@ -1,5 +1,10 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'sheet_source', (select row_to_json(a) from public.auto_deal_sources a where id = 'offers_sheet'),
+  'sheet_rows', (select json_agg(x) from (select source, currency, count(*) n,
+                  count(*) filter (where expires_at > now()) live, max(updated_at) last
+                  from public.external_products where provider = 'auto-deals:offers_sheet'
+                  group by 1, 2 order by 3 desc) x),
   'channel_post', (select json_build_object('day', day, 'chars', length(text_ar)) from public.channel_posts order by day desc limit 1),
   'channel_send', (select left(content::text, 300) from net._http_response
                     where created > now() - interval '20 hours' and content::text like '%"posted"%' order by id desc limit 1),
