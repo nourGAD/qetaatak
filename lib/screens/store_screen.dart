@@ -1,6 +1,6 @@
 import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../config.dart';
 import '../l10n/strings.dart';
