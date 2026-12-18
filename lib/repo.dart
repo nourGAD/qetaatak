@@ -645,8 +645,9 @@ class Repo {
       db.from('user_reports').insert({'reported_id': userId, 'reason': reason});
 
   // ---------- Store packages ----------
-  static Future<void> requestStore(String storeName, int months) =>
-      db.from('store_requests').insert({'store_name': storeName.trim(), 'months': months});
+  static Future<void> requestStore(String storeName, int months, {String? phone, Map<String, String>? answers}) =>
+      db.from('store_requests').insert({'store_name': storeName.trim(), 'months': months,
+        if (phone != null) 'phone': phone.trim(), if (answers != null) 'answers': answers});
 
   static Future<String?> pendingStoreRequest() async {
     if (myId == null) return null;
@@ -1259,11 +1260,17 @@ class Repo {
   }
 
   /// Offers from Waffarha / supermarkets (saved results; live=true searches again, max once every 3 days).
-  static Future<List<ExternalProduct>> storeDeals(String query, {bool live = false}) async {
+  static Future<List<ExternalProduct>> storeDeals(String query, {bool live = false}) async =>
+      (await storeDealsSplit(query, live: live)).$1;
+
+  /// Store offers for the visitor's country, and the offers sheet's deals for other countries.
+  static Future<(List<ExternalProduct>, List<ExternalProduct>)> storeDealsSplit(String query, {bool live = false}) async {
     final res = await db.functions
         .invoke('global-search', body: {'q': query, 'kind': 'deals', 'country': await couponCountry(), 'live': live, 'device': Analytics.deviceId});
     final data = (res.data as Map).cast<String, dynamic>();
-    return ((data['products'] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
+    List<ExternalProduct> read(String k) =>
+        ((data[k] as List?) ?? const []).cast<Map<String, dynamic>>().map(ExternalProduct.fromMap).toList();
+    return (read('products'), read('others'));
   }
 
   /// Saved store items at or under [max] pounds, from every section (no paid search).

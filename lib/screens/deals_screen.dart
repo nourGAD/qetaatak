@@ -471,8 +471,8 @@ class _StoreDealsState extends State<_StoreDeals> {
   }
   final _q = TextEditingController();
   String? _store;
-  List<ExternalProduct> _items = const [];
-  bool _loading = true;
+  List<ExternalProduct> _items = const [], _abroad = const [];
+  bool _loading = true, _showAbroad = false;
 
   static const _quick = ['dq_offers', 'dq_supermarket', 'dq_restaurants', 'dq_gym', 'dq_salon', 'dq_travel'];
 
@@ -496,8 +496,9 @@ class _StoreDealsState extends State<_StoreDeals> {
     final q = _q.text.trim().isEmpty ? context.tr('dq_offers') : _q.text.trim();
     try {
       // Saved offers are free; the sites are asked only when the person taps refresh.
-      final list = await Repo.storeDeals(q, live: live);
+      final (list, abroad) = await Repo.storeDealsSplit(q, live: live);
       if (!mounted) return;
+      _abroad = abroad;
       _expiry?.cancel();
       final times = list.map((p)=>p.dealExpiry).whereType<DateTime>().where((d)=>d.isAfter(DateTime.now())).toList()..sort();
       if (times.isNotEmpty) {
@@ -513,7 +514,8 @@ class _StoreDealsState extends State<_StoreDeals> {
 
   @override
   Widget build(BuildContext context) {
-    final shown = _items.where((p) => !p.expired && (_store == null || p.source.toLowerCase() == _store!.toLowerCase())).toList();
+    final shown = (_showAbroad ? _abroad : _items)
+        .where((p) => !p.expired && (_store == null || p.source.toLowerCase() == _store!.toLowerCase())).toList();
     return RefreshIndicator(
         onRefresh: () => _load(),
         child: ListView(padding: const EdgeInsets.all(12), children: [
@@ -556,6 +558,15 @@ class _StoreDealsState extends State<_StoreDeals> {
             ),
           ),
           const SizedBox(height: 6),
+          if (_abroad.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: SizedBox(width: double.infinity,
+            child: SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: false, icon: const Icon(Icons.home_outlined, size: 18), label: Text('${context.tr('dealsYourCountry')} (${_items.length})')),
+                ButtonSegment(value: true, icon: const Icon(Icons.public, size: 18), label: Text('${context.tr('couponsOther')} (${_abroad.length})')),
+              ],
+              selected: {_showAbroad}, showSelectedIcon: false,
+              onSelectionChanged: (v) => setState(() => _showAbroad = v.first),
+            ))),
           Text(context.tr('autoDealAffiliateNotice'), style: Theme.of(context).textTheme.bodySmall),
           Text(context.tr('dealsFrom'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),

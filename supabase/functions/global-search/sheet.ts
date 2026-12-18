@@ -2,7 +2,9 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const source = "offers_sheet";
 const url = "https://docs.google.com/spreadsheets/d/1HKfPZurFdPbCB2lggznB8pKmPnSii1YfPkGxP0VvezA/export?format=csv&gid=88533062";
-export const currencies: Record<string,string> = { EG:"EGP", SA:"SAR", AE:"AED", US:"USD", GB:"GBP", KW:"KWD", QA:"QAR", JO:"JOD" };
+export const currencies: Record<string,string> = { EG:"EGP", SA:"SAR", AE:"AED", US:"USD", GB:"GBP", KW:"KWD", QA:"QAR", JO:"JOD",
+  BH:"BHD", OM:"OMR", MA:"MAD", TN:"TND", DZ:"DZD", IQ:"IQD", LB:"USD", TR:"TRY", DE:"EUR", FR:"EUR", IT:"EUR", ES:"EUR", NL:"EUR",
+  IN:"INR", PK:"PKR", CA:"CAD", AU:"AUD" };
 export function csv(input: string) {
   const rows: string[][] = [];
   let row: string[] = [], field = "", quoted = false;
@@ -61,6 +63,9 @@ export function offers(rows:string[][],now:number) {
   if (!header || header.slice(0,13).join("|")!=="Date|Product Name|Category|Sale Price|Original Price|Discount|Affiliate URL|Product URL|Offer Type|Country|Image URL|Expiry Date|Store") throw Error("Offers header");
   const seen=new Set<string>(), links=new Set<string>();
   let rejected=0;
+  // Why rows were skipped, by store: shown in the admin's auto-deals tab and db-check.
+  const reasons:Record<string,Record<string,number>>={};
+  const skip=(store:string,why:string)=>{ rejected++; const s=(store||"?").slice(0,30); (reasons[s]??={})[why]=(reasons[s][why]??0)+1; };
   const result=[];
   for(const row of data) {
     if(!row.some(Boolean)) continue;
@@ -68,10 +73,14 @@ export function offers(rows:string[][],now:number) {
     const price=Number(sale?.replaceAll(",","")), old=Number(original?.replaceAll(",",""));
     const until=expiry(end), cc=country?.toUpperCase();
     const start=expiry(date+" 00:00");
-    if(!store || !title || title.length<4 || !Object.hasOwn(currencies,cc) || !valid(product) || !valid(affiliate) ||
-       !(start<=now && until>now && price>0 && old>price && old<1e10)) { rejected++; continue; }
+    if(!store || !title || title.length<4) { skip(store,"missing store or name"); continue; }
+    if(!Object.hasOwn(currencies,cc)) { skip(store,`country ${cc||"empty"}`); continue; }
+    if(!valid(product) || !valid(affiliate)) { skip(store,"bad link"); continue; }
+    if(!(price>0 && old>price && old<1e10)) { skip(store,"prices (sale must be below original)"); continue; }
+    if(!(start<=now)) { skip(store,"starts later"); continue; }
+    if(!(until>now)) { skip(store,"expired or bad expiry date"); continue; }
     const key=cc+":"+new URL(product).origin+new URL(product).pathname+new URL(product).search;
-    if(seen.has(key)||links.has(affiliate)){ rejected++; continue; }
+    if(seen.has(key)||links.has(affiliate)){ skip(store,"duplicate"); continue; }
     seen.add(key); links.add(affiliate);
     result.push({flash_sale:kind.trim().toLowerCase()==="flash sale",source:store.slice(0,80),title:title.replace(/\s+/g," ").slice(0,180),price,original_price:old,
       currency:currencies[cc],product_url:offerLink(affiliate,product),image_url:valid(image)?image:null,
@@ -79,7 +88,7 @@ export function offers(rows:string[][],now:number) {
       updated_at:new Date(now).toISOString()});
   }
   if(!result.length && rejected && data.some(r=>r.some(Boolean)&&!(expiry(r[11])<=now))) throw Error("Invalid data");
-  return {result,rejected};
+  return {result,rejected,reasons};
 }
 
 export async function refreshSheet(db:SupabaseClient) {
@@ -87,7 +96,7 @@ export async function refreshSheet(db:SupabaseClient) {
   const {data,error}=await table().upsert({id:source,name:"Google Sheets · Offers",configured:true},{onConflict:"id"}).select("enabled").single();
   if(error || !data) throw Error("Sheet registration");
   if(!data.enabled) return {status:"disabled"};
-  const report={last_run:new Date().toISOString(),last_status:"error",accepted:0,rejected:0};
+  const report:Record<string,unknown>={last_run:new Date().toISOString(),last_status:"error",accepted:0,rejected:0};
   try {
     const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
     if(!response.ok || !response.body || response.headers.get("content-type")?.includes("text/html")) throw Error("Sheet unavailable");
@@ -97,10 +106,10 @@ export async function refreshSheet(db:SupabaseClient) {
       text+=decoder.decode(chunk,{stream:true});
       if(text.length>2000000) throw Error("Oversize");
     }
-    const {result,rejected}=offers(csv(text+decoder.decode()),Date.now());
+    const {result,rejected,reasons}=offers(csv(text+decoder.decode()),Date.now());
     const write=await db.rpc("refresh_sheet_snapshot",{p_offers:result});
     if(write.error) throw Error("Sheet write");
-    Object.assign(report,{last_status:"ok",accepted:result.length,rejected});
+    Object.assign(report,{last_status:"ok",accepted:result.length,rejected,last_reasons:reasons});
   } catch { console.error("Offers sheet import failed; check access, header, dates and database"); }
   const update=await table().update(report).eq("id",source);
   if(update.error) throw Error("Sheet report");

@@ -1045,7 +1045,18 @@ async function searchDeals(q: string, wantLive: boolean, force = false, country 
     imported = result.data;
   }
   const list = [...(imported ?? []), ...(data ?? [])];
-  return { products: cleanOffers(uniqueLinks(list.filter(p => safeExternalUrl(p.product_url)))).slice(0, 60).map((p) => ({ ...p, product_url: p.provider==="auto-deals:offers_sheet" ? p.product_url : withAffiliate(p.product_url) })), limited: allowed === "limit" };
+  // The sheet's offers for other countries: shown under "Other countries".
+  let others: typeof data = [];
+  if (enabled.includes("auto-deals:offers_sheet")) {
+    let req = supabase.from("external_products").select("*").eq("provider", "auto-deals:offers_sheet")
+      .neq("currency", currencies[country] ?? "NONE").gt("expires_at", now).gt("verified_until", now)
+      .order("updated_at", { ascending: false }).limit(60);
+    if (!generic) req = req.ilike("title", `%${safe}%`);
+    const r = await req;
+    if (!r.error) others = r.data ?? [];
+  }
+  return { products: cleanOffers(uniqueLinks(list.filter(p => safeExternalUrl(p.product_url)))).slice(0, 60).map((p) => ({ ...p, product_url: p.provider==="auto-deals:offers_sheet" ? p.product_url : withAffiliate(p.product_url) })),
+    others: (others ?? []).filter(p => safeExternalUrl(p.product_url)), limited: allowed === "limit" };
 }
 
 /** Offers list: no "Untitled" / empty titles, and one card per title (same offer from several pages). */

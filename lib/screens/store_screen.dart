@@ -8,6 +8,8 @@ import '../models.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'contact_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Store packages: request a subscription, or edit the store's name and bio when active.
 class StoreScreen extends StatefulWidget {
@@ -46,12 +48,29 @@ class _StoreScreenState extends State<StoreScreen> {
       showSnack(context, context.tr('storeNameRequired'));
       return;
     }
+    // A few easy questions first; the answers go with the request and to the coordinator on WhatsApp.
+    final answers = await showModalBottomSheet<Map<String, String>>(
+      context: context, isScrollControlled: true, showDragHandle: true,
+      builder: (_) => _StoreQuestions(storeName: _name.text.trim(), months: _months));
+    if (answers == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      await Repo.requestStore(_name.text, _months);
+      await Repo.requestStore(_name.text, _months, phone: answers['phone'], answers: answers);
       if (!mounted) return;
       setState(() => _pending = true);
       showSnack(context, context.tr('storeRequested'));
+      final msg = [
+        context.tr('storeWaIntro'),
+        '${context.tr('storeName')}: ${_name.text.trim()}',
+        '${context.tr('storeQPhone')}: ${answers['phone']}',
+        '${context.tr('storeQType')}: ${answers['type']}',
+        '${context.tr('storeQSells')}: ${answers['sells']}',
+        '${context.tr('storeQCity')}: ${answers['city']}',
+        '${context.tr('storeQCount')}: ${answers['count']}',
+        if ((answers['link'] ?? '').isNotEmpty) '${context.tr('storeQLink')}: ${answers['link']}',
+        '${context.tr('storeQMonths')}: $_months',
+      ].join('\n');
+      await launchUrl(Uri.https('wa.me', '/${Contacts.support}', {'text': msg}), mode: LaunchMode.externalApplication);
     } catch (_) {
       if (mounted) showSnack(context, context.tr('error'));
     } finally {
@@ -202,5 +221,79 @@ class _StoreScreenState extends State<StoreScreen> {
         ),
       ]),
     ).webFrame(maxWidth: 1160);
+  }
+}
+
+/// The questions asked before a store request; returns the answers (or null if closed).
+class _StoreQuestions extends StatefulWidget {
+  final String storeName;
+  final int months;
+  const _StoreQuestions({required this.storeName, required this.months});
+  @override
+  State<_StoreQuestions> createState() => _StoreQuestionsState();
+}
+
+class _StoreQuestionsState extends State<_StoreQuestions> {
+  final _phone = TextEditingController(), _sells = TextEditingController(),
+      _city = TextEditingController(), _link = TextEditingController();
+  String? _type, _count;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final c in [_phone, _sells, _city, _link]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _send() {
+    final digits = westernDigits(_phone.text).replaceAll(RegExp(r'[^0-9+]'), '');
+    if (digits.replaceAll('+', '').length < 10) return setState(() => _error = context.tr('storeQPhoneBad'));
+    if (_type == null || _sells.text.trim().length < 2 || _city.text.trim().length < 2 || _count == null) {
+      return setState(() => _error = context.tr('storeQFillAll'));
+    }
+    Navigator.pop(context, {
+      'phone': digits, 'type': context.tr(_type!), 'sells': _sells.text.trim(),
+      'city': _city.text.trim(), 'count': context.tr(_count!), 'link': _link.text.trim(),
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chips(List<String> keys, String? value, ValueChanged<String> pick) => Wrap(spacing: 8, runSpacing: 6, children: [
+      for (final k in keys) ChoiceChip(label: Text(context.tr(k)), selected: value == k, onSelected: (_) => setState(() => pick(k))),
+    ]);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(context.tr('storeQTitle'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        Text(context.tr('storeQSub'), style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 12),
+        TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr,
+          decoration: InputDecoration(labelText: context.tr('storeQPhone'), hintText: '01xxxxxxxxx', prefixIcon: const Icon(Icons.phone))),
+        const SizedBox(height: 12),
+        Text(context.tr('storeQType'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        chips(['storeTypeShop', 'storeTypeCompany', 'storeTypeOnline', 'storeTypeService', 'storeTypeOther'], _type, (k) => _type = k),
+        const SizedBox(height: 12),
+        TextField(controller: _sells, decoration: InputDecoration(labelText: context.tr('storeQSells'), hintText: context.tr('storeQSellsHint'))),
+        const SizedBox(height: 12),
+        TextField(controller: _city, decoration: InputDecoration(labelText: context.tr('storeQCity'))),
+        const SizedBox(height: 12),
+        Text(context.tr('storeQCount'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        chips(['storeCountFew', 'storeCountSome', 'storeCountMany'], _count, (k) => _count = k),
+        const SizedBox(height: 12),
+        TextField(controller: _link, keyboardType: TextInputType.url, textDirection: TextDirection.ltr,
+          decoration: InputDecoration(labelText: context.tr('storeQLink'), hintText: 'facebook.com/…')),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 10),
+          child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600))),
+        const SizedBox(height: 14),
+        FilledButton.icon(onPressed: _send, icon: const Icon(Icons.send), label: Text(context.tr('storeQSend'))),
+        const SizedBox(height: 6),
+        Text(context.tr('storeQWaNote'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+      ])),
+    );
   }
 }
