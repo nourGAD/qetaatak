@@ -34,7 +34,7 @@ void main() {
     await tester.tap(find.text('خدمات البرمجة وأعمالنا'));
     await tester.pumpAndSettle();
     expect(find.byType(DevelopmentServicesScreen), findsOneWidget);
-    expect(find.text('م. نور جاد — المطور'), findsOneWidget);
+    expect(find.text('م. نور جاد — المطوّر ومنسّق المشروع'), findsOneWidget);
     expect(find.text('م. عبدالرحمن — منسق المشاريع'), findsOneWidget);
     expect(find.text('+20 104 005 6434'), findsOneWidget);
     expect(find.text('+20 109 996 7350'), findsOneWidget);
