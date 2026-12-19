@@ -16,7 +16,7 @@ dependencies:
   google_sign_in: ^6.2.1
   image_picker: ^1.1.2
   cross_file: ^0.3.4
-  record: ^5.2.0
+  record: ^6.0.0
   just_audio: ^0.9.42
   path_provider: ^2.1.4
   cached_network_image: ^3.4.1
