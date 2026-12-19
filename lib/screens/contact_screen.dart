@@ -38,20 +38,28 @@ class ContactScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final support = _Card(
-      color: const Color(0xFF147D52), icon: Icons.support_agent,
-      title: context.tr('contactSupport'), name: context.tr('supportName'),
-      subtitle: context.tr('contactSupportSub'), number: Contacts.pretty(Contacts.support),
-      buttons: [
-        _Btn(context.tr('ctAds'), () => Contacts.whatsapp(Contacts.support, context.tr('waAds'))),
-        _Btn(context.tr('ctAdmin'), () => Contacts.whatsapp(Contacts.support, context.tr('waAdmin'))),
-        _Btn(context.tr('ctHelp'), () => Contacts.whatsapp(Contacts.support, context.tr('waHelp'))),
+      color: const Color(0xFF0F8F5F), icon: Icons.support_agent,
+      title: context.tr('commercialTitle'),
+      titleEn: context.isAr ? 'Commercial Director' : null,
+      name: context.tr('supportName'),
+      subtitle: context.tr('commercialSub'), number: Contacts.pretty(Contacts.support),
+      main: _Btn(context.tr('contactManagementBtn'), () => Contacts.whatsapp(Contacts.support, context.tr('waManagement'))),
+      chips: [
+        _Btn(context.tr('ctAdvertising'), () => Contacts.whatsapp(Contacts.support, context.tr('waAds'))),
+        _Btn(context.tr('ctMarketing'), () => Contacts.whatsapp(Contacts.support, context.tr('waMarketing'))),
+        _Btn(context.tr('ctPartnerships'), () => Contacts.whatsapp(Contacts.support, context.tr('waPartnerships'))),
       ],
     );
     final developer = _Card(
-      color: const Color(0xFF315BA3), icon: Icons.code,
-      title: context.tr('contactDeveloper'), name: context.tr('developerName'),
-      number: Contacts.pretty(Contacts.developer),
-      buttons: [_Btn(context.tr('ctCoordinator'), () => Contacts.whatsapp(Contacts.developer, context.tr('waDev')))],
+      color: const Color(0xFF2D5BD0), icon: Icons.code,
+      title: context.tr('founderTitle'), name: context.tr('developerName'),
+      subtitle: context.tr('founderSub'), number: Contacts.pretty(Contacts.developer),
+      main: _Btn(context.tr('contactFounder'), () => Contacts.whatsapp(Contacts.developer, context.tr('waDev'))),
+      chips: [
+        _Btn(context.tr('ctManagement'), () => Contacts.whatsapp(Contacts.developer, context.tr('waManagement'))),
+        _Btn(context.tr('ctDevelopment'), () => Contacts.whatsapp(Contacts.developer, context.tr('waDevelopment'))),
+        _Btn(context.tr('ctSuggestions'), () => Contacts.whatsapp(Contacts.developer, context.tr('waSuggestions'))),
+      ],
     );
     Widget panel(Widget child) => Material(
       color: scheme.surfaceContainer,
@@ -80,8 +88,8 @@ class ContactScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (wide) IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: support), const SizedBox(width: 14), Expanded(child: developer),
-          ])) else ...[support, const SizedBox(height: 12), developer],
+            Expanded(child: developer), const SizedBox(width: 14), Expanded(child: support),
+          ])) else ...[developer, const SizedBox(height: 12), support],
           const SizedBox(height: 16),
           panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(context.tr('followUs'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
@@ -154,57 +162,101 @@ class _Card extends StatelessWidget {
   final Color color;
   final IconData icon;
   final String title, name, number;
-  final String? subtitle;
-  final List<_Btn> buttons;
+  final String? titleEn, subtitle;
+  final _Btn main;
+  final List<_Btn> chips;
   const _Card({
     required this.color,
     required this.icon,
     required this.title,
+    this.titleEn,
     required this.name,
     this.subtitle,
     required this.number,
-    required this.buttons,
+    required this.main,
+    required this.chips,
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: color.withValues(alpha: 0.35), width: 1.5),
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tint = Color.alphaBlend(color.withValues(alpha: dark ? 0.14 : 0.06), Theme.of(context).colorScheme.surface);
+    return Container(
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.30), width: 1.2),
+        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.10), blurRadius: 14, offset: const Offset(0, 4))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          height: 5,
+          decoration: BoxDecoration(gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.45)])),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            CircleAvatar(backgroundColor: color, child: Icon(icon, color: Colors.white)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                // Name on its own line, the description on the next line.
-                Text(name, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 14)),
-                if (subtitle != null)
-                  Text(subtitle!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.4)),
-              ]),
-            ),
-          ]),
-          const SizedBox(height: 10),
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(number, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
-          ),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final b in buttons)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white, minimumSize: const Size(0, 40)),
-                onPressed: b.onTap,
-                icon: const Icon(Icons.chat, size: 18),
-                label: Text(b.label),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              CircleAvatar(radius: 26, backgroundColor: color, child: Icon(icon, color: Colors.white, size: 26)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(titleEn == null ? title : '$title |',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19, color: dark ? Colors.white : color.darken())),
+                  if (titleEn != null)
+                    Text(titleEn!, textDirection: TextDirection.ltr,
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: dark ? Colors.white : color.darken())),
+                  const SizedBox(height: 4),
+                  Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  if (subtitle != null)
+                    Text(subtitle!,
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.5)),
+                ]),
               ),
+            ]),
+            const SizedBox(height: 16),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Align(
+                alignment: Directionality.of(context) == TextDirection.rtl ? Alignment.centerRight : Alignment.centerLeft,
+                child: Text(number, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: color,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+              onPressed: main.onTap,
+              icon: const Icon(Icons.chat, size: 20),
+              label: Text(main.label),
+            ),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in chips)
+                ActionChip(
+                  label: Text(c.label),
+                  onPressed: c.onTap,
+                  backgroundColor: color.withValues(alpha: dark ? 0.25 : 0.10),
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
+                  labelStyle: TextStyle(color: dark ? Colors.white : color.darken(), fontWeight: FontWeight.w600),
+                ),
+            ]),
           ]),
-        ]),
-      );
+        ),
+      ]),
+    );
+  }
+}
+
+extension on Color {
+  Color darken() => Color.alphaBlend(Colors.black.withValues(alpha: 0.30), this);
 }
 
 /// Facebook, website and YouTube buttons.
