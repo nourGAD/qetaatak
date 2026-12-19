@@ -1629,7 +1629,7 @@ const Map<String, Map<String, String>> _strings = {
   'ctSuggestions': {'ar': 'المقترحات والدعم', 'en': 'Suggestions & support'},
   'commercialTitle': {'ar': 'مدير الشؤون التجارية', 'en': 'Commercial Director'},
   'commercialSub': {'ar': 'إدارة الإعلانات والشراكات التجارية وخدمة العملاء', 'en': 'Ads, business partnerships and customer service'},
-  'contactManagementBtn': {'ar': 'تواصل مع الإدارة', 'en': 'Contact management'},
+  'contactManagementBtn': {'ar': 'تواصل مع الشؤون التجارية', 'en': 'Contact the commercial team'},
   'ctAdvertising': {'ar': 'الإعلانات', 'en': 'Advertising'},
   'ctMarketing': {'ar': 'التسويق', 'en': 'Marketing'},
   'ctPartnerships': {'ar': 'الشراكات', 'en': 'Partnerships'},

@@ -88,7 +88,7 @@ class ContactScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (wide) IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: developer), const SizedBox(width: 14), Expanded(child: support),
+            Expanded(child: developer.filled()), const SizedBox(width: 14), Expanded(child: support.filled()),
           ])) else ...[developer, const SizedBox(height: 12), support],
           const SizedBox(height: 16),
           panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -165,7 +165,9 @@ class _Card extends StatelessWidget {
   final String? titleEn, subtitle;
   final _Btn main;
   final List<_Btn> chips;
+  final bool fill;
   const _Card({
+    this.fill = false,
     required this.color,
     required this.icon,
     required this.title,
@@ -189,14 +191,14 @@ class _Card extends StatelessWidget {
         boxShadow: [BoxShadow(color: color.withValues(alpha: 0.10), blurRadius: 14, offset: const Offset(0, 4))],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min, children: [
         Container(
           height: 5,
           decoration: BoxDecoration(gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.45)])),
         ),
-        Padding(
+        _expand(Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               CircleAvatar(radius: 26, backgroundColor: color, child: Icon(icon, color: Colors.white, size: 26)),
               const SizedBox(width: 14),
@@ -215,7 +217,8 @@ class _Card extends StatelessWidget {
                 ]),
               ),
             ]),
-            const SizedBox(height: 16),
+            if (fill) const Spacer() else const SizedBox(height: 16),
+            if (fill) const SizedBox(height: 16),
             Directionality(
               textDirection: TextDirection.ltr,
               child: Align(
@@ -249,10 +252,17 @@ class _Card extends StatelessWidget {
                 ),
             ]),
           ]),
-        ),
+        )),
       ]),
     );
   }
+
+  _Card filled() => _Card(
+        fill: true, color: color, icon: icon, title: title, titleEn: titleEn, name: name,
+        subtitle: subtitle, number: number, main: main, chips: chips,
+      );
+
+  Widget _expand(Widget w) => fill ? Expanded(child: w) : w;
 }
 
 extension on Color {
