@@ -38,7 +38,7 @@ export async function refreshAdmitadCoupons(db: any) {
   const tokenRes = await fetch("https://api.admitad.com/token/", {
     method: "POST",
     headers: { Authorization: "Basic " + btoa(`${id}:${secret}`), "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "client_credentials", client_id: id, scope: "coupons coupons_for_website websites" }),
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: id, scope: "coupons coupons_for_website websites advcampaigns_for_website" }),
     signal: AbortSignal.timeout(10000),
   });
   if (!tokenRes.ok) return { admitad: `token ${tokenRes.status}` };
@@ -77,7 +77,25 @@ export async function refreshAdmitadCoupons(db: any) {
   if (!complete) return { admitad: "page limit reached; previous offers retained" };
   const { data, error } = await db.rpc("replace_source_coupons", { p_source: "admitad", p_rows: rows });
   if (error) return { admitad: "save failed: " + error.message };
-  return { admitad: "ok", coupons: rows.length, saved: data };
+  return { admitad: "ok", coupons: rows.length, saved: data, programs: await admitadPrograms(token, site) };
+}
+
+/** Which programs we joined (names and status only), for the health report. */
+async function admitadPrograms(token: string, site: string) {
+  try {
+    const r = await fetch(`https://api.admitad.com/advcampaigns/website/${encodeURIComponent(site)}/?limit=500`, {
+      headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000),
+    });
+    if (!r.ok) return `programs ${r.status}`;
+    // deno-lint-ignore no-explicit-any
+    const list = ((await r.json())?.results ?? []) as any[];
+    const by: Record<string, string[]> = {};
+    for (const c of list) {
+      const st = String(c?.connection_status ?? "unknown");
+      (by[st] ??= []).push(String(c?.name ?? c?.id).slice(0, 40));
+    }
+    return Object.fromEntries(Object.entries(by).map(([k, v]) => [k, { n: v.length, names: v.slice(0, 60) }]));
+  } catch (_) { return "programs error"; }
 }
 
 /** Worldwide programs often carry country-only codes ("US New User Code", "UK only"):
