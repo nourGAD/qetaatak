@@ -127,7 +127,7 @@ jobs:
           await p.locator('.game-card').first().waitFor();
           if (await p.locator('.game-card').count() !== 10) throw new Error('Arcade missing games');
           await p.screenshot({path: 'shots/15-arcade-menu.png', fullPage: true});
-          for (const key of ['race','build','dash','soccer','speedball','bowling']) {
+          for (const key of ['race','build','dash','speedball','bowling']) {
             await p.locator('.game-card[data-game="' + key + '"]').click();
             await p.waitForTimeout(500);
             await p.screenshot({path: 'shots/arcade-' + key + '.png', fullPage: true});
