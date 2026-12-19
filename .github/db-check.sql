@@ -1,5 +1,6 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'outreach', (select json_agg(json_build_object('email', email, 'status', status, 'sent', sent_at)) from public.partner_outreach),
   'zahra', (select json_agg(json_build_object('id', p.id, 'name', p.name, 'created', p.created_at, 'seen', p.last_seen_at,
       'is_store', p.is_store, 'store_until', p.store_until, 'verified', p.verified, 'pts', private.points_of(p.id),
       'claims', (select json_agg(json_build_object('r', c.reward, 'at', c.created_at)) from public.reward_claims c where c.user_id = p.id),
