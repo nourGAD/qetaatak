@@ -67,7 +67,7 @@ void main() {
       if (width > 700) {
         expect((tester.getCenter(support).dy - tester.getCenter(developer).dy).abs(), lessThan(100));
       } else {
-        expect(tester.getCenter(developer).dy, greaterThan(tester.getCenter(support).dy));
+        expect(tester.getCenter(support).dy, greaterThan(tester.getCenter(developer).dy));
       }
       expect(tester.takeException(), isNull);
     }
