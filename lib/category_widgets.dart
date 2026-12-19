@@ -157,6 +157,8 @@ IconData categoryIcon(Category c) {
     'apps' => Icons.apps_rounded,
     'windows' => Icons.desktop_windows_outlined,
     'shield' => Icons.shield_outlined,
+    'fire' => Icons.local_fire_department_outlined,
+    'alarm' => Icons.notifications_active_outlined,
     'design' => Icons.design_services_outlined,
     'event' => Icons.celebration_outlined,
     'pets' => Icons.pets,
