@@ -1,5 +1,14 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'zahra', (select json_agg(json_build_object('id', p.id, 'name', p.name, 'created', p.created_at, 'seen', p.last_seen_at,
+      'is_store', p.is_store, 'store_until', p.store_until, 'verified', p.verified, 'pts', private.points_of(p.id),
+      'claims', (select json_agg(json_build_object('r', c.reward, 'at', c.created_at)) from public.reward_claims c where c.user_id = p.id),
+      'store_req', (select json_agg(json_build_object('at', r.created_at, 'status', r.status, 'trial', r.trial_given)) from public.store_requests r where r.user_id = p.id),
+      'listings', (select json_agg(json_build_object('t', l.title, 'st', l.status, 'at', l.created_at)) from public.listings l where l.seller_id = p.id),
+      'invitees', (select json_agg(json_build_object('name', q.name, 'created', q.created_at, 'seen', q.last_seen_at,
+           'listings', (select count(*) from public.listings l2 where l2.seller_id = q.id)))
+         from public.profile_private pp join public.profiles q on q.id = pp.user_id where pp.referred_by = p.id)))
+    from public.profiles p where p.name ilike '%الزهر%'),
   'sizes', json_build_object('db_mb', pg_database_size(current_database())/1048576,
      'storage_mb', (select coalesce(sum((metadata->>'size')::bigint),0)/1048576 from storage.objects),
      'storage_files', (select count(*) from storage.objects)),
