@@ -535,12 +535,25 @@ class Repo {
       .order('created_at', ascending: true)
       .map((rows) => rows.map(Message.fromMap).toList());
 
-  static Future<void> sendMessage(int conversationId, String body, {String? imageUrl}) => db.from('messages').insert({
+  static Future<void> sendMessage(int conversationId, String body, {String? imageUrl, String? audioUrl, int? audioMs}) =>
+      db.from('messages').insert({
         'conversation_id': conversationId,
         'sender_id': myId,
         'body': body,
         if (imageUrl != null) 'image_url': imageUrl,
+        if (audioUrl != null) 'audio_url': audioUrl,
+        if (audioMs != null) 'audio_ms': audioMs,
       });
+
+  /// Voice notes and support photos: bucket chat-media, under chat/<conversation>/ or support/<user>/.
+  static Future<String> uploadChatMedia(String folder, Uint8List bytes, String contentType, String ext) async {
+    final path = '$folder/${myId!}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await db.storage.from('chat-media').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: contentType));
+    return db.storage.from('chat-media').getPublicUrl(path);
+  }
+
+  /// Voice notes left today (2 a day).
+  static Future<int> voiceLeft() async => ((await db.rpc('voice_left')) as num?)?.toInt() ?? 0;
 
   /// Uploads a chat photo (only the two people in the chat can upload there).
   static Future<String> uploadChatPhoto(int conversationId, Uint8List bytes) async {
@@ -572,6 +585,7 @@ class Repo {
     if (t.contains('group_full')) return 'groupFull';
     if (t.contains('phone_limit')) return 'phoneLimit';
     if (t.contains('phone_required')) return 'phoneRequired';
+    if (t.contains('voice_limit')) return 'voiceLimit';
     if (t.contains('row-level security') && t.contains('messages')) return 'blockedCantSend';
     return 'error';
   }
@@ -731,13 +745,24 @@ class Repo {
   static Future<List<Map<String, dynamic>>> supportThread() async =>
       ((await db.from('support_messages').select().eq('user_id', myId!).order('created_at', ascending: true).order('id', ascending: true)) as List)
           .cast<Map<String, dynamic>>();
-  static Future<void> supportSend(String body) => db.rpc('support_send', params: {'p_body': body});
+  static Future<void> supportSend(String body, {String? imageUrl, String? audioUrl, int? audioMs}) => db.rpc('support_send', params: {
+        'p_body': body,
+        if (imageUrl != null) 'p_image': imageUrl,
+        if (audioUrl != null) 'p_audio': audioUrl,
+        if (audioMs != null) 'p_audio_ms': audioMs,
+      });
   static Future<void> supportMarkRead() => db.rpc('support_mark_read');
   static Future<int> supportUnread() async => ((await db.rpc('support_unread')) as num?)?.toInt() ?? 0;
   static Future<List<Map<String, dynamic>>> adminSupportThread(String userId) async =>
       ((await db.rpc('admin_support_thread', params: {'p_user': userId})) as List).cast<Map<String, dynamic>>();
-  static Future<void> adminSupportSend(String userId, String body) =>
-      db.rpc('admin_support_send', params: {'p_user': userId, 'p_body': body});
+  static Future<void> adminSupportSend(String userId, String body, {String? imageUrl, String? audioUrl, int? audioMs}) =>
+      db.rpc('admin_support_send', params: {
+        'p_user': userId,
+        'p_body': body,
+        if (imageUrl != null) 'p_image': imageUrl,
+        if (audioUrl != null) 'p_audio': audioUrl,
+        if (audioMs != null) 'p_audio_ms': audioMs,
+      });
   static Future<Map<String, dynamic>> adminUserBrief(String userId) async =>
       Map<String, dynamic>.from(((await db.rpc('admin_user_brief', params: {'p_user': userId})) as Map?) ?? const {});
   static Future<List<Map<String, dynamic>>> adminSupportInbox() async =>

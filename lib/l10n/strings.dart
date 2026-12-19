@@ -1617,6 +1617,10 @@ const Map<String, Map<String, String>> _strings = {
   'storeQWaNote': {'ar': 'هيفتح واتساب برسالة فيها إجاباتك للمنسق — دوس إرسال.', 'en': 'WhatsApp opens with your answers for the coordinator — just tap send.'},
   'storeWaIntro': {'ar': 'أهلاً، عايز أشترك كمتجر في قطعتك:', 'en': 'Hello, I would like a store on Qetaatak:'},
   'dealsYourCountry': {'ar': 'بلدك', 'en': 'Your country'},
+  'voiceLimit': {'ar': 'خلصت رسايلك الصوتية النهارده (2 في اليوم) — تقدر تكتب أو تبعت صورة', 'en': "You've used today's 2 voice notes — you can still type or send a photo"},
+  'micPermission': {'ar': 'لازم تسمح للتطبيق باستخدام المايك عشان تسجّل', 'en': 'Allow microphone access to record'},
+  'recordVoice': {'ar': 'سجّل رسالة صوتية', 'en': 'Record a voice note'},
+  'sendVoice': {'ar': 'ابعت الرسالة الصوتية', 'en': 'Send voice note'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

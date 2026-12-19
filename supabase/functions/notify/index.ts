@@ -1006,9 +1006,11 @@ const MILESTONES: Record<string, { ar: [string, string, string[]]; en: [string, 
 async function milestone(userId: string, kind: string) {
   const m = MILESTONES[kind];
   if (!m) return { sent: 0, reason: "unknown milestone" };
-  const { data: p } = await supabase.from("profiles").select("name, locale, email_opt_out").eq("id", userId).single();
+  const { data: p } = await supabase.from("profiles").select("name, locale, email_opt_out, store_slug").eq("id", userId).single();
   const lang: Lang = p?.locale === "en" ? "en" : "ar";
   const [title, line, perks] = m[lang];
+  const storeUrl = p?.store_slug ? `https://qetaatak.com/store/${p.store_slug}` : `https://qetaatak.com/s/${userId}`;
+  const isStore = kind === "store";
   const pushBody = `${line} ${lang === "ar" ? "مزاياك:" : "Your perks:"} ${perks[0]}`;
   // power_seller arrives as a message from قطعتك in the app (with its own push), so only the email is sent here.
   const pushed = kind === "power_seller" ? false : await sendPush(userId, title, pushBody, { type: "points" });
@@ -1019,7 +1021,12 @@ async function milestone(userId: string, kind: string) {
       const html = `<p style="font-size:17px"><b>${esc(line)}</b></p>
         <p>${lang === "ar" ? "المزايا اللي بقت ليك:" : "What you get now:"}</p>
         <ul style="padding-inline-start:18px">${perks.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-        <p style="text-align:center;margin:22px 0"><a href="https://qetaatak.com" style="background:#E8590C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:12px;font-weight:800">${lang === "ar" ? "افتح قطعتك" : "Open Qetaatak"}</a></p>`;
+        ${isStore ? (lang === "ar"
+          ? `<p><b>🔗 لينك متجرك تبعته لأي حد:</b><br><a href="${storeUrl}" dir="ltr">${storeUrl}</a></p>
+             <p>عايز اللينك باسمك؟ من التطبيق: حسابي ← متجري ← "عنوان المتجر" واكتب اسم بالإنجليزي (مثلاً ahmed-store) ← حفظ التغييرات.</p>`
+          : `<p><b>🔗 Your store link to share:</b><br><a href="${storeUrl}">${storeUrl}</a></p>
+             <p>Want a link with your name? In the app: Account → My store → "Store address", type a name in English (e.g. ahmed-store) → Save.</p>`) : ""}
+        <p style="text-align:center;margin:22px 0"><a href="${isStore ? storeUrl : "https://qetaatak.com"}" style="background:#E8590C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:12px;font-weight:800">${isStore ? (lang === "ar" ? "افتح متجرك" : "Open your store") : (lang === "ar" ? "افتح قطعتك" : "Open Qetaatak")}</a></p>`;
       emailed = await sendEmail({ email: u.user.email, name: p?.name ?? null, locale: lang }, title,
         layout(lang, hello(lang, p?.name ?? null), html));
     }

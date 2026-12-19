@@ -465,10 +465,11 @@ class Conversation {
 class Message {
   final int id, conversationId;
   final String senderId, body;
-  final String? imageUrl;
+  final String? imageUrl, audioUrl;
+  final int? audioMs;
   final DateTime createdAt;
   final DateTime? readAt;
-  Message(this.id, this.conversationId, this.senderId, this.body, this.createdAt, {this.imageUrl, this.readAt});
+  Message(this.id, this.conversationId, this.senderId, this.body, this.createdAt, {this.imageUrl, this.audioUrl, this.audioMs, this.readAt});
   factory Message.fromMap(Map<String, dynamic> m) => Message(
         m['id'] as int,
         m['conversation_id'] as int,
@@ -476,6 +477,8 @@ class Message {
         m['body'] as String,
         DateTime.parse(m['created_at'] as String),
         imageUrl: m['image_url'] as String?,
+        audioUrl: m['audio_url'] as String?,
+        audioMs: (m['audio_ms'] as num?)?.toInt(),
         readAt: m['read_at'] == null ? null : DateTime.parse(m['read_at'] as String),
       );
 }

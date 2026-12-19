@@ -1,8 +1,10 @@
 import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../chat_media.dart';
 import '../external_links.dart';
 import '../invites.dart';
 import '../l10n/strings.dart';
@@ -75,7 +77,24 @@ class _Thread extends StatelessWidget {
               border: Border.all(color: Colors.black12),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SelectableText('${m['body']}', style: const TextStyle(height: 1.5)),
+              if (m['audio_url'] != null)
+                VoiceBubble(url: '${m['audio_url']}', ms: (m['audio_ms'] as num?)?.toInt(), color: Theme.of(context).colorScheme.primary)
+              else if (m['image_url'] != null)
+                GestureDetector(
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (_) => Dialog(
+                      insetPadding: const EdgeInsets.all(8),
+                      child: InteractiveViewer(child: NetImage('${m['image_url']}', fit: BoxFit.contain)),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(width: 200, height: 200, child: NetImage('${m['image_url']}')),
+                  ),
+                )
+              else
+                SelectableText('${m['body']}', style: const TextStyle(height: 1.5)),
               const SizedBox(height: 2),
               Text(context.timeAgo(DateTime.parse('${m['created_at']}')),
                   style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
@@ -121,6 +140,39 @@ class _Composer extends StatelessWidget {
       );
 }
 
+/// Photo / voice for the chat with قطعتك. [userId] is the user whose thread it is.
+Future<void> _supportPhoto(BuildContext context, String userId, bool admin, Future<void> Function() reload,
+    void Function(bool) busy) async {
+  final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1280, maxHeight: 1280, imageQuality: 70);
+  if (f == null) return;
+  busy(true);
+  try {
+    final url = await Repo.uploadChatMedia('support/$userId', await f.readAsBytes(), 'image/jpeg', 'jpg');
+    admin ? await Repo.adminSupportSend(userId, '', imageUrl: url) : await Repo.supportSend('', imageUrl: url);
+    await reload();
+  } catch (e) {
+    if (context.mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+  } finally {
+    busy(false);
+  }
+}
+
+Future<void> _supportVoice(BuildContext context, String userId, bool admin, VoiceNote v, Future<void> Function() reload,
+    void Function(bool) busy) async {
+  busy(true);
+  try {
+    final url = await Repo.uploadChatMedia('support/$userId', v.bytes, v.contentType, v.ext);
+    admin
+        ? await Repo.adminSupportSend(userId, '', audioUrl: url, audioMs: v.ms)
+        : await Repo.supportSend('', audioUrl: url, audioMs: v.ms);
+    await reload();
+  } catch (e) {
+    if (context.mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+  } finally {
+    busy(false);
+  }
+}
+
 /// User side: chat with "قطعتك".
 class SupportChatScreen extends StatefulWidget {
   const SupportChatScreen({super.key});
@@ -145,6 +197,10 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     _text.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _busy(bool v) {
+    if (mounted) setState(() => _sending = v);
   }
 
   Future<void> _load() async {
@@ -184,7 +240,23 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                     child: _Thread(messages: _messages!, appSide: false, controller: _scroll),
                   ),
           ),
-          _Composer(controller: _text, sending: _sending, onSend: _send),
+          _Composer(
+            controller: _text,
+            sending: _sending,
+            onSend: _send,
+            leading: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: context.tr('sendPhoto'),
+                onPressed: _sending ? null : () => _supportPhoto(context, myId!, false, _load, _busy),
+                icon: const Icon(Icons.photo_camera_outlined),
+              ),
+              VoiceRecorderButton(
+                left: Repo.voiceLeft,
+                enabled: !_sending,
+                onDone: (v) => _supportVoice(context, myId!, false, v, _load, _busy),
+              ),
+            ]),
+          ),
         ]),
       ).webFrame(maxWidth: 900);
 }
@@ -320,6 +392,10 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
   String? get _code => widget.inviteCode ?? _brief['invite_code'] as String?;
   String? get _name => (widget.name?.isNotEmpty ?? false) ? widget.name : _brief['name'] as String?;
 
+  void _busy(bool v) {
+    if (mounted) setState(() => _sending = v);
+  }
+
   Future<void> _load() async {
     try {
       final m = await Repo.adminSupportThread(widget.userId);
@@ -424,11 +500,23 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
             controller: _text,
             sending: _sending,
             onSend: _send,
-            leading: IconButton(
-              tooltip: context.tr('templates'),
-              onPressed: _pickTemplate,
-              icon: const Icon(Icons.post_add),
-            ),
+            leading: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: context.tr('templates'),
+                onPressed: _pickTemplate,
+                icon: const Icon(Icons.post_add),
+              ),
+              IconButton(
+                tooltip: context.tr('sendPhoto'),
+                onPressed: _sending ? null : () => _supportPhoto(context, widget.userId, true, _load, _busy),
+                icon: const Icon(Icons.photo_camera_outlined),
+              ),
+              VoiceRecorderButton(
+                left: Repo.voiceLeft,
+                enabled: !_sending,
+                onDone: (v) => _supportVoice(context, widget.userId, true, v, _load, _busy),
+              ),
+            ]),
           ),
         ]),
       ).webFrame(maxWidth: 900);

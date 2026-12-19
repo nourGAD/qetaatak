@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../chat_media.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -136,6 +137,18 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final url = await Repo.uploadChatPhoto(widget.conversationId, await f.readAsBytes());
       await Repo.sendMessage(widget.conversationId, '📷', imageUrl: url);
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _sendVoice(VoiceNote v) async {
+    setState(() => _sending = true);
+    try {
+      final url = await Repo.uploadChatMedia('chat/${widget.conversationId}', v.bytes, v.contentType, v.ext);
+      await Repo.sendMessage(widget.conversationId, '🎤', audioUrl: url, audioMs: v.ms);
     } catch (e) {
       if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
     } finally {
@@ -280,7 +293,9 @@ class _ChatScreenState extends State<ChatScreen> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        if (m.imageUrl != null)
+                        if (m.audioUrl != null)
+                          VoiceBubble(url: m.audioUrl!, ms: m.audioMs, color: mine ? Colors.white : AppColors.primary)
+                        else if (m.imageUrl != null)
                           GestureDetector(
                             onTap: () => showDialog(
                               context: context,
@@ -356,6 +371,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 icon: const Icon(Icons.photo_camera_outlined),
                 tooltip: context.tr('sendPhoto'),
               ),
+              VoiceRecorderButton(left: Repo.voiceLeft, onDone: _sendVoice, enabled: !_sending),
               Expanded(
                 child: TextField(
                   controller: _text,
