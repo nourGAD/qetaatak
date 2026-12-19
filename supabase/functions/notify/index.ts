@@ -710,6 +710,76 @@ async function favoriteAdded(listingId: number) {
 
 // ---------------------------------------------------------------- one-off announcement email
 /** December update email to every user (once per person; opted-out and banned users skipped). */
+// ---------------------------------------------------------------- partner outreach (one intro email per company)
+
+function outreachHtml(lang: Lang, org: string, segment: string): { subject: string; html: string } {
+  const site = "https://qetaatak.com";
+  const o = esc(org);
+  if (lang === "ar") {
+    const hook = segment === "health"
+      ? "عندنا جمهور بيدوّر يومياً على أسعار التحاليل والأدوية ومنتجات العناية، وبيقارن قبل ما يشتري."
+      : "عندنا جمهور بيدوّر يومياً على أقل سعر ويقارن بين المتاجر قبل ما يشتري.";
+    return {
+      subject: `شراكة إعلانية مع قطعتك — ${org}`,
+      html: `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.8;color:#1b2333;max-width:620px">
+<p>السادة فريق التسويق في ${o}،</p>
+<p>تحية طيبة، معاكم نور جاد من <b>قطعتك (Qetaatak)</b> — منصة سوق ومقارنة أسعار وكوبونات خصم شغالة في مصر والخليج على Android والويب (<a href="${site}">qetaatak.com</a>).</p>
+<p>${hook} وحابين نقترح عليكم شراكة بسيطة:</p>
+<ul>
+<li><b>ظهور مميز</b> لعلامتكم وعروضكم جوه التطبيق والموقع وقنواتنا على تليجرام وواتساب.</li>
+<li><b>كود خصم خاص لعملاء قطعتك</b>، فتقدروا تقيسوا كل عميل جالكم من عندنا بالظبط.</li>
+<li><b>عمولة على المبيعات أو الحجوزات الفعلية بس</b> — من غير أي تكلفة ثابتة عليكم في البداية.</li>
+</ul>
+<p>لو عندكم برنامج أفلييت (Admitad أو Impact أو غيره) يسعدنا ننضم ليه مباشرة.</p>
+<p>هل ممكن نحدد مكالمة قصيرة 15 دقيقة الأسبوع ده، أو توجّهونا للشخص المسؤول؟</p>
+<p>مع خالص التحية،<br><b>نور جاد</b> — مؤسس قطعتك<br>واتساب: <span dir="ltr">+201040056434</span><br><a href="${site}">qetaatak.com</a> · partners@qetaatak.com</p>
+<p style="color:#8a97b8;font-size:12px">لو مش مهتمين، يكفي تردّوا بكلمة "لا" ومش هنراسلكم تاني.</p></div>`,
+    };
+  }
+  return {
+    subject: `Partnership proposal — Qetaatak × ${org}`,
+    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.7;color:#1b2333;max-width:620px">
+<p>Hello ${o} marketing team,</p>
+<p>I'm Nour Gad, founder of <b>Qetaatak</b> — a marketplace, price-comparison and coupons platform serving Egypt and the Gulf on Android and the web (<a href="${site}">qetaatak.com</a>). Our users compare prices across stores every day before they buy.</p>
+<p>We'd like to propose a simple, performance-based partnership:</p>
+<ul>
+<li><b>Featured placement</b> for your brand and offers in our app, website and Telegram/WhatsApp channels.</li>
+<li><b>An exclusive discount code</b> for Qetaatak users, so every customer we send is measurable.</li>
+<li><b>Commission on actual sales only</b> — no fixed cost to start.</li>
+</ul>
+<p>If you run an affiliate program (Admitad, Impact, Awin, CJ or in-house), we'd be glad to join it directly.</p>
+<p>Could we set up a short 15-minute call, or could you point us to the right person?</p>
+<p>Best regards,<br><b>Nour Gad</b> — Founder, Qetaatak<br>WhatsApp: +201040056434<br><a href="${site}">qetaatak.com</a> · partners@qetaatak.com</p>
+<p style="color:#8a97b8;font-size:12px">Not interested? Just reply "no" and we won't email again.</p></div>`,
+  };
+}
+
+async function partnerOutreach(limit = 20) {
+  const { data: rows, error } = await supabase.from("partner_outreach")
+    .select("id,email,org,lang,segment").is("sent_at", null).limit(Math.min(limit, 40));
+  if (error) throw error;
+  let sent = 0;
+  for (const r of rows ?? []) {
+    const lang: Lang = r.lang === "en" ? "en" : "ar";
+    const { subject, html } = outreachHtml(lang, String(r.org), String(r.segment ?? ""));
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { email: "partners@qetaatak.com", name: lang === "ar" ? "نور جاد | قطعتك" : "Nour Gad | Qetaatak" },
+        replyTo: { email: "partners@qetaatak.com", name: "Qetaatak Partnerships" },
+        to: [{ email: r.email, name: r.org }],
+        subject, htmlContent: html,
+      }),
+    });
+    const ok = res.ok;
+    if (!ok) console.error("outreach", res.status, await res.text());
+    await supabase.from("partner_outreach").update({ sent_at: ok ? new Date().toISOString() : null, status: ok ? "sent" : `error ${res.status}` }).eq("id", r.id);
+    if (ok) sent++;
+  }
+  return { sent, tried: rows?.length ?? 0 };
+}
+
 async function decemberUpdateEmail(limit = 280) {
   const campaign = "dec_update_2026";
   const people: { id: string; email: string }[] = [];
@@ -1024,6 +1094,9 @@ Deno.serve(async (req) => {
         break;
       case "weekly_deals_email":
         result = await weeklyDealsEmail(Number(body.limit ?? 280));
+        break;
+      case "partner_outreach":
+        result = await partnerOutreach(Number(body.limit ?? 20));
         break;
       case "december_update_email":
         result = await decemberUpdateEmail(Number(body.limit ?? 280));
