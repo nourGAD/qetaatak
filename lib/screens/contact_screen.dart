@@ -51,7 +51,7 @@ class ContactScreen extends StatelessWidget {
       color: const Color(0xFF315BA3), icon: Icons.code,
       title: context.tr('contactDeveloper'), name: context.tr('developerName'),
       number: Contacts.pretty(Contacts.developer),
-      buttons: [_Btn(context.tr('devServicesWhatsApp'), () => Contacts.whatsapp(Contacts.developer, context.tr('waDev')))],
+      buttons: [_Btn(context.tr('ctCoordinator'), () => Contacts.whatsapp(Contacts.developer, context.tr('waDev')))],
     );
     Widget panel(Widget child) => Material(
       color: scheme.surfaceContainer,
