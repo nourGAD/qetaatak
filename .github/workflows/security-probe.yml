@@ -1,0 +1,32 @@
+# Read-only checks from outside, like an attacker would try (run by hand). Changes nothing.
+name: Security probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe
+        env:
+          U: https://bzwowgnodhctdygdbrip.supabase.co
+          K: sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZRV5Vt
+          S: https://qetaatak.com
+        run: |
+          code() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
+          echo "== site headers"; curl -sI "$S/" | grep -iE "strict-transport|content-security|x-frame|x-content-type|referrer-policy|permissions-policy|content-encoding" || true
+          echo "== http -> https: $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://qetaatak.com/)"
+          echo "== brotli: $(curl -s -o /dev/null -D - -H 'Accept-Encoding: br' $S/main.dart.js | grep -i content-encoding)"
+          for f in .git/config .env firebase.json pubspec.yaml android/key.properties; do echo "exposed $f -> $(curl -s $S/$f | head -c 60 | tr -d '\n')"; done
+          echo "== CORS good origin: $(curl -s -o /dev/null -D - -X OPTIONS $U/functions/v1/global-search -H 'Origin: https://qetaatak.com' | grep -i access-control-allow-origin)"
+          echo "== CORS evil origin: $(curl -s -o /dev/null -D - -X OPTIONS $U/functions/v1/global-search -H 'Origin: https://evil.example' | grep -i access-control-allow-origin)"
+          echo "== guest writes price history (want 401/403): $(code -X POST $U/rest/v1/external_price_history -H "apikey: $K" -H 'Content-Type: application/json' -d '{}')"
+          echo "== guest reads admins (want empty): $(curl -s $U/rest/v1/admins?select=* -H "apikey: $K" | head -c 80)"
+          echo "== guest reads profile_private (want empty/denied): $(curl -s "$U/rest/v1/profile_private?select=*&limit=1" -H "apikey: $K" | head -c 80)"
+          echo "== guest reads messages (want empty/denied): $(curl -s "$U/rest/v1/messages?select=*&limit=1" -H "apikey: $K" | head -c 80)"
+          echo "== guest request_header_names (want denied): $(curl -s -X POST $U/rest/v1/rpc/request_header_names -H "apikey: $K" -H 'Content-Type: application/json' -d '{}' | head -c 100)"
+          echo "== guest join_group (want denied): $(curl -s -X POST $U/rest/v1/rpc/join_group -H "apikey: $K" -H 'Content-Type: application/json' -d '{"p_listing_id":1}' | head -c 100)"
+          echo "== guest admin_feature_listing (want denied): $(curl -s -X POST $U/rest/v1/rpc/admin_feature_listing -H "apikey: $K" -H 'Content-Type: application/json' -d '{"p_listing_id":1,"p_days":30}' | head -c 100)"
+          echo "== guest upload to chat-media (want denied): $(code -X POST $U/storage/v1/object/chat-media/chat/1/x.m4a -H "apikey: $K" -H "Authorization: Bearer $K" -H 'Content-Type: audio/mp4' --data-binary 'x')"
+          echo "== notify without secret (want 401): $(code -X POST $U/functions/v1/notify -H 'Content-Type: application/json' -d '{"type":"partner_outreach"}')"
+          echo "== search rate limit (25 quick calls, want some 429):"
+          for i in $(seq 1 25); do code -X POST $U/functions/v1/global-search -H "apikey: $K" -H 'Content-Type: application/json' -d '{"q":"test"}'; echo -n " "; done; echo
