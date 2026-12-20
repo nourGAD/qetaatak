@@ -178,8 +178,11 @@ class _JobsScreenState extends State<JobsScreen> {
                   const LoadingSkeleton(count: 4)
                 else if (_searched && _jobs.isEmpty)
                   EmptyState(icon: Icons.work_off_outlined, text: context.tr(_limited ? 'storesLimit' : 'noJobs'))
-                else
+                else ...[
+                  Text(context.tr('jobsCount', args: {'n': '${_jobs.length}'}), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
                   for (final j in _jobs) _JobCard(j),
+                ],
               ]),
             ),
             // Jobs posted in the app

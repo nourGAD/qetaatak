@@ -366,7 +366,7 @@ const Map<String, Map<String, String>> _strings = {
   // Jobs
   'jobs': {'ar': 'وظائف', 'en': 'Jobs'},
   'jobsHint': {'ar': 'دوّر على وظيفة: محاسب، مبيعات، مهندس...', 'en': 'Search jobs: accountant, sales, engineer...'},
-  'jobsFrom': {'ar': 'وظايف من Wuzzuf وLinkedIn وBayt وفرصنا وIndeed وتنقيب وJobzella. الضغط على الوظيفة بيفتح موقعها.', 'en': 'Jobs from Wuzzuf, LinkedIn, Bayt, Forasna, Indeed, Tanqeeb and Jobzella. Tap a job to open it.'},
+  'jobsFrom': {'ar': 'وظايف في مصر والسعودية والإمارات من Wuzzuf وLinkedIn وBayt وفرصنا وIndeed وNaukrigulf، وشغل عن بعد من Remotive وJobicy — بتتحدث لوحدها كل 6 ساعات. الضغط على الوظيفة بيفتح موقعها.', 'en': 'Jobs in Egypt, Saudi Arabia and the UAE from Wuzzuf, LinkedIn, Bayt, Forasna, Indeed and Naukrigulf, plus remote jobs from Remotive and Jobicy — refreshed every 6 hours. Tap a job to open it.'},
   'noJobs': {'ar': 'مفيش وظائف بالاسم ده دلوقتي، جرّب كلمة تانية', 'en': 'No jobs found, try another word'},
   'applyNow': {'ar': 'قدّم', 'en': 'Apply'},
   'via': {'ar': 'من', 'en': 'via'},
@@ -1661,6 +1661,7 @@ const Map<String, Map<String, String>> _strings = {
   'cur_USD': {'ar': 'دولار أمريكي', 'en': 'USD'},
   'rateAppPlay': {'ar': 'قيّم قطعتك على جوجل بلاي ⭐', 'en': 'Rate Qetaatak on Google Play ⭐'},
   'rateAppSub': {'ar': 'رأيك بيساعد ناس أكتر تلاقينا ويخلّينا نتحسن', 'en': 'Your review helps more people find us and helps us improve'},
+  'jobsCount': {'ar': '{n} وظيفة', 'en': '{n} jobs'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

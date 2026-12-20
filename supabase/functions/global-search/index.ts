@@ -25,6 +25,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { withCors } from "../_shared/cors.ts";
 import { fetchRetry } from "../_shared/http.ts";
 import { refreshGold, refreshNews } from "./news.ts";
+import { refreshJobs } from "./jobs_auto.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -1223,10 +1224,11 @@ async function searchJobs(q: string, wantLive: boolean, userOk: () => Promise<bo
     live = true;
   }
   let req = supabase.from("external_jobs").select("id, url, title, company, location, via, posted, job_type, logo, updated_at")
-    .order("updated_at", { ascending: false }).limit(150);
+    .order("updated_at", { ascending: false }).limit(300);
   if (q !== "jobs") {
     const safe = q.replace(/[,()%*\\"]/g, " ");
-    req = req.or(`query.eq."${safe}",title.ilike."%${safe}%",company.ilike."%${safe}%"`);
+    const remote = /شغل من البيت|من البيت|عن بعد|اونلاين|أونلاين|remote|online|work from home/i.test(q) ? ",query.eq.feed:remote" : "";
+    req = req.or(`query.eq."${safe}",title.ilike."%${safe}%",company.ilike."%${safe}%"${remote}`);
   }
   const { data, error } = await req;
   if (error) throw error;
@@ -1375,6 +1377,14 @@ async function handle(req: Request): Promise<Response> {
     const categoryId = body.category_id == null ? null : Number(body.category_id);
     if (categoryId !== null && (!Number.isSafeInteger(categoryId) || categoryId <= 0)) {
       return Response.json({ products: [], error: "invalid category" }, { status: 400, headers: cors });
+    }
+    // Jobs: remote job APIs + popular job searches in rotation, every 6 hours (pg_cron).
+    if (body.kind === "jobs_auto") {
+      const secret = Deno.env.get("NOTIFY_SECRET") ?? "";
+      if (!secret || req.headers.get("x-notify-secret") !== secret) {
+        return Response.json({ error: "forbidden" }, { status: 403, headers: cors });
+      }
+      return Response.json(await refreshJobs(supabase, SERPER_KEY, Number(body.batch ?? 8)), { headers: cors });
     }
     // News headlines + gold prices every 30 minutes (pg_cron), protected by the internal secret.
     if (body.kind === "news_auto") {
