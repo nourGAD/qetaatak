@@ -45,6 +45,20 @@ jobs:
           sed -i -E 's/applicationId = "[^"]+"/applicationId = "com.Qetaatak"/' android/app/build.gradle.kts
           grep -n 'applicationId' android/app/build.gradle.kts
 
+      # Our R8 keep rules (android/app/proguard-rules.pro): WorkManager, used by AdMob, crashes without them.
+      - name: Keep rules for release builds
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'android/app/build.gradle.kts'
+          s = open(p).read()
+          if 'proguard-rules.pro' not in s:
+              s = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")', s, count=1)
+              assert 'proguard-rules.pro' in s, 'release block not found'
+              open(p, 'w').write(s)
+          PY
+          grep -n 'proguard' android/app/build.gradle.kts
+
       # Meta (Facebook) SDK, measurement only: counts installs and app opens that come from Facebook ads.
       # Added only when the FB_CLIENT_TOKEN secret exists (without a token the SDK would stop the app).
       - name: Meta SDK (app install measurement)
@@ -209,7 +223,7 @@ jobs:
           import textwrap
           open(path, "w").write(textwrap.dedent(code))
           PY
-          printf '\ndependencies {\n    implementation("androidx.core:core-ktx:1.13.1")\n    implementation("com.android.installreferrer:installreferrer:2.2")\n}\n' >> android/app/build.gradle.kts
+          printf '\ndependencies {\n    implementation("androidx.core:core-ktx:1.13.1")\n    implementation("com.android.installreferrer:installreferrer:2.2")\n    implementation("androidx.work:work-runtime-ktx:2.10.0")\n}\n' >> android/app/build.gradle.kts
           cat "$f"
 
       # Push notifications (Firebase) need Android 6+; AdMob (google_mobile_ads) needs Android 7+ (API 24).
