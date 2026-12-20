@@ -1,4 +1,4 @@
-// "قطعتك الإخبارية": headlines from Google News RSS (title + source + link only, the reader opens the
+// "قطعتك الإخبارية": headlines from publishers' RSS feeds (title + source + link only, the reader opens the
 // publisher's page) and gold prices worked out from the world gold price and exchange rates.
 // Runs from pg_cron every 30 minutes; nothing here costs money.
 
@@ -8,6 +8,22 @@ type Db = any;
 
 /** Arabic publishers' own feeds (shown to every country, stored as country "ALL"). */
 const PUBLISHER_FEEDS: { topic: string; source: string; url: string; country?: string }[] = [
+  // Saudi Arabia
+  { country: "SA", topic: "top", source: "العربية", url: "https://www.alarabiya.net/feed/rss2/ar/saudi-today.xml" },
+  { country: "SA", topic: "top", source: "عكاظ", url: "https://www.okaz.com.sa/rssFeed/190" },
+  { country: "SA", topic: "top", source: "الوطن", url: "https://www.alwatan.com.sa/rssFeed/45" },
+  { country: "SA", topic: "top", source: "المدينة", url: "https://www.al-madina.com/rssFeed/193" },
+  { country: "SA", topic: "top", source: "مكة", url: "https://makkahnewspaper.com/rssFeed/0" },
+  { country: "SA", topic: "top", source: "البلاد", url: "https://albiladdaily.com/feed" },
+  { country: "SA", topic: "business", source: "العربية", url: "https://www.alarabiya.net/feed/rss2/ar/aswaq.xml" },
+  { country: "SA", topic: "sports", source: "العربية", url: "https://www.alarabiya.net/feed/rss2/ar/sport.xml" },
+  // UAE
+  { country: "AE", topic: "top", source: "Khaleej Times", url: "https://www.khaleejtimes.com/api/v1/collections/uae.rss" },
+  { country: "AE", topic: "top", source: "Arabian Post", url: "https://thearabianpost.com/feed" },
+  { country: "AE", topic: "top", source: "الإمارات اليوم", url: "https://www.emaratalyoum.com/1.533091" },
+  // Egypt
+  { country: "EG", topic: "top", source: "المصري اليوم", url: "https://www.almasryalyoum.com/rss/rssfeedsfortags/?tagId=1705219" },
+  { country: "EG", topic: "top", source: "المصري اليوم", url: "https://www.almasryalyoum.com/rss/rssfeeds" },
   { topic: "top", source: "BBC عربي", url: "https://feeds.bbci.co.uk/arabic/rss.xml" },
   { topic: "top", source: "CNN بالعربية", url: "https://arabic.cnn.com/api/v1/rss/rss.xml" },
   { topic: "top", source: "RT عربي", url: "https://arabic.rt.com/rss/" },
@@ -70,7 +86,7 @@ export async function refreshNews(supabase: Db) {
   // Publishers' own feeds (Google News refuses server requests, so we read the publishers directly).
   for (const f of PUBLISHER_FEEDS) {
     const cc = f.country ?? "ALL";
-    const key = `${cc}_${f.topic}_${f.source}`;
+    const key = `${cc}_${f.topic}_${f.source}_${f.url.slice(8, 40)}`;
     try {
       counts[key] = await save(supabase, parseRss(await getFeed(f.url), 20, f.source).map((x) => ({ ...x, country: cc, topic: f.topic })));
     } catch (e) {
