@@ -1,5 +1,6 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'net_last', (select json_agg(json_build_object('st', status_code, 'c', left(content::text, 700), 'at', created) order by created desc) from (select * from net._http_response order by created desc limit 4) r),
   'news', (select json_agg(json_build_object('c', country, 't', topic, 'n', n)) from (select country, topic, count(*) n from public.news_items group by 1,2) x),
   'gold', (select json_agg(json_build_object('cur', currency, 'k21', k21, 'k24', k24, 'chg', change_pct, 'at', updated_at)) from public.gold_prices),
   'news_sample', (select json_agg(t) from (select title || ' — ' || coalesce(source,'') t from public.news_items where country = 'EG' and topic = 'sports' order by published_at desc limit 3) x),
