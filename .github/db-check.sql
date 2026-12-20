@@ -1,5 +1,7 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'jobs', (select json_agg(json_build_object('via', via, 'n', n)) from (select via, count(*) n from public.external_jobs group by via order by 2 desc) x),
+  'jobs_sample', (select json_agg(t) from (select title || ' | ' || coalesce(company,'') || ' | ' || coalesce(location,'') || ' | ' || query t from public.external_jobs where query not like 'feed:%' order by updated_at desc limit 8) x),
   'errors_7d', (select json_agg(json_build_object('n', n, 'v', v, 'p', p, 'm', m) order by n desc) from (
        select count(*) n, max(app_version) || ' ' || min(created_at)::date || '..' || max(created_at)::timestamp(0) || ' u' || count(distinct user_id) v, platform p, left(message, 150) m from public.app_errors
         where created_at > now() - interval '7 days' group by platform, left(message, 150) order by count(*) desc limit 15) e),
