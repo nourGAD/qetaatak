@@ -11,11 +11,12 @@ const TOPICS: Record<string, string> = {
   business: "/headlines/section/topic/BUSINESS",
   sports: "/headlines/section/topic/SPORTS",
 };
-const COUNTRY_AR: Record<string, string> = { EG: "مصر", SA: "السعودية", AE: "الإمارات" };
-const TOPIC_AR: Record<string, string> = { top: "أخبار", business: "اقتصاد", sports: "رياضة" };
 
 /** Arabic publishers' own feeds (shown to every country, stored as country "ALL"). */
-const PUBLISHER_FEEDS: { topic: string; source: string; url: string }[] = [
+const PUBLISHER_FEEDS: { topic: string; source: string; url: string; country?: string }[] = [
+  { country: "EG", topic: "top", source: "اليوم السابع", url: "https://www.youm7.com/rss/SectionRss?SectionID=65" },
+  { country: "EG", topic: "business", source: "اليوم السابع", url: "https://www.youm7.com/rss/SectionRss?SectionID=297" },
+  { country: "EG", topic: "sports", source: "اليوم السابع", url: "https://www.youm7.com/rss/SectionRss?SectionID=298" },
   { topic: "top", source: "BBC عربي", url: "https://feeds.bbci.co.uk/arabic/rss.xml" },
   { topic: "top", source: "CNN بالعربية", url: "https://arabic.cnn.com/api/v1/rss/rss.xml" },
   { topic: "top", source: "RT عربي", url: "https://arabic.rt.com/rss/" },
@@ -75,14 +76,11 @@ async function save(supabase: Db, rows: Record<string, unknown>[]) {
 
 export async function refreshNews(supabase: Db) {
   const counts: Record<string, number | string> = {};
-  // 1) Per country: Google News, then Bing News if Google refuses us.
+  // 1) Per country: Google News (refuses some server addresses; publishers' feeds below cover that).
   for (const cc of COUNTRIES) {
     for (const [topic, path] of Object.entries(TOPICS)) {
       const key = `${cc}_${topic}`;
-      const tries = [
-        `https://news.google.com/rss${path}?hl=ar&gl=${cc}&ceid=${cc}:ar`,
-        `https://www.bing.com/news/search?q=${encodeURIComponent(`${TOPIC_AR[topic]} ${COUNTRY_AR[cc]}`)}&format=rss&setlang=ar&cc=${cc}`,
-      ];
+      const tries = [`https://news.google.com/rss${path}?hl=ar&gl=${cc}&ceid=${cc}:ar`];
       for (const url of tries) {
         try {
           const rows = parseRss(await getFeed(url)).map((x) => ({ ...x, country: cc, topic }));
@@ -96,9 +94,10 @@ export async function refreshNews(supabase: Db) {
   }
   // 2) Publishers' own feeds, for everyone.
   for (const f of PUBLISHER_FEEDS) {
-    const key = `ALL_${f.topic}_${f.source}`;
+    const cc = f.country ?? "ALL";
+    const key = `${cc}_${f.topic}_${f.source}`;
     try {
-      counts[key] = await save(supabase, parseRss(await getFeed(f.url), 20, f.source).map((x) => ({ ...x, country: "ALL", topic: f.topic })));
+      counts[key] = await save(supabase, parseRss(await getFeed(f.url), 20, f.source).map((x) => ({ ...x, country: cc, topic: f.topic })));
     } catch (e) {
       counts[key] = String(e).slice(0, 40);
     }
