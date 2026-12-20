@@ -212,10 +212,10 @@ jobs:
           printf '\ndependencies {\n    implementation("androidx.core:core-ktx:1.13.1")\n    implementation("com.android.installreferrer:installreferrer:2.2")\n}\n' >> android/app/build.gradle.kts
           cat "$f"
 
-      # Push notifications (Firebase) need Android 6+.
-      - name: Android minimum version for push notifications
+      # Push notifications (Firebase) need Android 6+; AdMob (google_mobile_ads) needs Android 7+ (API 24).
+      - name: Android minimum version for push notifications and AdMob
         run: |
-          sed -i -E 's/minSdk = flutter.minSdkVersion/minSdk = maxOf(23, flutter.minSdkVersion)/' android/app/build.gradle.kts
+          sed -i -E 's/minSdk = flutter.minSdkVersion/minSdk = maxOf(24, flutter.minSdkVersion)/' android/app/build.gradle.kts
           grep -n 'minSdk' android/app/build.gradle.kts
 
       # Release builds run Android lint over every plugin, and lint sometimes crashes

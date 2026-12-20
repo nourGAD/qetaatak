@@ -6,6 +6,7 @@ import 'web_marketplace.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../ads.dart';
 import '../app_state.dart';
 import '../games/games_screen.dart';
 import '../games/gift_doors.dart';
@@ -201,7 +202,11 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: kIsWeb
         ? (_showWebDownload ? WebDownloadBadge(onClose: () => setState(() => _showWebDownload = false)) : null)
-        : NavigationBar(
+        : Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AdBanner(),
+            NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _onTap,
         destinations: [
@@ -240,8 +245,10 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
             label: context.tr('notifications'),
           ),
           NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: context.tr('account')),
-        ],
-      ),
+            ],
+            ),
+          ],
+        ),
     );
   }
 }

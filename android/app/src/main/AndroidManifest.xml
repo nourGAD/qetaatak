@@ -63,6 +63,10 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
             android:resource="@android:color/holo_orange_dark" />
+        <!-- AdMob app ID (Qetaatak Android). Required by google_mobile_ads. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-7843686108266343~7855972428" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

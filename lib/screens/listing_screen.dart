@@ -2,6 +2,7 @@ import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../ads.dart';
 import '../category_widgets.dart';
 import '../details.dart';
 import '../ride_apps.dart';
@@ -38,6 +39,8 @@ class _ListingScreenState extends State<ListingScreen> {
   void initState() {
     super.initState();
     _load();
+    // Natural break for a capped interstitial (Android only, no-op on web).
+    Ads.maybeShowInterstitial();
     Repo.trackView(widget.listingId);
     Repo.amAdmin().then((a) {
       if (mounted && a) setState(() => _admin = true);
