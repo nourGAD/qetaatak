@@ -366,7 +366,7 @@ const Map<String, Map<String, String>> _strings = {
   // Jobs
   'jobs': {'ar': 'وظائف', 'en': 'Jobs'},
   'jobsHint': {'ar': 'دوّر على وظيفة: محاسب، مبيعات، مهندس...', 'en': 'Search jobs: accountant, sales, engineer...'},
-  'jobsFrom': {'ar': 'وظايف في مصر والسعودية والإمارات من Wuzzuf وLinkedIn وBayt وفرصنا وIndeed وNaukrigulf، وشغل عن بعد من Remotive وJobicy — بتتحدث لوحدها كل 6 ساعات. الضغط على الوظيفة بيفتح موقعها.', 'en': 'Jobs in Egypt, Saudi Arabia and the UAE from Wuzzuf, LinkedIn, Bayt, Forasna, Indeed and Naukrigulf, plus remote jobs from Remotive and Jobicy — refreshed every 6 hours. Tap a job to open it.'},
+  'jobsFrom': {'ar': 'وظايف في مصر والسعودية والإمارات من Wuzzuf وLinkedIn وBayt وفرصنا وIndeed وNaukrigulf، وشغل عن بعد من Remotive وJobicy — بتتحدث لوحدها كل 10 أيام، أو دوس "حدّث من المواقع". الضغط على الوظيفة بيفتح موقعها.', 'en': 'Jobs in Egypt, Saudi Arabia and the UAE from Wuzzuf, LinkedIn, Bayt, Forasna, Indeed and Naukrigulf, plus remote jobs from Remotive and Jobicy — refreshed every 10 days, or tap "Refresh from the sites". Tap a job to open it.'},
   'noJobs': {'ar': 'مفيش وظائف بالاسم ده دلوقتي، جرّب كلمة تانية', 'en': 'No jobs found, try another word'},
   'applyNow': {'ar': 'قدّم', 'en': 'Apply'},
   'via': {'ar': 'من', 'en': 'via'},

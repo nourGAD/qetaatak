@@ -143,8 +143,8 @@ export async function refreshJobs(supabase: Db, serperKey: string, batch = 8) {
       }
     }
   }
-  // Old jobs are usually filled: keep three weeks.
-  await supabase.from("external_jobs").delete().lt("updated_at", new Date(Date.now() - 21 * 864e5).toISOString());
+  // Old jobs are usually filled: keep 25 days (refresh runs every 10 days).
+  await supabase.from("external_jobs").delete().lt("updated_at", new Date(Date.now() - 25 * 864e5).toISOString());
   const { count } = await supabase.from("external_jobs").select("id", { count: "exact", head: true });
   report.total = count ?? 0;
   return report;
