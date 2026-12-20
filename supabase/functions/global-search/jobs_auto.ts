@@ -59,7 +59,7 @@ async function serperJobs(key: string, cc: string, term: string, ask: string): P
     body: JSON.stringify({ q: `${ask} ${s.q}`, gl: cc.toLowerCase(), hl: cc === "AE" ? "en" : "ar", num: 20, tbs: "qdr:m" }),
     signal: AbortSignal.timeout(15000),
   });
-  if (!r.ok) throw new Error(`serper ${r.status}`);
+  if (!r.ok) throw new Error(`serper ${r.status} ${(await r.text()).slice(0, 80)}`);
   // deno-lint-ignore no-explicit-any
   const organic = ((await r.json())?.organic ?? []) as any[];
   const out: Job[] = [];
