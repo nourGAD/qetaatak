@@ -1659,7 +1659,7 @@ const Map<String, Map<String, String>> _strings = {
   'cur_KWD': {'ar': 'دينار كويتي', 'en': 'KWD'},
   'cur_QAR': {'ar': 'ريال قطري', 'en': 'QAR'},
   'cur_USD': {'ar': 'دولار أمريكي', 'en': 'USD'},
-  'rateApp': {'ar': 'قيّم قطعتك على جوجل بلاي ⭐', 'en': 'Rate Qetaatak on Google Play ⭐'},
+  'rateAppPlay': {'ar': 'قيّم قطعتك على جوجل بلاي ⭐', 'en': 'Rate Qetaatak on Google Play ⭐'},
   'rateAppSub': {'ar': 'رأيك بيساعد ناس أكتر تلاقينا ويخلّينا نتحسن', 'en': 'Your review helps more people find us and helps us improve'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},

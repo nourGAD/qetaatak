@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
 import '../repo.dart';
-import '../review_prompt.dart';
+import '../rate.dart';
 import '../widgets.dart';
 import 'contact_screen.dart';
 
@@ -54,7 +54,7 @@ class _PointsScreenState extends State<PointsScreen> {
     try {
       await Repo.claimReward(reward);
       if (mounted) showSnack(context, context.tr('rewardRequested'));
-        ReviewPrompt.maybeAsk();
+        RateApp.afterSuccess(context);
       await _load();
     } catch (e) {
       if (!mounted) return;

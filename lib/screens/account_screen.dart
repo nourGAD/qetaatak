@@ -12,7 +12,7 @@ import '../l10n/strings.dart';
 import '../models.dart';
 import '../push.dart';
 import '../repo.dart';
-import '../review_prompt.dart';
+import '../rate.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'admin_screen.dart';
@@ -274,10 +274,10 @@ class _AccountScreenState extends State<AccountScreen> {
         if (!kIsWeb)
           ListTile(
             leading: const Icon(Icons.star_rate_rounded, color: Color(0xFFF59F00)),
-            title: Text(context.tr('rateApp')),
+            title: Text(context.tr('rateAppPlay')),
             subtitle: Text(context.tr('rateAppSub')),
             trailing: const Icon(Icons.chevron_right),
-            onTap: ReviewPrompt.openStore,
+            onTap: () => RateApp.ask(context, force: true),
           ),
         ListTile(
           leading: const AppAvatar(size: 28),
