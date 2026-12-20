@@ -24,6 +24,7 @@ import { refreshAwinCoupons } from "./awin_coupons.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withCors } from "../_shared/cors.ts";
 import { fetchRetry } from "../_shared/http.ts";
+import { refreshGold, refreshNews } from "./news.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -1374,6 +1375,16 @@ async function handle(req: Request): Promise<Response> {
     const categoryId = body.category_id == null ? null : Number(body.category_id);
     if (categoryId !== null && (!Number.isSafeInteger(categoryId) || categoryId <= 0)) {
       return Response.json({ products: [], error: "invalid category" }, { status: 400, headers: cors });
+    }
+    // News headlines + gold prices every 30 minutes (pg_cron), protected by the internal secret.
+    if (body.kind === "news_auto") {
+      const secret = Deno.env.get("NOTIFY_SECRET") ?? "";
+      if (!secret || req.headers.get("x-notify-secret") !== secret) {
+        return Response.json({ error: "forbidden" }, { status: 403, headers: cors });
+      }
+      const gold = await refreshGold(supabase).catch((e) => ({ gold: "error: " + String(e).slice(0, 80) }));
+      const news = body.gold_only ? {} : await refreshNews(supabase);
+      return Response.json({ ...gold, news }, { headers: cors });
     }
     // Free six-hour merchant feed sync, protected by the existing internal secret.
     if (body.kind === "deals_auto" || body.kind === "sheet_auto") {

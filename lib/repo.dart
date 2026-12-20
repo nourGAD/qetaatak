@@ -1218,6 +1218,28 @@ class Repo {
   /// The country whose coupons show first (Egypt when unknown).
   static Future<String> couponCountry() async => (await shoppingCountry()) ?? 'EG';
 
+  // ---------- قطعتك الإخبارية ----------
+  /// News exists for Egypt, Saudi Arabia and the UAE; others see Egypt.
+  static Future<String> newsCountry() async {
+    final c = await couponCountry();
+    return const {'EG', 'SA', 'AE'}.contains(c) ? c : 'EG';
+  }
+
+  static String currencyOf(String country) =>
+      const {'EG': 'EGP', 'SA': 'SAR', 'AE': 'AED', 'KW': 'KWD', 'QA': 'QAR'}[country] ?? 'USD';
+
+  static Future<List<Map<String, dynamic>>> news(String country, String topic, {int limit = 40}) async =>
+      List<Map<String, dynamic>>.from(await db
+          .from('news_items')
+          .select('title, source, url, published_at')
+          .eq('country', country)
+          .eq('topic', topic)
+          .order('published_at', ascending: false)
+          .limit(limit));
+
+  static Future<List<Map<String, dynamic>>> goldPrices() async =>
+      List<Map<String, dynamic>>.from(await db.from('gold_prices').select('currency, ounce, k24, k21, k18, change_pct, updated_at'));
+
   /// [everywhere]: every country's codes (the coupons page splits them into "your country" and "other countries").
   static Future<List<Coupon>> coupons({bool all = false, bool everywhere = false}) async {
     final query = db.from('coupons').select();

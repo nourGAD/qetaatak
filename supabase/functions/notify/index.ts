@@ -898,8 +898,13 @@ async function dailyChannelPost() {
   const cairoDate = today.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
   const { count: moreCodes } = await supabase.from("coupons").select("id", { count: "exact", head: true })
     .eq("active", true).or(`expires_at.is.null,expires_at.gt.${today.toISOString()}`);
+  const { data: g } = await supabase.from("gold_prices").select("k21, k24").eq("currency", "EGP").maybeSingle();
+  const goldLine = g?.k21
+    ? `🪙 الدهب النهارده (تقريبي): عيار 21 = ${Math.round(Number(g.k21)).toLocaleString("ar-EG")} ج — عيار 24 = ${Math.round(Number(g.k24)).toLocaleString("ar-EG")} ج\nأول بأول على https://qetaatak.com`
+    : null;
   const blocks = [
     `🔥 عروض النهارده من قطعتك — ${day}`,
+    ...(goldLine ? [goldLine] : []),
     ...(drops.length ? ["📉 أسعار نزلت فعلاً النهارده:", ...drops] : []),
     ...(coupons.length ? ["🎁 أقوى أكواد الخصم:", ...coupons] : []),
     `🔓 وفيه ${Math.max((moreCodes ?? 0) - coupons.length, 0)} كود تاني لكل الدول، وتنبيه أول ما سعر أي منتج ينزل — في تطبيق قطعتك ببلاش:\nhttps://qetaatak.com/?view=offers`,

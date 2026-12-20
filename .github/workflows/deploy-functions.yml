@@ -27,6 +27,7 @@ jobs:
           npx -y deno@2 test supabase/functions/notify/coupon_push_test.ts
           npx -y deno@2 test supabase/functions/global-search/search_rules_test.ts
           npx -y deno@2 test supabase/functions/global-search/sheet_test.ts
+          npx -y deno@2 test supabase/functions/global-search/news_test.ts
 
       - name: Push-notification key for the functions
         if: env.SUPABASE_ACCESS_TOKEN != ''
