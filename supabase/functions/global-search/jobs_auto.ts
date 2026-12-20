@@ -10,19 +10,19 @@ type Job = { url: string; title: string; company: string | null; location: strin
 
 const SITES: Record<string, { q: string; names: [RegExp, string][]; where: string }> = {
   EG: {
-    q: "site:wuzzuf.net/jobs/p OR site:linkedin.com/jobs/view OR site:forasna.com OR site:bayt.com/en/egypt/jobs OR site:eg.indeed.com/viewjob",
+    q: "wuzzuf.net/jobs/p|linkedin.com/jobs/view",
     names: [[/wuzzuf\.net\/jobs\/p\//, "Wuzzuf"], [/linkedin\.com\/jobs\/view\//, "LinkedIn"], [/forasna\.com\/(a3lan-wazifa|job|wazifa)/, "Forasna"],
       [/bayt\.com\/.*jobs\/[^/?]*\d{5,}/, "Bayt"], [/indeed\.com\/(viewjob|rc\/clk|m\/viewjob)/, "Indeed"]],
     where: "مصر",
   },
   SA: {
-    q: "site:bayt.com/en/saudi-arabia/jobs OR site:linkedin.com/jobs/view OR site:naukrigulf.com OR site:sa.indeed.com/viewjob",
+    q: "bayt.com/en/saudi-arabia/jobs|linkedin.com/jobs/view",
     names: [[/bayt\.com\/.*jobs\/[^/?]*\d{5,}/, "Bayt"], [/linkedin\.com\/jobs\/view\//, "LinkedIn"], [/naukrigulf\.com\/.+-jid-\d+/, "Naukrigulf"],
       [/indeed\.com\/(viewjob|rc\/clk|m\/viewjob)/, "Indeed"]],
     where: "السعودية",
   },
   AE: {
-    q: "site:bayt.com/en/uae/jobs OR site:linkedin.com/jobs/view OR site:naukrigulf.com OR site:ae.indeed.com/viewjob",
+    q: "bayt.com/en/uae/jobs|naukrigulf.com",
     names: [[/bayt\.com\/.*jobs\/[^/?]*\d{5,}/, "Bayt"], [/linkedin\.com\/jobs\/view\//, "LinkedIn"], [/naukrigulf\.com\/.+-jid-\d+/, "Naukrigulf"],
       [/indeed\.com\/(viewjob|rc\/clk|m\/viewjob)/, "Indeed"]],
     where: "الإمارات",
@@ -51,24 +51,27 @@ function parseTitle(raw: string, site: string, where: string) {
   return { title: title.slice(0, 140), company, location: (location ?? where).slice(0, 80) };
 }
 
+/** Serper doesn't accept "site:a OR site:b", so each job site is its own search (2 per term). */
 async function serperJobs(key: string, cc: string, term: string, ask: string): Promise<Job[]> {
   const s = SITES[cc];
-  const r = await fetch("https://google.serper.dev/search", {
-    method: "POST",
-    headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-    body: JSON.stringify({ q: `${ask} ${s.q}`, gl: cc.toLowerCase(), hl: cc === "AE" ? "en" : "ar", num: 20, tbs: "qdr:m" }),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!r.ok) throw new Error(`serper ${r.status} ${(await r.text()).slice(0, 80)}`);
-  // deno-lint-ignore no-explicit-any
-  const organic = ((await r.json())?.organic ?? []) as any[];
   const out: Job[] = [];
-  for (const o of organic) {
-    const url = String(o.link ?? "");
-    const site = s.names.find(([re]) => re.test(url))?.[1];
-    if (!site || !o.title || !url.startsWith("https://")) continue;
-    const p = parseTitle(String(o.title), site, s.where);
-    out.push({ url, ...p, via: site, posted: o.date ?? null, job_type: null, logo: o.imageUrl ?? null, query: term });
+  for (const site of s.q.split("|")) {
+    const r = await fetch("https://google.serper.dev/search", {
+      method: "POST",
+      headers: { "X-API-KEY": key, "Content-Type": "application/json" },
+      body: JSON.stringify({ q: `${ask} site:${site}`, gl: cc.toLowerCase(), hl: cc === "AE" ? "en" : "ar", num: 10 }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!r.ok) throw new Error(`serper ${r.status} ${(await r.text()).slice(0, 80)}`);
+    // deno-lint-ignore no-explicit-any
+    const organic = ((await r.json())?.organic ?? []) as any[];
+    for (const o of organic) {
+      const url = String(o.link ?? "");
+      const name = s.names.find(([re]) => re.test(url))?.[1];
+      if (!name || !o.title || !url.startsWith("https://")) continue;
+      const p = parseTitle(String(o.title), name, s.where);
+      out.push({ url, ...p, via: name, posted: o.date ?? null, job_type: null, logo: o.imageUrl ?? null, query: term });
+    }
   }
   return out;
 }
