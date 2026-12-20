@@ -20,7 +20,7 @@ jobs:
           echo "== auth settings (read only)"
           curl -sS "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            | jq '{mailer_autoconfirm, external_email_enabled, external_google_enabled, disable_signup, password_min_length}'
+            | jq '{mailer_autoconfirm, external_email_enabled, external_google_enabled, disable_signup, password_min_length, password_required_characters, mailer_otp_exp, security_captcha_enabled, rate_limit_email_sent, rate_limit_verify, rate_limit_token_refresh, rate_limit_otp, refresh_token_rotation_enabled, security_refresh_token_reuse_interval, jwt_exp, site_url, uri_allow_list, mfa_totp_enroll_enabled, password_hibp_enabled}'
           echo "== plan (read only)"
           ORG=$(curl -sS "https://api.supabase.com/v1/projects/$PROJECT_REF" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.organization_id')
           curl -sS "https://api.supabase.com/v1/organizations/$ORG" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq '{plan, opt_in_tags}'

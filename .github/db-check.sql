@@ -1,5 +1,18 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'sec', json_build_object(
+    'no_rls', (select json_agg(c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity),
+    'anon_tables', (select json_agg(distinct table_name) from information_schema.role_table_grants
+               where grantee = 'anon' and table_schema = 'public' and privilege_type in ('INSERT','UPDATE','DELETE')),
+    'anon_funcs', (select json_agg(p.proname order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+               where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),
+    'definer_no_path', (select json_agg(n.nspname || '.' || p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+               where n.nspname in ('public','private') and p.prosecdef
+                 and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')),
+    'buckets', (select json_agg(json_build_object('id', id, 'public', public, 'max', file_size_limit, 'mime', allowed_mime_types)) from storage.buckets),
+    'admins', (select count(*) from public.admins),
+    'profile_admins', (select count(*) from public.profiles where is_admin)),
   'outreach', (select json_agg(json_build_object('email', email, 'status', status, 'sent', sent_at)) from public.partner_outreach),
   'zahra', (select json_agg(json_build_object('id', p.id, 'name', p.name, 'created', p.created_at, 'seen', p.last_seen_at,
       'is_store', p.is_store, 'store_until', p.store_until, 'verified', p.verified, 'pts', private.points_of(p.id),
