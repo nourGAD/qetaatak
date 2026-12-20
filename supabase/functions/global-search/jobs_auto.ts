@@ -30,15 +30,26 @@ const SITES: Record<string, { q: string; names: [RegExp, string][]; where: strin
 };
 
 /** What people search for most, plus the common jobs. [country, what we save it as, what we ask Google]. */
-export const JOB_TERMS: [string, string, string][] = [
-  ...["محاسب", "مبيعات", "خدمة عملاء", "كول سنتر", "شغل من البيت", "مهندس مدني", "مهندس كهرباء", "مهندس ميكانيكا",
-    "مبرمج", "مصمم جرافيك", "تسويق", "سكرتارية", "موارد بشرية", "مندوب مبيعات", "سواق", "أمن", "كاشير", "أمين مخزن",
-    "صيدلي", "ممرض", "طبيب", "مدرس", "شيف", "فني صيانة", "محامي", "إدخال بيانات", "موظف إداري", "حديث التخرج",
-    "مهندس زراعي", "مهندس بترول"].map((t): [string, string, string] => ["EG", t, `وظيفة ${t} مصر`]),
-  ...["محاسب", "مبيعات", "مهندس", "سائق", "ممرض", "خدمة عملاء"].map((t): [string, string, string] => ["SA", t, `وظيفة ${t} السعودية`]),
-  ...[["محاسب", "accountant"], ["مبيعات", "sales"], ["استقبال", "receptionist"], ["سائق", "driver"], ["مهندس", "engineer"], ["خدمة عملاء", "customer service"]]
-    .map(([ar, en]): [string, string, string] => ["AE", ar, `${en} jobs UAE`]),
-];
+export const JOB_TERMS: [string, string, string][] = (() => {
+  // Arabic name (what the app chips search) → English title (what most job posts use).
+  const EG: [string, string][] = [
+    ["محاسب", "Accountant"], ["مبيعات", "Sales"], ["خدمة عملاء", "Customer Service"], ["كول سنتر", "Call Center"],
+    ["شغل من البيت", "Work from home"], ["مهندس مدني", "Civil Engineer"], ["مهندس كهرباء", "Electrical Engineer"],
+    ["مهندس ميكانيكا", "Mechanical Engineer"], ["مبرمج", "Software Developer"], ["مصمم جرافيك", "Graphic Designer"],
+    ["تسويق", "Marketing"], ["سكرتارية", "Secretary"], ["موارد بشرية", "HR"], ["مندوب مبيعات", "Sales Representative"],
+    ["سواق", "Driver"], ["أمن", "Security"], ["كاشير", "Cashier"], ["أمين مخزن", "Storekeeper"], ["صيدلي", "Pharmacist"],
+    ["ممرض", "Nurse"], ["طبيب", "Doctor"], ["مدرس", "Teacher"], ["شيف", "Chef"], ["فني صيانة", "Maintenance Technician"],
+    ["محامي", "Lawyer"], ["إدخال بيانات", "Data Entry"], ["موظف إداري", "Administrative"], ["حديث التخرج", "Fresh Graduate"],
+    ["مهندس زراعي", "Agricultural Engineer"], ["مهندس بترول", "Petroleum Engineer"],
+  ];
+  const GULF: [string, string][] = [["محاسب", "Accountant"], ["مبيعات", "Sales"], ["مهندس", "Engineer"], ["سائق", "Driver"],
+    ["ممرض", "Nurse"], ["خدمة عملاء", "Customer Service"], ["استقبال", "Receptionist"]];
+  return [
+    ...EG.map(([ar, en]): [string, string, string] => ["EG", ar, `${en} jobs Egypt`]),
+    ...GULF.map(([ar, en]): [string, string, string] => ["SA", ar, `${en} jobs Saudi Arabia`]),
+    ...GULF.map(([ar, en]): [string, string, string] => ["AE", ar, `${en} jobs UAE`]),
+  ];
+})();
 
 function parseTitle(raw: string, site: string, where: string) {
   const parts = raw.split(/\s+[-|–]\s+/).map((x) => x.trim()).filter(Boolean)
@@ -59,7 +70,7 @@ async function serperJobs(key: string, cc: string, term: string, ask: string): P
     const r = await fetch("https://google.serper.dev/search", {
       method: "POST",
       headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ q: `${ask} site:${site}`, gl: cc.toLowerCase(), hl: cc === "AE" ? "en" : "ar", num: 10 }),
+      body: JSON.stringify({ q: `${ask} site:${site}`, gl: cc.toLowerCase(), hl: "en", num: 10 }),
       signal: AbortSignal.timeout(15000),
     });
     if (!r.ok) throw new Error(`serper ${r.status} ${(await r.text()).slice(0, 80)}`);
