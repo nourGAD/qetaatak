@@ -1,5 +1,6 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'crons', (select json_agg(jobname || ' | ' || schedule || ' | ' || left(command, 90) order by jobname) from cron.job where active),
   'jobs', (select json_agg(json_build_object('via', via, 'n', n)) from (select via, count(*) n from public.external_jobs group by via order by 2 desc) x),
   'jobs_sample', (select json_agg(t) from (select title || ' | ' || coalesce(company,'') || ' | ' || coalesce(location,'') || ' | ' || query t from public.external_jobs where query not like 'feed:%' order by updated_at desc limit 8) x),
   'errors_7d', (select json_agg(json_build_object('n', n, 'v', v, 'p', p, 'm', m) order by n desc) from (
