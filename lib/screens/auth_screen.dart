@@ -224,7 +224,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
                 ),
-                validator: (v) => (v == null || v.length < 6) ? context.tr('shortPassword') : null,
+                validator: (v) => (v == null || v.length < (_signup ? 8 : 6)) ? context.tr('shortPassword') : null,
                 onFieldSubmitted: (_) => _submit(),
               ),
               if (!_signup)

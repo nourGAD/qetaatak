@@ -31,7 +31,7 @@ const Map<String, Map<String, String>> _strings = {
   'loginRequired': {'ar': 'لازم تسجّل دخول الأول', 'en': 'Please log in first'},
   'loginToContinue': {'ar': 'سجّل دخول عشان تبيع وتكلم البايعين وتحفظ الإعلانات', 'en': 'Log in to sell, chat with sellers and save listings'},
   'invalidEmail': {'ar': 'اكتب إيميل صحيح', 'en': 'Enter a valid email'},
-  'shortPassword': {'ar': 'كلمة السر 6 حروف على الأقل', 'en': 'Password must be at least 6 characters'},
+  'shortPassword': {'ar': 'كلمة السر 8 حروف على الأقل', 'en': 'Password must be at least 8 characters'},
   'or': {'ar': 'أو', 'en': 'or'},
   'forgotPassword': {'ar': 'نسيت كلمة السر؟', 'en': 'Forgot password?'},
   'resetPassword': {'ar': 'تغيير كلمة السر', 'en': 'Reset password'},

@@ -3,6 +3,7 @@
 // Needs the function secret GEMINI_API_KEY (free key from https://aistudio.google.com/apikey).
 // Optional: GEMINI_MODEL (default gemini-2.5-flash), AI_DAILY_LIMIT (default 15 per user per day).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { withCors } from "../_shared/cors.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = {
@@ -10,7 +11,7 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-Deno.serve(async (req) => {
+Deno.serve(withCors(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const key = Deno.env.get("GEMINI_API_KEY");
@@ -85,4 +86,4 @@ If the photo shows no sellable item, return {"error":"no_item"}.`;
     console.error(e);
     return Response.json({ error: "server" }, { status: 500, headers: cors });
   }
-});
+}));

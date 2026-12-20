@@ -22,6 +22,7 @@ import { refreshAutoDeals } from "./auto_deals.ts";
 import { refreshAdmitadCoupons } from "./partner_coupons.ts";
 import { refreshAwinCoupons } from "./awin_coupons.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { withCors } from "../_shared/cors.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -1352,7 +1353,7 @@ function mirrorImages(products: unknown): void {
   if (rt?.waitUntil) rt.waitUntil(job);
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withCors(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (!(await rateOk(req))) {
     return Response.json({ products: [], error: "rate_limited" }, { status: 429, headers: { ...cors, "Retry-After": "60" } });
@@ -1362,7 +1363,7 @@ Deno.serve(async (req) => {
     try { mirrorImages((await res.clone().json())?.products); } catch (_) { /* not json */ }
   }
   return res;
-});
+}));
 
 async function handle(req: Request): Promise<Response> {
   try {

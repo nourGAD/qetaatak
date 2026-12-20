@@ -179,11 +179,13 @@ for q, offers in compare:
     desc = (f"أقل سعر لـ {q} دلوقتي {fmt(low['price'])} ج.م في {low['source']}. قارن أسعار "
             + "، ".join(stores[:6]) + " واختار الأرخص.")
     rows_html = []
+    offers = [o for o in offers if str(o.get("product_url", "")).startswith(("https://", "http://"))]
     for i, o in enumerate(offers):
         lowest = (o.get("low_30") is not None and o.get("high_30") is not None
                   and float(o["price"]) <= float(o["low_30"]) and float(o["high_30"]) > float(o["price"]))
         badge = ' <span class="tag">أقل سعر في 30 يوم</span>' if lowest else ""
-        img = f'<img src="{html.escape(o["image_url"], quote=True)}" alt="" loading="lazy">' if o.get("image_url") else ""
+        img = (f'<img src="{html.escape(o["image_url"], quote=True)}" alt="" loading="lazy">'
+               if str(o.get("image_url") or "").startswith("https://") else "")
         rows_html.append(
             f'<a class="o{" best" if i == 0 else ""}" href="{html.escape(o["product_url"], quote=True)}" rel="nofollow sponsored noopener" target="_blank">'
             f'{img}<div class="t">{html.escape(o["title"][:140])}<div class="s">{html.escape(o["source"])}{badge}</div></div>'
@@ -258,7 +260,7 @@ home = home.replace("</head>",
     '<link rel="alternate" hreflang="ar-EG" href="https://qetaatak.com/">\n'
     '<link rel="alternate" hreflang="x-default" href="https://qetaatak.com/">\n'
     '<meta name="keywords" content="قطعتك, بيع وشراء, اعلانات مبوبة مصر, قطع غيار عربيات, موبايلات مستعملة, مقارنة اسعار, كوبونات خصم, Qetaatak">\n'
-    f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n</head>', 1)
+    '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + '</script>\n</head>', 1)
 with open(os.path.join(WEB, "index.html"), "w", encoding="utf-8") as f:
     f.write(home)
 print("home page: Arabic text + structured data")

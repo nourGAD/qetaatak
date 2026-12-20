@@ -1,4 +1,4 @@
-# Sign-up settings (run by hand): 6-digit email code instead of 8.
+# Sign-up settings (run by hand): 6-digit email code, passwords 8+, email links/codes expire after 30 minutes.
 name: Auth settings
 on:
   workflow_dispatch:
@@ -12,4 +12,4 @@ jobs:
         run: |
           curl -sS -X PATCH "https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/config/auth" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
-            -d '{"mailer_otp_length":6}' | jq -c '{mailer_otp_length, mailer_autoconfirm}'
+            -d '{"mailer_otp_length":6,"password_min_length":8,"mailer_otp_exp":1800}' | jq -c '{mailer_otp_length, mailer_autoconfirm, password_min_length, mailer_otp_exp}'

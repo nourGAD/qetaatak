@@ -203,7 +203,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
                 ),
-                validator: (v) => (v == null || v.length < 6) ? context.tr('shortPassword') : null,
+                validator: (v) => (v == null || v.length < 8) ? context.tr('shortPassword') : null,
               ),
             ],
             const SizedBox(height: 20),
