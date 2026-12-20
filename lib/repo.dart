@@ -1232,7 +1232,7 @@ class Repo {
       List<Map<String, dynamic>>.from(await db
           .from('news_items')
           .select('title, source, url, published_at')
-          .eq('country', country)
+          .inFilter('country', [country, 'ALL'])
           .eq('topic', topic)
           .order('published_at', ascending: false)
           .limit(limit));

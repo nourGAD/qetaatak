@@ -11,6 +11,20 @@ const TOPICS: Record<string, string> = {
   business: "/headlines/section/topic/BUSINESS",
   sports: "/headlines/section/topic/SPORTS",
 };
+const COUNTRY_AR: Record<string, string> = { EG: "مصر", SA: "السعودية", AE: "الإمارات" };
+const TOPIC_AR: Record<string, string> = { top: "أخبار", business: "اقتصاد", sports: "رياضة" };
+
+/** Arabic publishers' own feeds (shown to every country, stored as country "ALL"). */
+const PUBLISHER_FEEDS: { topic: string; source: string; url: string }[] = [
+  { topic: "top", source: "BBC عربي", url: "https://feeds.bbci.co.uk/arabic/rss.xml" },
+  { topic: "top", source: "CNN بالعربية", url: "https://arabic.cnn.com/api/v1/rss/rss.xml" },
+  { topic: "top", source: "RT عربي", url: "https://arabic.rt.com/rss/" },
+  { topic: "business", source: "CNN بالعربية", url: "https://arabic.cnn.com/api/v1/rss/business/rss.xml" },
+  { topic: "business", source: "RT عربي", url: "https://arabic.rt.com/rss/business/" },
+  { topic: "sports", source: "CNN بالعربية", url: "https://arabic.cnn.com/api/v1/rss/sport/rss.xml" },
+  { topic: "sports", source: "RT عربي", url: "https://arabic.rt.com/rss/sport/" },
+  { topic: "sports", source: "BBC عربي", url: "https://feeds.bbci.co.uk/arabic/sports/rss.xml" },
+];
 
 function decode(s: string): string {
   return s
@@ -23,15 +37,15 @@ function decode(s: string): string {
 }
 
 function tag(block: string, name: string): string {
-  const m = block.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`));
+  const m = block.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, "i"));
   return m ? decode(m[1]) : "";
 }
 
-export function parseRss(xml: string, limit = 30) {
+export function parseRss(xml: string, limit = 30, fixedSource = "") {
   const out: { title: string; source: string; url: string; published_at: string | null }[] = [];
-  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+  for (const m of xml.matchAll(/<item[\s>]([\s\S]*?)<\/item>/g)) {
     const b = m[1];
-    const source = tag(b, "source");
+    const source = fixedSource || tag(b, "source") || tag(b, "News:Source");
     let title = tag(b, "title");
     if (source && title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3)).trim();
     const url = tag(b, "link");
@@ -43,24 +57,50 @@ export function parseRss(xml: string, limit = 30) {
   return out;
 }
 
+async function getFeed(url: string) {
+  const r = await fetch(url, {
+    signal: AbortSignal.timeout(12000),
+    headers: { "user-agent": "Mozilla/5.0 (compatible; QetaatakNews/1.0)", accept: "application/rss+xml, application/xml, text/xml" },
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return await r.text();
+}
+
+async function save(supabase: Db, rows: Record<string, unknown>[]) {
+  if (!rows.length) return 0;
+  const { error } = await supabase.from("news_items").upsert(rows, { onConflict: "country,topic,url", ignoreDuplicates: true });
+  if (error) throw error;
+  return rows.length;
+}
+
 export async function refreshNews(supabase: Db) {
-  const counts: Record<string, number> = {};
+  const counts: Record<string, number | string> = {};
+  // 1) Per country: Google News, then Bing News if Google refuses us.
   for (const cc of COUNTRIES) {
     for (const [topic, path] of Object.entries(TOPICS)) {
-      try {
-        const url = `https://news.google.com/rss${path}?hl=ar&gl=${cc}&ceid=${cc}:ar`;
-        const r = await fetch(url, { signal: AbortSignal.timeout(12000), headers: { "user-agent": "Mozilla/5.0 Qetaatak" } });
-        if (!r.ok) { counts[`${cc}_${topic}`] = -r.status; continue; }
-        const rows = parseRss(await r.text()).map((x) => ({ ...x, country: cc, topic }));
-        if (rows.length) {
-          const { error } = await supabase.from("news_items").upsert(rows, { onConflict: "url", ignoreDuplicates: true });
-          if (error) throw error;
+      const key = `${cc}_${topic}`;
+      const tries = [
+        `https://news.google.com/rss${path}?hl=ar&gl=${cc}&ceid=${cc}:ar`,
+        `https://www.bing.com/news/search?q=${encodeURIComponent(`${TOPIC_AR[topic]} ${COUNTRY_AR[cc]}`)}&format=rss&setlang=ar&cc=${cc}`,
+      ];
+      for (const url of tries) {
+        try {
+          const rows = parseRss(await getFeed(url)).map((x) => ({ ...x, country: cc, topic }));
+          counts[key] = await save(supabase, rows);
+          if (rows.length) break;
+        } catch (e) {
+          counts[key] = String(e).slice(0, 40);
         }
-        counts[`${cc}_${topic}`] = rows.length;
-      } catch (e) {
-        counts[`${cc}_${topic}`] = -1;
-        console.error("news", cc, topic, String(e).slice(0, 120));
       }
+    }
+  }
+  // 2) Publishers' own feeds, for everyone.
+  for (const f of PUBLISHER_FEEDS) {
+    const key = `ALL_${f.topic}_${f.source}`;
+    try {
+      counts[key] = await save(supabase, parseRss(await getFeed(f.url), 20, f.source).map((x) => ({ ...x, country: "ALL", topic: f.topic })));
+    } catch (e) {
+      counts[key] = String(e).slice(0, 40);
     }
   }
   await supabase.from("news_items").delete().lt("created_at", new Date(Date.now() - 3 * 864e5).toISOString());
