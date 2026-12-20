@@ -70,7 +70,7 @@ class _StoreScreenState extends State<StoreScreen> {
         if ((answers['link'] ?? '').isNotEmpty) '${context.tr('storeQLink')}: ${answers['link']}',
         '${context.tr('storeQMonths')}: $_months',
       ].join('\n');
-      await launchUrl(Uri.https('wa.me', '/${Contacts.support}', {'text': msg}), mode: LaunchMode.externalApplication);
+      await launchUrl(Uri.https('wa.me', '/${Contacts.developer}', {'text': msg}), mode: LaunchMode.externalApplication);
     } catch (_) {
       if (mounted) showSnack(context, context.tr('error'));
     } finally {
