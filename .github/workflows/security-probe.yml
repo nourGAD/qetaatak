@@ -19,6 +19,7 @@ jobs:
           echo "== adsense tag in page: $(curl -s $S/ | grep -o 'adsbygoogle.js?client=ca-pub-[0-9]*' | head -1)"
           echo "== csp: $(curl -sI $S/ | grep -i content-security-policy | grep -o 'adtrafficquality' | head -1)"
           echo "== privacy ads section: $(curl -sL $S/privacy | grep -o 'Google AdSense' | head -1)"
+          for a in assets/assets/brand/logo.png assets/assets/brand/web-marketplace.webp assets/AssetManifest.bin.json; do echo "== asset $a: $(curl -s -o /dev/null -w '%{http_code} %{content_type} %{size_download}' $S/$a)"; done
           echo "== http -> https: $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://qetaatak.com/)"
           echo "== brotli: $(curl -s -o /dev/null -D - -H 'Accept-Encoding: br' $S/main.dart.js | grep -i content-encoding)"
           for f in .git/config .env firebase.json pubspec.yaml android/key.properties; do echo "exposed $f -> $(curl -s $S/$f | head -c 60 | tr -d '\n')"; done
