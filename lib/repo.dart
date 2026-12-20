@@ -1218,6 +1218,14 @@ class Repo {
   /// The country whose coupons show first (Egypt when unknown).
   static Future<String> couponCountry() async => (await shoppingCountry()) ?? 'EG';
 
+  /// Ask the server to refresh a section from its sources (news_pull / deals_pull / jobs_pull).
+  /// Each section refreshes at most once per cooldown; otherwise this is a cheap no-op.
+  static Future<void> pullFresh(String kind) async {
+    try {
+      await db.functions.invoke('global-search', body: {'kind': kind});
+    } catch (_) {}
+  }
+
   // ---------- قطعتك الإخبارية ----------
   /// News exists for Egypt, Saudi Arabia and the UAE; others see Egypt.
   static Future<String> newsCountry() async {

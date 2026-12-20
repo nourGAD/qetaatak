@@ -49,7 +49,9 @@ class _JobsScreenState extends State<JobsScreen> {
     setState(() => _loading = true);
     try {
       // Saved jobs are free; the job sites are asked only when the person taps "search the sites".
-      final res = await Repo.searchJobs(q.isEmpty ? 'jobs' : q, live: live);
+      // "Refresh from the sites" with no search words: refresh the common jobs (at most twice a day).
+      if (live && q.isEmpty) await Repo.pullFresh('jobs_pull');
+      final res = await Repo.searchJobs(q.isEmpty ? 'jobs' : q, live: live && q.isNotEmpty);
       if (!mounted) return;
       setState(() {
         _jobs = res.jobs;

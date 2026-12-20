@@ -67,6 +67,7 @@ class _NewsListState extends State<_NewsList> with AutomaticKeepAliveClientMixin
     super.build(context);
     return RefreshIndicator(
       onRefresh: () async {
+        await Repo.pullFresh('news_pull');
         final f = Repo.news(widget.country, widget.topic);
         setState(() => _items = f);
         await f;
@@ -126,6 +127,7 @@ class _GoldTabState extends State<_GoldTab> {
     final mine = Repo.currencyOf(widget.country);
     return RefreshIndicator(
       onRefresh: () async {
+        await Repo.pullFresh('news_pull');
         final f = Repo.goldPrices();
         setState(() => _prices = f);
         await f;

@@ -1378,6 +1378,36 @@ async function handle(req: Request): Promise<Response> {
     if (categoryId !== null && (!Number.isSafeInteger(categoryId) || categoryId <= 0)) {
       return Response.json({ products: [], error: "invalid category" }, { status: 400, headers: cors });
     }
+    // Refresh on demand (pull to refresh / "refresh" button) instead of on a timer. Anyone may ask,
+    // but each section refreshes from its sources at most once per cooldown; otherwise saved data is used.
+    if (body.kind === "news_pull" || body.kind === "deals_pull" || body.kind === "jobs_pull") {
+      const cool = { news_pull: 20, deals_pull: 180, jobs_pull: 720 }[body.kind as string] as number; // minutes
+      const key = `pull:${body.kind}`;
+      const { data: last } = await supabase.from("external_search_cache").select("fetched_at").eq("query", key).maybeSingle();
+      if (last && Date.now() - new Date(last.fetched_at).getTime() < cool * 60_000) {
+        return Response.json({ refreshed: false, next_in_min: Math.ceil(cool - (Date.now() - new Date(last.fetched_at).getTime()) / 60_000) }, { headers: cors });
+      }
+      await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: 0 });
+      if (body.kind === "news_pull") {
+        const gold = await refreshGold(supabase).catch(() => ({}));
+        const news = await refreshNews(supabase).catch(() => ({}));
+        return Response.json({ refreshed: true, ...gold, news }, { headers: cors });
+      }
+      const job = body.kind === "jobs_pull"
+        ? refreshJobs(supabase, SERPER_KEY, 8)
+        : (async () => {
+          await refreshAutoDeals(supabase, Deno.env.get("DEALS_PUBLIC_FEEDS") ?? "[]").catch(() => null);
+          await refreshSheet(supabase).catch(() => null);
+          await refreshAdmitadCoupons(supabase).catch(() => null);
+          await refreshAwinCoupons(supabase).catch(() => null);
+          await mirrorRecentImages(60).catch(() => 0);
+        })();
+      // Long work keeps running after we answer; the app reloads saved data.
+      // deno-lint-ignore no-explicit-any
+      const rt = (globalThis as any).EdgeRuntime;
+      if (rt?.waitUntil) rt.waitUntil(job); else await job;
+      return Response.json({ refreshed: true, started: true }, { headers: cors });
+    }
     // Jobs: remote job APIs + popular job searches in rotation, every 6 hours (pg_cron).
     if (body.kind === "jobs_auto") {
       const secret = Deno.env.get("NOTIFY_SECRET") ?? "";

@@ -103,6 +103,7 @@ class _CouponsState extends State<_Coupons> {
   }
 
   Future<void> _reload() async {
+    await Repo.pullFresh('deals_pull');
     setState(() => _future = _load());
     try { await _future; } catch (_) {}
   }
@@ -517,7 +518,10 @@ class _StoreDealsState extends State<_StoreDeals> {
     final shown = (_showAbroad ? _abroad : _items)
         .where((p) => !p.expired && (_store == null || p.source.toLowerCase() == _store!.toLowerCase())).toList();
     return RefreshIndicator(
-        onRefresh: () => _load(),
+        onRefresh: () async {
+          await Repo.pullFresh('deals_pull');
+          await _load();
+        },
         child: ListView(padding: const EdgeInsets.all(12), children: [
           if (myId != null) const _DealReport(),
           if (_alerts != null) SwitchListTile.adaptive(
