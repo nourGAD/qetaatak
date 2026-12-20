@@ -14,6 +14,11 @@ jobs:
         run: |
           code() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
           echo "== site headers"; curl -sI "$S/" | grep -iE "strict-transport|content-security|x-frame|x-content-type|referrer-policy|permissions-policy|content-encoding" || true
+          echo "== ads.txt: $(curl -s $S/ads.txt)"
+          echo "== app-ads.txt: $(curl -s $S/app-ads.txt)"
+          echo "== adsense tag in page: $(curl -s $S/ | grep -o 'adsbygoogle.js?client=ca-pub-[0-9]*' | head -1)"
+          echo "== csp: $(curl -sI $S/ | grep -i content-security-policy | grep -o 'adtrafficquality' | head -1)"
+          echo "== privacy ads section: $(curl -s $S/privacy.html | grep -o 'Google AdSense' | head -1)"
           echo "== http -> https: $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://qetaatak.com/)"
           echo "== brotli: $(curl -s -o /dev/null -D - -H 'Accept-Encoding: br' $S/main.dart.js | grep -i content-encoding)"
           for f in .git/config .env firebase.json pubspec.yaml android/key.properties; do echo "exposed $f -> $(curl -s $S/$f | head -c 60 | tr -d '\n')"; done
