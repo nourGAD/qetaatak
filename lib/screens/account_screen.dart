@@ -12,6 +12,7 @@ import '../l10n/strings.dart';
 import '../models.dart';
 import '../push.dart';
 import '../repo.dart';
+import '../review_prompt.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'admin_screen.dart';
@@ -270,6 +271,14 @@ class _AccountScreenState extends State<AccountScreen> {
           onTap: () => _push(const PointsScreen()),
         ),
         const InviteCard(),
+        if (!kIsWeb)
+          ListTile(
+            leading: const Icon(Icons.star_rate_rounded, color: Color(0xFFF59F00)),
+            title: Text(context.tr('rateApp')),
+            subtitle: Text(context.tr('rateAppSub')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: ReviewPrompt.openStore,
+          ),
         ListTile(
           leading: const AppAvatar(size: 28),
           title: Text(context.tr('talkToApp')),

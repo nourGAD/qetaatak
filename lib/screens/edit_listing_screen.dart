@@ -13,6 +13,7 @@ import '../details.dart';
 import '../l10n/strings.dart';
 import '../rate.dart';
 import '../repo.dart';
+import '../review_prompt.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'shell.dart';
@@ -356,6 +357,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
       );
       if (widget.listingId == null) {
         NativeBridge.fbEvent('PostListing', {'category_id': _categoryId, 'kind': Details.kindOf(_categoryId) ?? 'sell'});
+        ReviewPrompt.maybeAsk(); // happy moment: ad is live
       }
       if (!mounted) return;
       if (!_isEdit && Repo.lastSavePending) {

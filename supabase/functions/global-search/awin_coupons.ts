@@ -25,8 +25,12 @@ export function awinRow(raw: unknown, now = Date.now()): Row | null {
   if ((Number.isFinite(start) && start > now) || (Number.isFinite(end) && end <= now)) return null;
   const countries = Array.isArray(regions.list) ? regions.list.map((x) => str(object(x).countryCode).toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c)) : [];
   if (regions.all !== true && countries.length === 0) return null;
-  return { external_id: String(p.promotionId), store: store.slice(0,80),
-    title: (title + (terms ? " — " + terms : "")).slice(0,200), code: code.slice(0,60) || null,
+  // Skip notes meant for publishers (commission terms) and codes that aren't codes ("50% Discount").
+  if (/commission/i.test(title) || (code && !/^[A-Z0-9_-]{3,30}$/i.test(code))) return null;
+  // Drop empty-ish terms ("N/A", "no", "applies to all commission groups").
+  const cleanTerms = /^(n\/?a|no|none|-|applies to all commission groups\.?)$/i.test(terms.trim()) || /commission/i.test(terms) ? "" : terms;
+  return { external_id: String(p.promotionId), store: store.replace(/\s*affiliate program\s*$/i, "").slice(0,80),
+    title: (title + (cleanTerms ? " — " + cleanTerms : "")).slice(0,200), code: code.slice(0,60) || null,
     url, expires_at: Number.isFinite(end) ? new Date(end).toISOString() : null,
     region: regions.all === true ? null : [...new Set(countries)].join(","), image_url: null };
 }

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:app_links/app_links.dart';
 
 import 'ads.dart';
+import 'review_prompt.dart';
 import 'analytics.dart';
 import 'app_state.dart';
 import 'config.dart';
@@ -44,6 +45,7 @@ Future<void> main() async {
   Analytics.init(); // counts app opens / installs for the dashboard
   Push.init(); // Android only; does nothing on the website
   Ads.init(); // AdMob, Android only; no-op on the website
+  ReviewPrompt.countOpen(); // for asking a Play rating later, at a happy moment
   Invites.checkReferrer().then((_) => Invites.applyPending()).catchError((_) => null);
   if (kIsWeb) {
     // admin.qetaatak.com opens the admin panel (it checks that the account is an admin).
