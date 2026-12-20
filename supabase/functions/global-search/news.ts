@@ -5,18 +5,9 @@
 // deno-lint-ignore no-explicit-any
 type Db = any;
 
-const COUNTRIES = ["EG", "SA", "AE"] as const;
-const TOPICS: Record<string, string> = {
-  top: "",
-  business: "/headlines/section/topic/BUSINESS",
-  sports: "/headlines/section/topic/SPORTS",
-};
 
 /** Arabic publishers' own feeds (shown to every country, stored as country "ALL"). */
 const PUBLISHER_FEEDS: { topic: string; source: string; url: string; country?: string }[] = [
-  { country: "EG", topic: "top", source: "اليوم السابع", url: "https://www.youm7.com/rss/SectionRss?SectionID=65" },
-  { country: "EG", topic: "business", source: "اليوم السابع", url: "https://www.youm7.com/rss/SectionRss?SectionID=297" },
-  { country: "EG", topic: "sports", source: "اليوم السابع", url: "https://www.youm7.com/rss/SectionRss?SectionID=298" },
   { topic: "top", source: "BBC عربي", url: "https://feeds.bbci.co.uk/arabic/rss.xml" },
   { topic: "top", source: "CNN بالعربية", url: "https://arabic.cnn.com/api/v1/rss/rss.xml" },
   { topic: "top", source: "RT عربي", url: "https://arabic.rt.com/rss/" },
@@ -76,23 +67,7 @@ async function save(supabase: Db, rows: Record<string, unknown>[]) {
 
 export async function refreshNews(supabase: Db) {
   const counts: Record<string, number | string> = {};
-  // 1) Per country: Google News (refuses some server addresses; publishers' feeds below cover that).
-  for (const cc of COUNTRIES) {
-    for (const [topic, path] of Object.entries(TOPICS)) {
-      const key = `${cc}_${topic}`;
-      const tries = [`https://news.google.com/rss${path}?hl=ar&gl=${cc}&ceid=${cc}:ar`];
-      for (const url of tries) {
-        try {
-          const rows = parseRss(await getFeed(url)).map((x) => ({ ...x, country: cc, topic }));
-          counts[key] = await save(supabase, rows);
-          if (rows.length) break;
-        } catch (e) {
-          counts[key] = String(e).slice(0, 40);
-        }
-      }
-    }
-  }
-  // 2) Publishers' own feeds, for everyone.
+  // Publishers' own feeds (Google News refuses server requests, so we read the publishers directly).
   for (const f of PUBLISHER_FEEDS) {
     const cc = f.country ?? "ALL";
     const key = `${cc}_${f.topic}_${f.source}`;
