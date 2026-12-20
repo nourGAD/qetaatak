@@ -14,6 +14,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { deliverCouponPush, type CouponLang } from "./coupon_push.ts";
 import { channelCoupons, channelCouponBlocks, splitChannelBlocks } from "../_shared/channel_deals.ts";
+import { fetchRetry } from "../_shared/http.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -32,7 +33,7 @@ type Recipient = { email: string; name: string | null; locale: string | null };
 // ---------------------------------------------------------------- email
 
 async function sendEmail(to: Recipient, subject: string, html: string): Promise<boolean> {
-  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+  const res = await fetchRetry("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({
@@ -271,7 +272,7 @@ async function fcmAccessToken(sa: ServiceAccount): Promise<string | null> {
     "pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"],
   );
   const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${header}.${claims}`));
-  const res = await fetch("https://oauth2.googleapis.com/token", {
+  const res = await fetchRetry("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -312,7 +313,7 @@ async function sendPush(userId: string, title: string, body: string, data: Recor
   let sent = 0;
   for (const d of devices) {
     try {
-      const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      const res = await fetchRetry(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
         method: "POST",
         signal: AbortSignal.timeout(10000),
         headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
@@ -579,7 +580,7 @@ async function sendTopic(condition: string, title: string, body: string, data: R
   if (!sa) return false;
   const access = await fcmAccessToken(sa);
   if (!access) return false;
-  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+  const res = await fetchRetry(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
     method: "POST",
     headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
     body: JSON.stringify({
@@ -762,7 +763,7 @@ async function partnerOutreach(limit = 20) {
   for (const r of rows ?? []) {
     const lang: Lang = r.lang === "en" ? "en" : "ar";
     const { subject, html } = outreachHtml(lang, String(r.org), String(r.segment ?? ""));
-    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    const res = await fetchRetry("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({
@@ -914,7 +915,7 @@ async function dailyChannelPost() {
   let sent = 0;
   for (const message of messages) {
     if (sent) await new Promise((resolve) => setTimeout(resolve, 1100));
-    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const r = await fetchRetry(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ chat_id: chat, text: message, disable_web_page_preview: true }),
     });

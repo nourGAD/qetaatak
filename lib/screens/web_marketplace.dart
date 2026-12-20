@@ -654,7 +654,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           // Sections: one row that scrolls sideways (all of them opens the full grid).
           section(_title(context.tr('categories'), more: () => setState(() => _moreCategories = !_moreCategories))),
           if (widget.lookupsLoading && cats.isEmpty)
-            section(const Center(child: CircularProgressIndicator()))
+            section(const LoadingSkeleton())
           else if (!_moreCategories)
             section(HomeAutoCarousel(key: const ValueKey('home-categories'),
               itemCount: cats.length, cardHeight: 104, cardWidth: wide ? 150 : 112, spacing: 10,

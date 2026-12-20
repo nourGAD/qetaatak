@@ -215,21 +215,22 @@ class Repo {
 
     final oldImages = id == null ? <Map<String, dynamic>>[] :
         await db.from('listing_images').select('id, url').eq('listing_id', listingId);
-    final urls = <String>[];
-    for (var i = 0; i < photos.length; i++) {
-      final p = photos[i];
-      if (p is String) {
-        urls.add(p);
-        continue;
-      }
-      final path = '$uid/$listingId/${DateTime.now().microsecondsSinceEpoch}_$i.jpg';
-      await db.storage.from(AppConfig.imagesBucket).uploadBinary(
-            path,
-            p as Uint8List,
-            fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
-          );
-      urls.add(db.storage.from(AppConfig.imagesBucket).getPublicUrl(path));
-    }
+    // New photos upload together (in parallel); the order of the list is kept.
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final urls = await Future.wait([
+      for (var i = 0; i < photos.length; i++)
+        () async {
+          final p = photos[i];
+          if (p is String) return p;
+          final path = '$uid/$listingId/${stamp}_$i.jpg';
+          await db.storage.from(AppConfig.imagesBucket).uploadBinary(
+                path,
+                p as Uint8List,
+                fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
+              );
+          return db.storage.from(AppConfig.imagesBucket).getPublicUrl(path);
+        }(),
+    ]);
     if (urls.isNotEmpty) {
       await db.from('listing_images').insert([
         for (var i = 0; i < urls.length; i++) {'listing_id': listingId, 'url': urls[i], 'sort_order': i},
@@ -438,14 +439,12 @@ class Repo {
   /// Permanently deletes the user's account and everything they posted.
   static Future<void> deleteAccount() async {
     // Remove photo files first (database rows are removed by cascade).
-    for (final l in await myListings()) {
-      final prefix = '/${AppConfig.imagesBucket}/';
-      final paths = l.images
-          .map((u) => u.contains(prefix) ? Uri.decodeFull(u.split(prefix).last) : null)
-          .whereType<String>()
-          .toList();
-      if (paths.isNotEmpty) await _removeFiles(paths);
-    }
+    final prefix = '/${AppConfig.imagesBucket}/';
+    final paths = [
+      for (final l in await myListings())
+        ...l.images.map((u) => u.contains(prefix) ? Uri.decodeFull(u.split(prefix).last) : null).whereType<String>(),
+    ];
+    if (paths.isNotEmpty) await _removeFiles(paths);
     await db.rpc('delete_my_account');
     await db.auth.signOut();
   }

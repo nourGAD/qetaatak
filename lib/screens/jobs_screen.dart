@@ -175,7 +175,7 @@ class _JobsScreenState extends State<JobsScreen> {
                 Text(context.tr('jobsFrom'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 8),
                 if (_loading)
-                  const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+                  const LoadingSkeleton(count: 4)
                 else if (_searched && _jobs.isEmpty)
                   EmptyState(icon: Icons.work_off_outlined, text: context.tr(_limited ? 'storesLimit' : 'noJobs'))
                 else
@@ -189,7 +189,7 @@ class _JobsScreenState extends State<JobsScreen> {
                 _searchBox(_loadPosts),
                 const SizedBox(height: 10),
                 if (_postsLoading)
-                  const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+                  const LoadingSkeleton(count: 4)
                 else if (_posts.isEmpty)
                   EmptyState(
                     icon: Icons.work_outline,

@@ -290,6 +290,23 @@ const listingGridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
   childAspectRatio: 0.66, // room for price + old price + title + place without overflow on phones
 );
 
+/// A few grey cards while a list loads, instead of a spinner.
+class LoadingSkeleton extends StatelessWidget {
+  final int count;
+  const LoadingSkeleton({super.key, this.count = 6});
+  @override
+  Widget build(BuildContext context) => GridView.extent(
+        maxCrossAxisExtent: 220,
+        childAspectRatio: 0.66,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        padding: const EdgeInsets.all(12),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        children: List.generate(count, (_) => const SkeletonCard()),
+      );
+}
+
 /// Grey placeholder shaped like a listing card, shown while ads load (feels faster than a spinner).
 class SkeletonCard extends StatefulWidget {
   const SkeletonCard({super.key});

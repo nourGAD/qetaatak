@@ -4,6 +4,7 @@
 // Optional: GEMINI_MODEL (default gemini-2.5-flash), AI_DAILY_LIMIT (default 15 per user per day).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withCors } from "../_shared/cors.ts";
+import { fetchRetry } from "../_shared/http.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = {
@@ -52,7 +53,8 @@ ${leaves.join("\n")}
 If the photo shows no sellable item, return {"error":"no_item"}.`;
 
     const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+    const res = await fetchRetry(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+      signal: AbortSignal.timeout(45000),
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({

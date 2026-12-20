@@ -9,6 +9,7 @@
 //   WA_PHONE_ID      (optional) the WhatsApp phone number ID, for the reply
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { channelCoupons, channelCouponBlocks, splitChannelBlocks } from "../_shared/channel_deals.ts";
+import { fetchRetry } from "../_shared/http.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const VERIFY_TOKEN = Deno.env.get("WA_VERIFY_TOKEN") ?? "";
@@ -32,7 +33,7 @@ async function validSignature(body: string, header: string | null): Promise<bool
 async function reply(to: string, text: string): Promise<boolean> {
   if (!WA_TOKEN || !WA_PHONE_ID) return false;
   // A reply within 24 hours of the user's message is free.
-  const response = await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+  const response = await fetchRetry(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: text } }),

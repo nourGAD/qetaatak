@@ -23,6 +23,7 @@ import { refreshAdmitadCoupons } from "./partner_coupons.ts";
 import { refreshAwinCoupons } from "./awin_coupons.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withCors } from "../_shared/cors.ts";
+import { fetchRetry } from "../_shared/http.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -171,7 +172,7 @@ async function serpApi(params: Record<string, string>) {
   const url = new URL("https://serpapi.com/search.json");
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   url.searchParams.set("api_key", SERPAPI_KEY);
-  const res = await fetch(url);
+  const res = await fetchRetry(url, {}, { timeoutMs: 15000, retries: 1 });
   const json = await res.json().catch(() => ({}));
   lastSerpInfo[params.engine] = { status: res.status, error: json.error };
   if (!res.ok || json.error) {
@@ -931,6 +932,7 @@ async function shoppingAbroad(q: string, cc: string, lang: string, categoryId: n
   if (!SERPER_KEY) return [];
   try {
     const res = await fetch("https://google.serper.dev/shopping", {
+      signal: AbortSignal.timeout(15000),
       method: "POST",
       headers: { "X-API-KEY": SERPER_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ q, gl: cc.toLowerCase(), hl: lang === "ar" ? "ar" : "en", num: 20 }),

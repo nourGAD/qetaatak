@@ -423,7 +423,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         body: FutureBuilder<List<Listing>>(
           future: _future,
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+            if (snap.connectionState != ConnectionState.done) return const LoadingSkeleton();
             if (snap.hasError) return EmptyState(icon: Icons.error_outline, text: context.tr('error'));
             final items = snap.data!;
             if (items.isEmpty) {
@@ -536,7 +536,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         body: FutureBuilder<List<Listing>>(
           future: _future,
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+            if (snap.connectionState != ConnectionState.done) return const LoadingSkeleton();
             if (snap.hasError) return EmptyState(icon: Icons.error_outline, text: context.tr('error'));
             final items = snap.data!;
             if (items.isEmpty) return EmptyState(icon: Icons.favorite_border, text: context.tr('noFavorites'));
@@ -640,7 +640,7 @@ class FollowingScreen extends StatelessWidget {
         body: FutureBuilder<List<Profile>>(
           future: Repo.following(),
           builder: (context, s) {
-            if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+            if (s.connectionState != ConnectionState.done) return const LoadingSkeleton();
             final list = s.data ?? const [];
             if (list.isEmpty) return EmptyState(icon: Icons.storefront_outlined, text: context.tr('followingEmpty'));
             return ListView.separated(

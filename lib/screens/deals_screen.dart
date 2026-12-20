@@ -111,7 +111,7 @@ class _CouponsState extends State<_Coupons> {
   Widget build(BuildContext context) => FutureBuilder<(List<Coupon>, bool)>(
     future: _future,
     builder: (context, s) {
-      if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (s.connectionState != ConnectionState.done) return const LoadingSkeleton();
       if (s.hasError) return EmptyState(icon: Icons.error_outline, text: context.tr('error'),
         action: OutlinedButton(onPressed: _reload, child: Text(context.tr('retry'))));
       final (list, admin) = s.data ?? (const <Coupon>[], false);
@@ -605,7 +605,7 @@ class _WatchedPricesState extends State<_WatchedPrices> {
       action: FilledButton(onPressed: () async { if (await requireAuth(context) && mounted) await _reload(); },
         child: Text(context.tr('login'))));
     return FutureBuilder<List<ExternalProduct>>(future: _future, builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (snapshot.connectionState != ConnectionState.done) return const LoadingSkeleton();
       if (snapshot.hasError) return EmptyState(icon: Icons.error_outline, text: context.tr('error'),
         action: OutlinedButton(onPressed: _reload, child: Text(context.tr('retry'))));
       final items = snapshot.data ?? [];
@@ -659,7 +659,7 @@ class _LocalOffersState extends State<_LocalOffers> {
   Widget build(BuildContext context) => FutureBuilder<List<Listing>>(
         future: _future,
         builder: (context, s) {
-          if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+          if (s.connectionState != ConnectionState.done) return const LoadingSkeleton();
           final list = s.data ?? const [];
           if (list.isEmpty) {
             return EmptyState(

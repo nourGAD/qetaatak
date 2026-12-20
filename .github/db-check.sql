@@ -1,5 +1,11 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'perf', json_build_object(
+    'seq_scans', (select json_agg(json_build_object('t', relname, 'seq', seq_scan, 'idx', idx_scan, 'rows', n_live_tup) order by seq_tup_read desc)
+                  from (select * from pg_stat_user_tables where schemaname = 'public' order by seq_tup_read desc limit 10) x),
+    'unused_idx', (select json_agg(indexrelname) from pg_stat_user_indexes where schemaname = 'public' and idx_scan = 0),
+    'slow', (select json_agg(json_build_object('ms', round(mean_exec_time::numeric, 1), 'calls', calls, 'q', left(regexp_replace(query, '\s+', ' ', 'g'), 140)) order by total_exec_time desc)
+             from (select * from extensions.pg_stat_statements where query not ilike '%pg_stat%' order by total_exec_time desc limit 12) s)),
   'sec', json_build_object(
     'no_rls', (select json_agg(c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
                where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity),
