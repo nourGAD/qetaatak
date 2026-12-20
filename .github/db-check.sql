@@ -1,5 +1,24 @@
 -- Read-only health checks (run by .github/workflows/db-check.yml). Only SELECTs here.
 select json_build_object(
+  'errors_7d', (select json_agg(json_build_object('n', n, 'v', v, 'p', p, 'm', m) order by n desc) from (
+       select count(*) n, max(app_version) v, platform p, left(message, 150) m from public.app_errors
+        where created_at > now() - interval '7 days' group by platform, left(message, 150) order by count(*) desc limit 15) e),
+  'engage', json_build_object(
+     'users', (select count(*) from public.profiles),
+     'new_7d', (select count(*) from public.profiles where created_at > now() - interval '7 days'),
+     'active_1d', (select count(*) from public.profiles where last_seen_at > now() - interval '1 day'),
+     'active_7d', (select count(*) from public.profiles where last_seen_at > now() - interval '7 days'),
+     'listings_live', (select count(*) from public.listings where status in ('active','reserved')),
+     'listings_7d', (select count(*) from public.listings where created_at > now() - interval '7 days'),
+     'sellers', (select count(distinct seller_id) from public.listings),
+     'convs_7d', (select count(*) from public.conversations where created_at > now() - interval '7 days'),
+     'msgs_7d', (select count(*) from public.messages where created_at > now() - interval '7 days'),
+     'store_req', (select count(*) from public.store_requests),
+     'stores', (select count(*) from public.profiles where is_store),
+     'feature_req', (select count(*) from public.feature_requests),
+     'searches_7d', (select coalesce(sum(n),0) from public.search_terms where day > current_date - 7),
+     'top_search', (select json_agg(query) from (select query from public.search_terms where day > current_date - 7 group by query order by sum(n) desc limit 15) t),
+     'cats', (select json_agg(c) from (select coalesce(c.name_ar,'?') || ':' || count(*) c from public.listings l left join public.categories c on c.id = l.category_id where l.status = 'active' group by c.name_ar order by count(*) desc limit 8) x)),
   'awin_coupons', (select json_agg(json_build_object('store', store, 'title', left(title, 60), 'code', code, 'region', region)) from public.coupons where source like 'awin%'),
   'net_last', (select json_agg(json_build_object('st', status_code, 'c', left(content::text, 2500), 'at', created) order by created desc) from (select * from net._http_response order by created desc limit 4) r),
   'news', (select json_agg(json_build_object('c', country, 't', topic, 'n', n)) from (select country, topic, count(*) n from public.news_items group by 1,2) x),
