@@ -1267,14 +1267,30 @@ class Repo {
   static String currencyOf(String country) =>
       const {'EG': 'EGP', 'SA': 'SAR', 'AE': 'AED', 'KW': 'KWD', 'QA': 'QAR'}[country] ?? 'USD';
 
-  static Future<List<Map<String, dynamic>>> news(String country, String topic, {int limit = 40}) async =>
-      List<Map<String, dynamic>>.from(await db
-          .from('news_items')
-          .select('title, source, url, published_at')
-          .inFilter('country', [country, 'ALL'])
-          .eq('topic', topic)
-          .order('published_at', ascending: false)
-          .limit(limit));
+  /// Headlines: the visitor's own country first (2 local, then 1 Arab/world), newest first in each.
+  static Future<List<Map<String, dynamic>>> news(String country, String topic, {int limit = 40}) async {
+    Future<List<Map<String, dynamic>>> load(String cc) async => List<Map<String, dynamic>>.from(await db
+        .from('news_items')
+        .select('title, source, url, published_at')
+        .eq('country', cc)
+        .eq('topic', topic)
+        .order('published_at', ascending: false, nullsFirst: false)
+        .limit(limit));
+    final r = await Future.wait([load(country), load('ALL')]);
+    final local = r[0], world = r[1], out = <Map<String, dynamic>>[], seen = <String>{};
+    var i = 0, j = 0;
+    while (out.length < limit && (i < local.length || j < world.length)) {
+      for (var k = 0; k < 2 && i < local.length; k++) {
+        if (seen.add('${local[i]['title']}')) out.add(local[i]);
+        i++;
+      }
+      if (j < world.length) {
+        if (seen.add('${world[j]['title']}')) out.add(world[j]);
+        j++;
+      }
+    }
+    return out;
+  }
 
   static Future<List<Map<String, dynamic>>> goldPrices() async =>
       List<Map<String, dynamic>>.from(await db.from('gold_prices').select('currency, ounce, k24, k21, k18, change_pct, updated_at'));
