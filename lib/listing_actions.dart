@@ -118,7 +118,7 @@ class ListingActions {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.star_rounded, color: Color(0xFFF59F00)),
-                title: Text(ctx.tr('featuredUntilDate', args: {'d': date(featuredUntil!)})),
+                title: Text(ctx.tr('featuredUntilDate', args: {'d': date(featuredUntil)})),
               )
             else
               Card(
@@ -141,7 +141,7 @@ class ListingActions {
                     ? ctx.tr('bumpFreeNow')
                     : credits > 0
                         ? ctx.tr('bumpCredits', args: {'n': '$credits'})
-                        : ctx.tr('bumpWait', args: {'d': date(nextFree!)})),
+                        : ctx.tr('bumpWait', args: {'d': date(nextFree)})),
                 onTap: () async {
                   Navigator.pop(ctx);
                   await bump(context, l);
