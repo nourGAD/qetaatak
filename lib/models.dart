@@ -267,10 +267,13 @@ class Listing {
   // Joined data
   final String? makeAr, makeEn, modelName, categoryAr, categoryEn;
   final Profile? seller;
+  /// The seller confirmed their phone (shown as a badge on listing cards).
+  final bool sellerPhoneVerified;
 
   Listing({
     required this.id,
     required this.sellerId,
+    this.sellerPhoneVerified = false,
     required this.title,
     this.description,
     this.categoryId,
@@ -348,6 +351,7 @@ class Listing {
       categoryAr: cat?['name_ar'] as String?,
       categoryEn: cat?['name_en'] as String?,
       seller: seller == null ? null : Profile.fromMap(seller),
+      sellerPhoneVerified: ((m['owner'] as Map?)?['phone_verified'] as bool?) ?? (seller?['phone_verified'] as bool?) ?? false,
     );
   }
 }
@@ -469,7 +473,11 @@ class Message {
   final int? audioMs;
   final DateTime createdAt;
   final DateTime? readAt;
-  Message(this.id, this.conversationId, this.senderId, this.body, this.createdAt, {this.imageUrl, this.audioUrl, this.audioMs, this.readAt});
+  /// "Make an offer": the price and 'pending' / 'accepted' / 'declined'.
+  final num? offerPrice;
+  final String? offerStatus;
+  Message(this.id, this.conversationId, this.senderId, this.body, this.createdAt,
+      {this.imageUrl, this.audioUrl, this.audioMs, this.readAt, this.offerPrice, this.offerStatus});
   factory Message.fromMap(Map<String, dynamic> m) => Message(
         m['id'] as int,
         m['conversation_id'] as int,
@@ -480,6 +488,8 @@ class Message {
         audioUrl: m['audio_url'] as String?,
         audioMs: (m['audio_ms'] as num?)?.toInt(),
         readAt: m['read_at'] == null ? null : DateTime.parse(m['read_at'] as String),
+        offerPrice: m['offer_price'] as num?,
+        offerStatus: m['offer_status'] as String?,
       );
 }
 

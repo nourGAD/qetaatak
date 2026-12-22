@@ -24,6 +24,8 @@ import 'contact_screen.dart';
 import 'deals_screen.dart';
 import 'edit_listing_screen.dart';
 import 'home_screen.dart';
+import 'jobs_screen.dart';
+import 'news_screen.dart';
 import 'notifications_screen.dart';
 import 'search_screen.dart';
 
@@ -85,6 +87,12 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
       }
       if (kIsWeb && Uri.base.queryParameters['view'] == 'offers' && mounted) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealsScreen()));
+      }
+      if (kIsWeb && Uri.base.queryParameters['view'] == 'jobs' && mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const JobsScreen()));
+      }
+      if (kIsWeb && Uri.base.queryParameters['view'] == 'news' && mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewsScreen()));
       }
       await AppUpdate.check(context);
       if (mounted) RateApp.countOpen(context);

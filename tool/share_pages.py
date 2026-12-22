@@ -11,7 +11,7 @@ KEY = os.environ.get("SUPABASE_KEY", "sb_publishable_5LjZ39HVVf6Ovwd50PIkEg_2vZR
 SITE = "https://qetaatak.com"
 
 req = urllib.request.Request(
-    f"{URL}/rest/v1/listings?select=id,title,price,description,category_id,listing_images(url,sort_order)"
+    f"{URL}/rest/v1/listings?select=id,seller_id,title,price,description,category_id,listing_images(url,sort_order)"
     "&status=in.(active,reserved)&order=id.desc&limit=3000",
     headers={"apikey": KEY, "Authorization": f"Bearer {KEY}"})
 ads = json.load(urllib.request.urlopen(req, timeout=60))
@@ -89,6 +89,42 @@ for c in cats:
     with open(os.path.join(WEB, "c", f"{c['id']}.html"), "w", encoding="utf-8") as f:
         f.write(out)
 print(f"section pages: {len(cats)}")
+
+# Stores: /store/<slug> pages with the store's name, logo and ads, so a store link looks right on
+# WhatsApp, Facebook and Instagram.
+store_urls = []
+try:
+    req = urllib.request.Request(
+        f"{URL}/rest/v1/profiles?select=id,store_name,store_bio,avatar_url,store_slug,store_until,city"
+        "&is_store=eq.true&store_slug=not.is.null&limit=1000",
+        headers={"apikey": KEY, "Authorization": f"Bearer {KEY}"})
+    stores = json.load(urllib.request.urlopen(req, timeout=60))
+except Exception as e:
+    print(f"store pages skipped: {e}")
+    stores = []
+os.makedirs(os.path.join(WEB, "store"), exist_ok=True)
+import datetime as _dt
+now_iso = _dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S")
+for st in stores:
+    slug = (st.get("store_slug") or "").strip()
+    if not re.fullmatch(r"[a-z0-9-]{3,40}", slug):
+        continue
+    if st.get("store_until") and st["store_until"][:19] < now_iso:
+        continue
+    name = (st.get("store_name") or "متجر").strip()
+    mine = [a for a in ads if a.get("seller_id") == st["id"]]
+    first_img = next((sorted(a.get("listing_images") or [], key=lambda i: i.get("sort_order") or 0)[0]["url"]
+                      for a in mine if a.get("listing_images")), None)
+    bio = re.sub(r"\s+", " ", (st.get("store_bio") or "")).strip()
+    desc = (bio[:150] + " · " if bio else "") + f"{len(mine)} إعلان على قطعتك" + (f" · {st['city']}" if st.get("city") else "")
+    url = f"{SITE}/store/{slug}"
+    out = seo_page(f"{name} | متجر على قطعتك", desc, st.get("avatar_url") or first_img or f"{SITE}/og.png",
+                   url, "profile", f"🏪 {name}", desc,
+                   link_list("إعلانات " + name, [(f"{SITE}/l/{a['id']}", a["title"].strip()) for a in mine[:60]]))
+    with open(os.path.join(WEB, "store", f"{slug}.html"), "w", encoding="utf-8") as f:
+        f.write(out)
+    store_urls.append(url)
+print(f"store pages: {len(store_urls)}")
 
 # Sitemap + robots for Google.
 
@@ -217,7 +253,7 @@ for i, (q, _) in enumerate(compare):
 print(f"comparison pages: {len(compare)}")
 
 blog = sorted(f[:-5] for f in os.listdir(os.path.join(WEB, "blog")) if f.endswith(".html")) if os.path.isdir(os.path.join(WEB, "blog")) else []
-urls = [f"{SITE}/"] + [u for u, _ in compare_links] + [f"{SITE}/c/{c['id']}" for c in cats] + [f"{SITE}/l/{a['id']}" for a in ads] + \
+urls = [f"{SITE}/"] + store_urls + [u for u, _ in compare_links] + [f"{SITE}/c/{c['id']}" for c in cats] + [f"{SITE}/l/{a['id']}" for a in ads] + \
        [f"{SITE}/blog/{b}" if b != "index" else f"{SITE}/blog/" for b in blog] + [f"{SITE}/privacy.html", f"{SITE}/terms.html"]
 with open(os.path.join(WEB, "sitemap.xml"), "w", encoding="utf-8") as f:
     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')

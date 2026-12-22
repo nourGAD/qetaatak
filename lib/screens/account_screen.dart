@@ -501,12 +501,16 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                               await ListingActions.requestFeature(context, l);
                             case 'bump':
                               if (await ListingActions.bump(context, l)) _refresh();
+                            case 'stats':
+                              await ListingActions.showStats(context, l);
+                              _refresh();
                             case 'delete':
                               if (await ListingActions.delete(context, l)) _refresh();
                           }
                         },
                         itemBuilder: (_) => [
                           if (!l.isRemoved) ...[
+                            PopupMenuItem(value: 'stats', child: Text('📊 ${context.tr('listingStats')}')),
                             PopupMenuItem(value: 'edit', child: Text(context.tr('edit'))),
                             PopupMenuItem(value: 'status', child: Text(context.tr('changeStatus'))),
                             PopupMenuItem(value: 'bump', child: Text('⬆️ ${context.tr('bumpListing')}')),

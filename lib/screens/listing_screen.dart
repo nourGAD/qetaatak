@@ -11,6 +11,7 @@ import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
 import '../share.dart';
+import '../share_card.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'chat_screen.dart';
@@ -79,6 +80,9 @@ class _ListingScreenState extends State<ListingScreen> {
         await ListingActions.requestFeature(context, l);
       case 'bump':
         if (await ListingActions.bump(context, l)) _load();
+      case 'stats':
+        await ListingActions.showStats(context, l);
+        _load();
       case 'delete':
         if (await ListingActions.delete(context, l) && mounted) Navigator.pop(context);
       case 'admin_remove':
@@ -108,6 +112,7 @@ class _ListingScreenState extends State<ListingScreen> {
     setState(() => _opening = true);
     try {
       final convId = await Repo.openConversation(_l!);
+      Repo.logContact(_l!.id, 'chat');
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => ChatScreen(conversationId: convId, draft: context.tr('isStillAvailable')),
@@ -145,12 +150,15 @@ class _ListingScreenState extends State<ListingScreen> {
     final text = Uri.encodeComponent('${context.tr('isStillAvailable')}\n${l.title}');
     final phone = await _phone();
     if (phone == null) return;
+    Repo.logContact(l.id, 'whatsapp');
     await launchUrl(Uri.parse('https://wa.me/${_intlPhone(phone)}?text=$text'), mode: LaunchMode.externalApplication);
   }
 
   Future<void> _call() async {
     final phone = await _phone();
-    if (phone != null) await launchUrl(Uri(scheme: 'tel', path: phone));
+    if (phone == null) return;
+    Repo.logContact(_l!.id, 'call');
+    await launchUrl(Uri(scheme: 'tel', path: phone));
   }
 
   Future<void> _report() async {
@@ -217,11 +225,20 @@ class _ListingScreenState extends State<ListingScreen> {
           backgroundColor: Colors.white,
           actions: [
             IconButton.filledTonal(
-              onPressed: () => shareWithPhoto(
+              onPressed: () => showShareCard(
                 context,
-                text: '${l.title}\n💰 ${formatPrice(context, l.price)}${l.governorate == null ? '' : '\n📍 ${governorateName(context, l.governorate)}'}\n${context.tr('shareFooter')}',
-                link: listingLink(l.id),
-                photoUrl: l.images.isEmpty ? null : l.images.first,
+                ShareCardData(
+                  title: l.title,
+                  price: formatPrice(context, l.price),
+                  subtitle: [
+                    if (l.governorate != null) '📍 ${governorateName(context, l.governorate)}',
+                    if (l.sellerPhoneVerified || (l.seller?.phoneVerified ?? false)) '✅ ${context.tr('phoneVerified')}',
+                  ].join('  '),
+                  link: listingLink(l.id),
+                  imageUrl: l.cover,
+                  badge: l.isFeatured ? '⭐ ${context.tr('featured')}' : null,
+                ),
+                onShared: () => Repo.logContact(l.id, 'share'),
               ),
               icon: const Icon(Icons.share_outlined),
               tooltip: context.tr('share'),
@@ -236,6 +253,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 if (mine && !l.isRemoved) ...[
                   PopupMenuItem(value: 'edit', child: Text(context.tr('edit'))),
                   PopupMenuItem(value: 'status', child: Text(context.tr('changeStatus'))),
+                  PopupMenuItem(value: 'stats', child: Text('📊 ${context.tr('listingStats')}')),
                   PopupMenuItem(value: 'bump', child: Text('⬆️ ${context.tr('bumpListing')}')),
                   if (l.status == 'active' && !l.isFeatured)
                     PopupMenuItem(value: 'feature', child: Text('⭐ ${context.tr('featureListing')}')),

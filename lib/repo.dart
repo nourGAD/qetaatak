@@ -13,7 +13,8 @@ SupabaseClient get db => Supabase.instance.client;
 String? get myId => db.auth.currentUser?.id;
 
 const _listingSelect = '*, listing_images(url, sort_order), '
-    'car_makes(name_ar, name_en), car_models(name), categories(name_ar, name_en)';
+    'car_makes(name_ar, name_en), car_models(name), categories(name_ar, name_en), '
+    'owner:profiles!listings_seller_id_fkey(phone_verified)';
 
 /// Public profile columns (visitors can read these; the phone needs a login).
 const _publicProfile = 'id, name, city, avatar_url, verified, created_at, rating_avg, rating_count, '
@@ -544,6 +545,35 @@ class Repo {
         if (audioMs != null) 'audio_ms': audioMs,
       });
 
+  /// Buyer offers a price in a chat (the seller accepts or declines).
+  static Future<void> makeOffer(int conversationId, num price, String body) =>
+      db.rpc('make_offer', params: {'p_conversation_id': conversationId, 'p_price': price, 'p_body': body});
+
+  static Future<void> respondOffer(int messageId, bool accept, String body) =>
+      db.rpc('respond_offer', params: {'p_message_id': messageId, 'p_accept': accept, 'p_body': body});
+
+  /// Counts a call / WhatsApp / chat / share for the seller's stats (never throws).
+  static Future<void> logContact(int listingId, String kind) async {
+    try {
+      await db.rpc('log_contact', params: {'p_listing_id': listingId, 'p_kind': kind});
+    } catch (_) {}
+  }
+
+  /// The seller's numbers for one ad: views, saves, chats, calls, WhatsApp, shares, bump credits.
+  static Future<Map<String, dynamic>> listingStats(int listingId) async =>
+      Map<String, dynamic>.from(await db.rpc('listing_stats', params: {'p_listing_id': listingId}) as Map);
+
+  /// Asks for 5 paid bumps (payment instructions arrive in Support).
+  static Future<void> requestBumpPack() => db.rpc('request_bump_pack');
+
+  /// Admin adds bump credits after payment. Returns the new total.
+  static Future<int> adminGrantBumps(String userId, int n) async =>
+      ((await db.rpc('admin_grant_bumps', params: {'p_user': userId, 'p_n': n})) as num).toInt();
+
+  /// Exchange rates: units per 1 USD now and about a day ago.
+  static Future<List<Map<String, dynamic>>> fxRates() async =>
+      List<Map<String, dynamic>>.from(await db.from('fx_rates').select('code, per_usd, prev_per_usd, updated_at'));
+
   /// Voice notes and support photos: bucket chat-media, under chat/<conversation>/ or support/<user>/.
   static Future<String> uploadChatMedia(String folder, Uint8List bytes, String contentType, String ext) async {
     final path = '$folder/${myId!}_${DateTime.now().millisecondsSinceEpoch}.$ext';
@@ -581,6 +611,7 @@ class Repo {
     if (t.contains('bad_words')) return 'badWords';
     if (t.contains('duplicate_listing')) return 'duplicateListing';
     if (t.contains('bump_wait')) return 'bumpWait';
+    if (t.contains('offer_closed')) return 'offerClosed';
     if (t.contains('group_full')) return 'groupFull';
     if (t.contains('phone_limit')) return 'phoneLimit';
     if (t.contains('phone_required')) return 'phoneRequired';

@@ -459,6 +459,28 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
     return d;
   }
 
+  /// After the seller pays for a bump pack: +5 bumps.
+  Future<void> _grantBumps() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(ctx.tr('grantBumpsAsk')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('confirm'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final total = await Repo.adminGrantBumps(widget.userId, 5);
+      if (mounted) showSnack(context, context.tr('bumpCredits', args: {'n': '$total'}));
+      _load();
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
@@ -479,6 +501,11 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
                 onPressed: () => openExternalLink(context, 'https://wa.me/$_waNumber'),
                 icon: const Icon(Icons.chat_outlined, color: Color(0xFF2B8A3E)),
               ),
+            IconButton(
+              tooltip: context.tr('grantBumps'),
+              onPressed: _grantBumps,
+              icon: const Icon(Icons.keyboard_double_arrow_up, color: Color(0xFF1971C2)),
+            ),
             if (widget.phone != null)
               IconButton(
                 tooltip: context.tr('call'),

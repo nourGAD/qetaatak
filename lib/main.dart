@@ -74,10 +74,11 @@ Future<void> main() async {
 
 /// A shared link (/l/<listing>, /s/<seller> or /c/<section>) opened the app or website: show that page.
 void _openSharedLink(Uri uri) {
-  if (!kIsWeb && uri.queryParameters['view'] == 'offers') {
+  final view = uri.queryParameters['view'];
+  if (!kIsWeb && const {'offers', 'jobs', 'news'}.contains(view)) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final nav = navigatorKey.currentState;
-      if (nav != null) Push.openScreen(nav, 'deals');
+      if (nav != null) Push.openScreen(nav, view == 'offers' ? 'deals' : view!);
     });
     return;
   }

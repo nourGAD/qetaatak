@@ -178,7 +178,88 @@ class _ChatScreenState extends State<ChatScreen> {
     );
     ctrl.dispose();
     if (price == null || price.isEmpty || !mounted) return;
-    await _send(context.tr('offerMsg', args: {'p': formatPrice(context, num.parse(price))}));
+    final p = num.parse(price);
+    if (p <= 0) return;
+    setState(() => _sending = true);
+    try {
+      await Repo.makeOffer(widget.conversationId, p, context.tr('offerMsg', args: {'p': formatPrice(context, p)}));
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// The seller accepts or declines a price offer.
+  Future<void> _respond(Message m, bool accept) async {
+    final price = formatPrice(context, m.offerPrice ?? 0);
+    try {
+      await Repo.respondOffer(m.id, accept,
+          context.tr(accept ? 'offerAcceptedMsg' : 'offerDeclinedMsg', args: {'p': price}));
+      if (!mounted || !accept) return;
+      // Keep it for this buyer?
+      final reserve = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: Text(ctx.tr('offerReserveAsk')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('notNow'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('st_reserved'))),
+          ],
+        ),
+      );
+      if (reserve == true && _conv != null) {
+        await Repo.setStatus(_conv!.listingId, 'reserved');
+        if (mounted) showSnack(context, context.tr('saved'));
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    }
+  }
+
+  /// Price, status and (for the seller) accept / decline buttons under an offer.
+  Widget _offerBox(Message m, bool mine) {
+    final status = m.offerStatus ?? 'pending';
+    final (icon, color, label) = switch (status) {
+      'accepted' => (Icons.check_circle, const Color(0xFF2B8A3E), 'offerAccepted'),
+      'declined' => (Icons.cancel, Colors.red, 'offerDeclined'),
+      _ => (Icons.hourglass_top, const Color(0xFFE67700), 'offerPending'),
+    };
+    final canAnswer = !mine && status == 'pending' && _conv?.sellerId == myId;
+    final fg = mine ? Colors.white : Theme.of(context).colorScheme.onSurface;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.local_offer, size: 18, color: fg),
+        const SizedBox(width: 6),
+        Text(formatPrice(context, m.offerPrice ?? 0), style: TextStyle(color: fg, fontWeight: FontWeight.w900, fontSize: 17)),
+      ]),
+      const SizedBox(height: 4),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4),
+          Text(context.tr(label), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+        ]),
+      ),
+      if (canAnswer) ...[
+        const SizedBox(height: 8),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2B8A3E), minimumSize: const Size(70, 34)),
+            onPressed: () => _respond(m, true),
+            child: Text(context.tr('accept')),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(70, 34)),
+            onPressed: () => _respond(m, false),
+            child: Text(context.tr('decline')),
+          ),
+        ]),
+      ],
+    ]);
   }
 
   @override
@@ -222,6 +303,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   case 'profile':
                     Navigator.of(context)
                         .push(MaterialPageRoute(builder: (_) => SellerScreen(sellerId: _otherId!)));
+                  case 'rate':
+                    Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => SellerScreen(sellerId: _conv!.sellerId, openReview: true)));
                   case 'block':
                     _toggleBlock();
                   case 'report':
@@ -230,6 +314,7 @@ class _ChatScreenState extends State<ChatScreen> {
               },
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'profile', child: Text(context.tr('viewProfile'))),
+                if (_conv!.buyerId == myId) PopupMenuItem(value: 'rate', child: Text('⭐ ${context.tr('rateSeller')}')),
                 PopupMenuItem(value: 'block', child: Text(context.tr(_blocked ? 'unblockUser' : 'blockUser'))),
                 PopupMenuItem(value: 'report', child: Text(context.tr('reportUser'))),
               ],
@@ -309,6 +394,8 @@ class _ChatScreenState extends State<ChatScreen> {
                               child: SizedBox(width: 200, height: 200, child: NetImage(m.imageUrl!)),
                             ),
                           )
+                        else if (m.offerPrice != null)
+                          _offerBox(m, mine)
                         else
                           Text(m.body, style: TextStyle(color: mine ? Colors.white : Theme.of(context).colorScheme.onSurface, height: 1.4)),
                         Row(mainAxisSize: MainAxisSize.min, children: [
@@ -348,11 +435,12 @@ class _ChatScreenState extends State<ChatScreen> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             children: [
-              ActionChip(
-                avatar: const Icon(Icons.local_offer_outlined, size: 18),
-                label: Text(context.tr('makeOffer')),
-                onPressed: _sending ? null : _offer,
-              ),
+              if (_conv == null || _conv!.buyerId == myId)
+                ActionChip(
+                  avatar: const Icon(Icons.local_offer_outlined, size: 18),
+                  label: Text(context.tr('makeOffer')),
+                  onPressed: _sending ? null : _offer,
+                ),
               for (final k in const ['qr_available', 'qr_last_price', 'qr_where', 'qr_photos', 'qr_deal'])
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 6),

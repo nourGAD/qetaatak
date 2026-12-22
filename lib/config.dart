@@ -24,6 +24,9 @@ class AppConfig {
   /// Featured listing prices (EGP) by number of days. Change freely.
   static const featurePrices = {7: 50, 30: 150};
 
+  /// 5 "move to top" any time (EGP).
+  static const bumpPackPrice = 30;
+
   /// Store package prices (EGP) by number of months. Change freely.
   /// Stores get: a store badge + name, a verified badge, and no limit on active listings.
   static const storePrices = {1: 200, 3: 500, 12: 1500};

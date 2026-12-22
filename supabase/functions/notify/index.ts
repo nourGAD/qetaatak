@@ -235,6 +235,21 @@ async function featureRequest(requestId: number) {
 }
 
 
+/** Tells the admin that a seller asked for a bump pack (5 bumps for 30 EGP). */
+async function bumpRequest(requestId: number) {
+  const { data: r } = await supabase.from("bump_requests").select("id, user_id, pack, price").eq("id", requestId).maybeSingle();
+  if (!r) return { sent: 0 };
+  const { data: u } = await supabase.auth.admin.getUserById(r.user_id);
+  const { data: p0 } = await supabase.from("profiles").select("name").eq("id", r.user_id).maybeSingle();
+  const { data: pp } = await supabase.from("profile_private").select("phone").eq("user_id", r.user_id).maybeSingle();
+  const html = `<p>طلب باقة رفع جديد: ${r.pack} مرات — ${r.price} ج</p>
+    <ul><li>البايع: ${esc(p0?.name ?? "")} – ${esc(u?.user?.email ?? "")} – ${esc(pp?.phone ?? "مفيش رقم")}</li></ul>
+    <p>بعد الدفع: افتح محادثة الدعم مع البايع في التطبيق واضغط زرار «+5 رفع».</p>`;
+  const ok = await sendEmail({ email: ADMIN_EMAIL, name: "Admin", locale: "ar" },
+    `⬆️ طلب باقة رفع – ${p0?.name ?? ""}`, layout("ar", "طلب باقة رفع", html));
+  return { sent: ok ? 1 : 0 };
+}
+
 // ---------------------------------------------------------------- push (Firebase Cloud Messaging)
 
 type ServiceAccount = { client_email: string; private_key: string; project_id: string };
@@ -934,13 +949,92 @@ async function dailyChannelPost() {
   return { posted: true, saved: true, deals: coupons.length + drops.length, sent, total: messages.length, telegram: "ok" };
 }
 
+/** This week's jobs: up to 2 jobs posted on Qetaatak (pinned), then the newest job per popular title. */
+type WeekJob = { title: string; company: string | null; location: string | null; url: string; pinned?: boolean; tag?: string };
+const GULF_RE = /saudi|riyadh|jeddah|dammam|ksa|uae|dubai|abu dhabi|sharjah|السعودي|الرياض|جد[ةه]|الدمام|الإمارات|دبي|أبوظبي|الشارقة/i;
+async function weekJobs(): Promise<{ jobs: WeekJob[]; total: number }> {
+  const site = "https://qetaatak.com";
+  const out: WeekJob[] = [];
+  // Jobs people posted in the app's Jobs section (newest, featured first).
+  const { data: cats } = await supabase.from("categories").select("id, parent_id, name_en");
+  const root = (cats ?? []).find((c: Record<string, unknown>) => c.name_en === "Jobs" && c.parent_id == null);
+  if (root) {
+    const ids = new Set<number>([Number(root.id)]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const c of cats ?? []) if (c.parent_id != null && ids.has(Number(c.parent_id)) && !ids.has(Number(c.id))) { ids.add(Number(c.id)); grew = true; }
+    }
+    const { data: own } = await supabase.from("listings").select("id, title, governorate")
+      .in("category_id", [...ids]).eq("status", "active")
+      .gt("created_at", new Date(Date.now() - 21 * 864e5).toISOString())
+      .order("featured_until", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(2);
+    for (const l of own ?? []) out.push({ title: String(l.title), company: null, location: (l.governorate as string) ?? null, url: `${site}/l/${l.id}`, pinned: true });
+  }
+  const TOP = ["محاسب", "مبيعات", "خدمة عملاء", "مبرمج", "مهندس مدني", "صيدلي", "ممرض", "سواق", "شغل من البيت", "حديث التخرج", "تسويق", "موارد بشرية"];
+  const since = new Date(Date.now() - 12 * 864e5).toISOString();
+  const { data: ext } = await supabase.from("external_jobs").select("title, company, location, url, query, updated_at")
+    .gt("updated_at", since).order("updated_at", { ascending: false }).limit(1500);
+  const rows = (ext ?? []) as Record<string, string | null>[];
+  for (const term of TOP) {
+    const j = rows.find((r) => r.query === term && !GULF_RE.test(`${r.location ?? ""} ${r.title}`));
+    if (j) out.push({ title: String(j.title), company: j.company, location: j.location, url: String(j.url), tag: term });
+  }
+  const gulf = rows.filter((r) => r.query !== "feed:remote" && GULF_RE.test(`${r.location ?? ""} ${r.title}`)).slice(0, 3);
+  for (const j of gulf) out.push({ title: String(j.title), company: j.company, location: j.location, url: String(j.url), tag: "gulf" });
+  const remote = rows.find((r) => r.query === "feed:remote");
+  if (remote) out.push({ title: String(remote.title), company: remote.company, location: "Remote", url: String(remote.url), tag: "remote" });
+  const { count } = await supabase.from("external_jobs").select("id", { count: "exact", head: true });
+  return { jobs: out, total: count ?? 0 };
+}
+
+function jobLine(j: WeekJob): string {
+  const icon = j.pinned ? "⭐" : j.tag === "gulf" ? "🌍" : j.tag === "remote" ? "🏠" : "💼";
+  return `${icon} ${j.title.slice(0, 80)}${j.company ? ` — ${j.company.slice(0, 40)}` : ""}${j.location ? ` · ${j.location.slice(0, 30)}` : ""}`;
+}
+
+/** Saturday post on the Telegram channel: this week's jobs (saved for the WhatsApp channel's admin copy too). */
+async function weeklyJobsPost() {
+  const { jobs, total } = await weekJobs();
+  if (!jobs.length) return { posted: false, reason: "no jobs" };
+  const pinned = jobs.filter((j) => j.pinned), rest = jobs.filter((j) => !j.pinned);
+  const blocks = [
+    `💼 وظايف الأسبوع من قطعتك`,
+    ...(pinned.length ? ["⭐ وظايف منشورة على قطعتك:", ...pinned.map((j) => `${jobLine(j)}\n${j.url}`)] : []),
+    "🔎 أحدث الوظايف حسب التخصص:",
+    ...rest.map((j) => `${jobLine(j)}\n${j.url}`),
+    `📌 وفيه أكتر من ${total.toLocaleString("ar-EG")} وظيفة في مصر والسعودية والإمارات وشغل من البيت — ابحث بالتخصص وفعّل تنبيه الوظايف:\nhttps://qetaatak.com/?view=jobs`,
+    "🏢 عندك وظيفة فاضية؟ انشرها ببلاش في قسم الوظايف على قطعتك.",
+    "📲 التطبيق: https://play.google.com/store/apps/details?id=com.Qetaatak",
+  ];
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN"), chat = Deno.env.get("TELEGRAM_CHANNEL");
+  if (!token || !chat) return { posted: false, reason: "telegram not configured", jobs: jobs.length };
+  let sent = 0;
+  for (const message of splitChannelBlocks(blocks)) {
+    if (sent) await new Promise((resolve) => setTimeout(resolve, 1100));
+    const r = await fetchRetry(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chat, text: message, disable_web_page_preview: true }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok || body.ok !== true) return { posted: false, sent, jobs: jobs.length, telegram: String(body?.description ?? r.status) };
+    sent++;
+  }
+  return { posted: true, sent, jobs: jobs.length, total };
+}
+
 /** Friday email: this week's best coupons and price drops, once per person per week. */
 async function weeklyDealsEmail(limit = 280) {
   const week = (() => { const d = new Date(); const y = d.getUTCFullYear(); const start = Date.UTC(y, 0, 1);
     return `${y}-${Math.ceil(((d.getTime() - start) / 86400000 + new Date(start).getUTCDay() + 1) / 7)}`; })();
   const campaign = `weekly_deals_${week}`;
   const byLang: Record<Lang, Deal[]> = { ar: await bestDeals("ar", 5, 5), en: await bestDeals("en", 5, 5) };
-  if (!byLang.ar.length) return { sent: 0, reason: "no deals" };
+  const wj = await weekJobs().catch(() => ({ jobs: [] as WeekJob[], total: 0 }));
+  if (!byLang.ar.length && !wj.jobs.length) return { sent: 0, reason: "no deals" };
+  const jobsHtml = (lang: Lang) => !wj.jobs.length ? "" :
+    `<h3 style="margin:18px 0 6px">${lang === "ar" ? "💼 وظايف الأسبوع" : "💼 This week's jobs"}</h3>` +
+    `<ul style="padding-inline-start:18px">${wj.jobs.slice(0, 8).map((j) =>
+      `<li>${j.pinned ? "⭐ " : ""}<a href="${esc(j.url)}">${esc(j.title.slice(0, 80))}</a>${j.company ? ` — ${esc(j.company.slice(0, 40))}` : ""}${j.location ? ` · ${esc(j.location.slice(0, 30))}` : ""}</li>`).join("")}</ul>` +
+    `<p><a href="https://qetaatak.com/?view=jobs">${lang === "ar" ? `كل الوظايف (${wj.total.toLocaleString("ar-EG")}+)` : `All jobs (${wj.total.toLocaleString("en-US")}+)`}</a></p>`;
   const { data: done } = await supabase.from("email_campaign_sends").select("user_id").eq("campaign", campaign);
   const already = new Set((done ?? []).map((d: { user_id: string }) => d.user_id));
   const { data: profs } = await supabase.from("profiles").select("id, name, locale, email_opt_out, is_banned");
@@ -958,13 +1052,14 @@ async function weeklyDealsEmail(limit = 280) {
       const html = (lang === "ar"
         ? `<p>دي أحسن عروض الأسبوع اللي لقيناها لك 👇</p>`
         : `<p>Here are the best deals we found this week 👇</p>`) +
-        `<ul style="padding-inline-start:18px">${list.map((d) => d.html).join("")}</ul>` +
+        (list.length ? `<ul style="padding-inline-start:18px">${list.map((d) => d.html).join("")}</ul>` : "") +
+        jobsHtml(lang) +
         `<p><a href="https://qetaatak.com" style="display:inline-block;background:#e8590c;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:bold">${lang === "ar" ? "شوف كل العروض وقارن الأسعار" : "See all deals and compare prices"}</a></p>` +
         `<p>${lang === "ar" ? "عروض كل يوم على" : "Daily deals on"} <a href="https://whatsapp.com/channel/0029VbES0mr2P59rgX8GKE1o">WhatsApp</a> · <a href="https://t.me/qetaatak">Telegram</a></p>`;
       const { error: e2 } = await supabase.from("email_campaign_sends").insert({ campaign, user_id: u.id });
       if (e2) continue;
       if (await sendEmail({ email: u.email, name: (p.name as string) ?? null, locale: lang },
-        lang === "ar" ? "🔥 أحسن عروض الأسبوع في قطعتك" : "🔥 This week's best deals on Qetaatak",
+        lang === "ar" ? "🔥 أحسن عروض ووظايف الأسبوع في قطعتك" : "🔥 This week's best deals and jobs on Qetaatak",
         layout(lang, hello(lang, (p.name as string) ?? null), html))) sent++;
       else await supabase.from("email_campaign_sends").delete().eq("campaign", campaign).eq("user_id", u.id);
     }
@@ -1104,6 +1199,12 @@ Deno.serve(async (req) => {
         break;
       case "milestone":
         result = await milestone(String(body.user_id), String(body.milestone));
+        break;
+      case "bump_request":
+        result = await bumpRequest(Number(body.request_id));
+        break;
+      case "weekly_jobs_post":
+        result = await weeklyJobsPost();
         break;
       case "weekly_deals_email":
         result = await weeklyDealsEmail(Number(body.limit ?? 280));

@@ -22,6 +22,7 @@ import 'screens/deals_screen.dart';
 import 'screens/edit_listing_screen.dart';
 import 'screens/garage_screen.dart';
 import 'screens/jobs_screen.dart';
+import 'screens/news_screen.dart';
 import 'screens/lessons_screen.dart';
 import 'screens/listing_screen.dart';
 import 'screens/shell.dart';
@@ -260,6 +261,8 @@ class Push {
         page = const DealsScreen();
       case 'jobs':
         page = const JobsScreen();
+      case 'news':
+        page = const NewsScreen();
       case 'games':
         page = const GamesScreen();
       case 'garage':

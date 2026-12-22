@@ -295,6 +295,7 @@ const EXTRA_SITES: Record<string, string[]> = {
   "Watches & Jewelry": ["namshi.com"],
   "Beauty & Personal Care": ["namshi.com", "el-ezaby.com"],
   "Health & Medical": ["el-ezaby.com"],
+  "Clinics & Pharmacies": ["vezeeta.com", "el-ezaby.com", "chefaa.com"],
   "Kids & Baby": ["mumzworld.com", "namshi.com"],
   "Offers & Deals": ["carrefouregypt.com", "hyperone.com.eg"],
 };
@@ -302,6 +303,7 @@ const EXTRA_SITES: Record<string, string[]> = {
 const ONLY_SITES: Record<string, string[]> = {
   "Vehicles": ["dubizzle.com.eg", "hatla2ee.com", "contactcars.com", "eg.opensooq.com"],
   "Real Estate": ["dubizzle.com.eg", "aqarmap.com.eg", "propertyfinder.eg", "eg.opensooq.com"],
+  "Clinics & Pharmacies": ["vezeeta.com", "el-ezaby.com", "chefaa.com", "yodawy.com", "almokhtabar.com", "alborglaboratories.com"],
 };
 // Most stores asked per search (each is one paid search).
 const MAX_SITES = Number(Deno.env.get("MAX_SITES") ?? "7");
@@ -356,6 +358,7 @@ const ANIMAL_SITES = ["dubizzle.com.eg", "eg.opensooq.com"];
 const FARM_SITES = ["dubizzle.com.eg", "eg.opensooq.com"]; // noon brought garlic peelers for "farm equipment"
 const FRESH_SITES = ["carrefouregypt.com", "hyperone.com.eg", "breadfast.com", "spinneys-egypt.com"];
 const ANIMAL: Special = { sites: ANIMAL_SITES, amazon: false, strict: true };
+const CLINIC_SITES = ["vezeeta.com", "el-ezaby.com", "chefaa.com", "yodawy.com", "almokhtabar.com", "alborglaboratories.com"];
 const SPECIAL: Record<string, Special> = {
   "Agriculture & Livestock": { q: "مواشي ومستلزمات زراعية للبيع", sites: FARM_SITES, amazon: false, strict: true },
   "Livestock": { ...ANIMAL, q: "مواشي للبيع" },
@@ -393,6 +396,14 @@ const SPECIAL: Record<string, Special> = {
   "Watches & Jewelry": { sites: ["namshi.com", "noon.com", "jumia.com.eg"], strict: true },
   "Beauty & Personal Care": { sites: ["el-ezaby.com", "namshi.com", "noon.com", "jumia.com.eg"], strict: true },
   "Health & Medical": { sites: ["el-ezaby.com", "noon.com", "jumia.com.eg"], strict: true },
+  // Clinics & pharmacies: offers and prices from booking sites, pharmacy chains and labs.
+  "Clinics & Pharmacies": { q: "عروض وخصومات عيادات وصيدليات ومعامل تحاليل", sites: CLINIC_SITES, amazon: false, strict: true },
+  "Clinics & Doctors": { q: "كشف دكتور عيادة سعر الكشف خصم", sites: ["vezeeta.com", "dubizzle.com.eg", "eg.opensooq.com"] },
+  "Pharmacies": { q: "عروض صيدلية خصم أدوية ومستحضرات", sites: ["el-ezaby.com", "chefaa.com", "yodawy.com", "vezeeta.com"] },
+  "Labs & Radiology": { q: "عروض تحاليل طبية وأشعة باقة تحاليل", sites: ["almokhtabar.com", "alborglaboratories.com", "vezeeta.com"] },
+  "Dental & Cosmetic Centers": { q: "عروض تقويم وزراعة أسنان وتجميل", sites: ["vezeeta.com", "dubizzle.com.eg", "eg.opensooq.com"] },
+  "Physio & Home Nursing": { q: "علاج طبيعي وتمريض منزلي", sites: ["vezeeta.com", "dubizzle.com.eg", "eg.opensooq.com"] },
+  "Medical Offers & Packages": { q: "عروض طبية باقات كشف وتحاليل خصم", sites: CLINIC_SITES },
   "Kids & Baby": { sites: ["mumzworld.com", "noon.com", "jumia.com.eg"] },
   "Sports & Fitness": { sites: ["activ.eg", "adidas.com.eg", "noon.com", "jumia.com.eg", "dubizzle.com.eg"], strict: true },
   "Software & Apps": { q: "برامج كمبيوتر ومفاتيح تفعيل software license", sites: ["microsoft.com", "adobe.com", "eset.com", "norton.com"], amazon: true },

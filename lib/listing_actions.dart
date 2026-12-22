@@ -49,6 +49,134 @@ class ListingActions {
     }
   }
 
+  /// Seller's numbers for one ad + ways to get more views (feature, bump, bump pack).
+  static Future<void> showStats(BuildContext context, Listing l) async {
+    Map<String, dynamic>? st;
+    try {
+      st = await Repo.listingStats(l.id);
+    } catch (e) {
+      if (context.mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+      return;
+    }
+    if (!context.mounted) return;
+    int n(String k) => (st![k] as num?)?.toInt() ?? 0;
+    final credits = n('bump_credits');
+    final featuredUntil = DateTime.tryParse('${st['featured_until'] ?? ''}');
+    final featured = featuredUntil != null && featuredUntil.isAfter(DateTime.now());
+    final nextFree = DateTime.tryParse('${st['next_free_bump'] ?? ''}');
+    final freeNow = nextFree == null || !nextFree.isAfter(DateTime.now().add(const Duration(minutes: 1)));
+    String date(DateTime d) => MaterialLocalizations.of(context).formatMediumDate(d.toLocal());
+    final tiles = <(IconData, Color, String, int)>[
+      (Icons.visibility_outlined, const Color(0xFF1971C2), 'statViews', n('views')),
+      (Icons.favorite_border, Colors.red, 'statSaves', n('saves')),
+      (Icons.chat_bubble_outline, AppColors.primary, 'statChats', n('chats')),
+      (Icons.call_outlined, const Color(0xFF2B8A3E), 'statCalls', n('calls')),
+      (Icons.message_outlined, const Color(0xFF087F5B), 'statWhatsapp', n('whatsapp')),
+      (Icons.share_outlined, const Color(0xFF7048E8), 'statShares', n('shares')),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('📊 ${ctx.tr('listingStats')}', style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.15,
+              children: [
+                for (final (icon, color, key, value) in tiles)
+                  Container(
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    padding: const EdgeInsets.all(8),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(icon, color: color, size: 22),
+                      const SizedBox(height: 4),
+                      Text('$value', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color)),
+                      Text(ctx.tr(key), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                    ]),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(ctx.tr('statContacts7', args: {'n': '${n('contacts_7d')}'}),
+                style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant, fontSize: 13)),
+            const SizedBox(height: 14),
+            if (featured)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.star_rounded, color: Color(0xFFF59F00)),
+                title: Text(ctx.tr('featuredUntilDate', args: {'d': date(featuredUntil!)})),
+              )
+            else
+              Card(
+                color: const Color(0xFFFFF4E6),
+                child: ListTile(
+                  leading: const Icon(Icons.rocket_launch_outlined, color: AppColors.primary),
+                  title: Text(ctx.tr('boostTitle'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text(ctx.tr('boostBody')),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    requestFeature(context, l);
+                  },
+                ),
+              ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.arrow_upward_rounded, color: Color(0xFF1971C2)),
+                title: Text(ctx.tr('bumpListing'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(freeNow
+                    ? ctx.tr('bumpFreeNow')
+                    : credits > 0
+                        ? ctx.tr('bumpCredits', args: {'n': '$credits'})
+                        : ctx.tr('bumpWait', args: {'d': date(nextFree!)})),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await bump(context, l);
+                },
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.bolt, color: Color(0xFFE67700)),
+                title: Text(ctx.tr('bumpPackTitle'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(ctx.tr('bumpPackBody', args: {'n': '$credits'})),
+                trailing: Text(formatPrice(context, AppConfig.bumpPackPrice),
+                    style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  buyBumpPack(context);
+                },
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// 5 paid bumps: payment instructions arrive in Support; the admin adds the credits.
+  static Future<void> buyBumpPack(BuildContext context) async {
+    try {
+      await Repo.requestBumpPack();
+      if (context.mounted) showSnack(context, context.tr('bumpPackRequested'));
+    } catch (e) {
+      if (context.mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    }
+  }
+
   /// Seller deletes their own listing (with its photos). Returns true when deleted.
   static Future<bool> delete(BuildContext context, Listing l) async {
     final ok = await showDialog<bool>(
@@ -118,12 +246,15 @@ class ListingActions {
     } catch (e) {
       if (!context.mounted) return false;
       final until = Repo.bumpWaitUntil(e);
-      showSnack(
-        context,
-        until == null
-            ? context.tr(Repo.errorKey(e))
-            : context.tr('bumpWait', args: {'d': MaterialLocalizations.of(context).formatMediumDate(until.toLocal())}),
-      );
+      if (until == null) {
+        showSnack(context, context.tr(Repo.errorKey(e)));
+        return false;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(context.tr('bumpWait', args: {'d': MaterialLocalizations.of(context).formatMediumDate(until.toLocal())})),
+        action: SnackBarAction(label: context.tr('bumpPackShort'), onPressed: () => buyBumpPack(context)),
+        duration: const Duration(seconds: 6),
+      ));
       return false;
     }
   }

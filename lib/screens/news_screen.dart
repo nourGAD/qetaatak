@@ -121,6 +121,7 @@ class _GoldTab extends StatefulWidget {
 
 class _GoldTabState extends State<_GoldTab> {
   late Future<List<Map<String, dynamic>>> _prices = Repo.goldPrices();
+  late Future<List<Map<String, dynamic>>> _fx = Repo.fxRates().catchError((_) => <Map<String, dynamic>>[]);
 
   @override
   Widget build(BuildContext context) {
@@ -129,7 +130,11 @@ class _GoldTabState extends State<_GoldTab> {
       onRefresh: () async {
         await Repo.pullFresh('news_pull');
         final f = Repo.goldPrices();
-        setState(() => _prices = f);
+        final x = Repo.fxRates().catchError((_) => <Map<String, dynamic>>[]);
+        setState(() {
+          _prices = f;
+          _fx = x;
+        });
         await f;
       },
       child: FutureBuilder<List<Map<String, dynamic>>>(
@@ -140,7 +145,12 @@ class _GoldTabState extends State<_GoldTab> {
           if (all.isEmpty) return ListView(children: [Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(context.tr('newsEmpty'))))]);
           final at = DateTime.tryParse('${all.first['updated_at']}')?.toLocal();
           return ListView(padding: const EdgeInsets.all(12), children: [
-            for (final p in all) GoldCard(price: p, big: p['currency'] == mine),
+            for (final p in all.take(1)) GoldCard(price: p, big: p['currency'] == mine),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _fx,
+              builder: (context, f) => (f.data ?? const []).isEmpty ? const SizedBox.shrink() : FxCard(rates: f.data!, local: mine),
+            ),
+            for (final p in all.skip(1)) GoldCard(price: p, big: p['currency'] == mine),
             const SizedBox(height: 8),
             Text('${context.tr('goldUpdated')} ${at == null ? '' : context.timeAgo(at)}\n${context.tr('goldNote')}',
                 textAlign: TextAlign.center,
@@ -194,6 +204,83 @@ class GoldCard extends StatelessWidget {
   }
 }
 
+/// What 1 dollar, euro, riyal... costs in the visitor's own currency, with the change since yesterday.
+class FxCard extends StatelessWidget {
+  final List<Map<String, dynamic>> rates;
+  final String local;
+  const FxCard({super.key, required this.rates, required this.local});
+
+  /// 1 [code] in [local] now and a day ago (null when unknown).
+  static (double, double?)? pair(List<Map<String, dynamic>> rates, String code, String local) {
+    Map<String, dynamic>? r(String c) => rates.where((x) => x['code'] == c).firstOrNull;
+    final a = r(code), b = r(local);
+    final an = (a?['per_usd'] as num?)?.toDouble(), bn = (b?['per_usd'] as num?)?.toDouble();
+    if (an == null || bn == null || an <= 0) return null;
+    final ap = (a?['prev_per_usd'] as num?)?.toDouble(), bp = (b?['prev_per_usd'] as num?)?.toDouble();
+    return (bn / an, ap != null && bp != null && ap > 0 ? bp / ap : null);
+  }
+
+  static const _order = ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD', 'QAR', 'OMR', 'BHD', 'JOD', 'EGP', 'TRY', 'CNY'];
+  static const _flags = {
+    'USD': '🇺🇸', 'EUR': '🇪🇺', 'GBP': '🇬🇧', 'SAR': '🇸🇦', 'AED': '🇦🇪', 'KWD': '🇰🇼', 'QAR': '🇶🇦',
+    'OMR': '🇴🇲', 'BHD': '🇧🇭', 'JOD': '🇯🇴', 'EGP': '🇪🇬', 'TRY': '🇹🇷', 'CNY': '🇨🇳',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = NumberFormat.decimalPattern(context.isAr ? 'ar_EG' : 'en')..maximumFractionDigits = 2;
+    final rows = [
+      for (final c in _order)
+        if (c != local)
+          if (pair(rates, c, local) case final p?) (c, p.$1, p.$2),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Text('💱', style: TextStyle(fontSize: 22)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(context.tr('fxTitle', args: {'c': context.tr('cur_$local')}),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          for (final (code, now, before) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(children: [
+                Text(_flags[code] ?? '', style: const TextStyle(fontSize: 18)),
+                const SizedBox(width: 8),
+                Expanded(child: Text('1 ${context.tr('cur_$code')}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                Text('${fmt.format(now)} ${context.tr('cur_$local')}',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: code == 'USD' ? 17 : 15)),
+                if (before != null && before > 0) ...[
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 58,
+                    child: Builder(builder: (_) {
+                      final pct = (now - before) / before * 100;
+                      final up = pct >= 0;
+                      return Text('${up ? '▲' : '▼'} ${pct.abs().toStringAsFixed(2)}%',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(fontSize: 11, color: pct.abs() < 0.005 ? Colors.grey : up ? Colors.green.shade700 : Colors.red.shade700));
+                    }),
+                  ),
+                ],
+              ]),
+            ),
+          const SizedBox(height: 4),
+          Text(context.tr('fxNote'), style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.4)),
+        ]),
+      ),
+    );
+  }
+}
+
 /// Small home card: today's 21k price + a tap into the news.
 class NewsHomeCard extends StatefulWidget {
   const NewsHomeCard({super.key});
@@ -204,9 +291,13 @@ class NewsHomeCard extends StatefulWidget {
 class _NewsHomeCardState extends State<NewsHomeCard> {
   late final Future<(Map<String, dynamic>?, Map<String, dynamic>?)> _data = () async {
     final cc = await Repo.newsCountry();
-    final r = await Future.wait([Repo.goldPrices(), Repo.news(cc, 'top', limit: 1)]);
+    final r = await Future.wait([Repo.goldPrices(), Repo.news(cc, 'top', limit: 1), Repo.fxRates().catchError((_) => <Map<String, dynamic>>[])]);
     final cur = Repo.currencyOf(cc);
     final gold = r[0].where((p) => p['currency'] == cur).firstOrNull;
+    if (gold != null && cur != 'USD') {
+      final usd = FxCard.pair(r[2], 'USD', cur);
+      if (usd != null) gold['usd'] = usd.$1;
+    }
     return (gold, r[1].firstOrNull);
   }();
 
@@ -234,6 +325,9 @@ class _NewsHomeCardState extends State<NewsHomeCard> {
                     if (gold != null)
                       Text('🪙 ${context.tr('gold21')}: ${fmt.format((gold['k21'] as num).round())} ${context.tr('cur_${gold['currency']}')}',
                           style: const TextStyle(color: Color(0xFFB8860B), fontWeight: FontWeight.w800)),
+                    if (gold?['usd'] != null)
+                      Text('💵 ${context.tr('fxDollar')}: ${(gold!['usd'] as double).toStringAsFixed(2)} ${context.tr('cur_${gold['currency']}')}',
+                          style: const TextStyle(color: Color(0xFF2B8A3E), fontWeight: FontWeight.w800)),
                     Text(top == null ? context.tr('newsHomeSub') : '${top['title']}',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: scheme.onSurfaceVariant)),
                   ]),

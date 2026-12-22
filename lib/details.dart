@@ -58,7 +58,7 @@ class Details {
   static const _noCondition = {
     'homemade_food', 'fruits_vegetables', 'meat_dairy_eggs', 'tenders', 'trips_outings', 'travel_tickets',
     'tickets_coupons', 'offers_deals', 'agriculture_livestock', 'services', 'jobs', 'education_courses',
-    'rides_carpool', 'pet_care', 'help_nearby', 'real_estate', 'software_apps',
+    'rides_carpool', 'pet_care', 'help_nearby', 'real_estate', 'software_apps', 'clinics_pharmacies',
   };
   static bool hidesCondition(int? categoryId) => _noCondition.contains(rootSlug(categoryId));
 

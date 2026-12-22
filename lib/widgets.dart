@@ -257,7 +257,14 @@ class ListingCard extends StatelessWidget {
                         style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 4),
                   Row(children: [
-                    if (!ride && !help) ...[ConditionBadge(l.condition), const SizedBox(width: 6)],
+                    if (!ride && !help && !Details.hidesCondition(l.categoryId)) ...[ConditionBadge(l.condition), const SizedBox(width: 6)],
+                    if (l.sellerPhoneVerified) ...[
+                      Tooltip(
+                        message: context.tr('phoneVerified'),
+                        child: const Icon(Icons.verified_user, size: 14, color: Color(0xFF087F5B)),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                     if (ride && l.attrs['depart_time'] != null) ...[
                       const Icon(Icons.schedule, size: 13, color: Color(0xFF2B8A3E)),
                       const SizedBox(width: 2),

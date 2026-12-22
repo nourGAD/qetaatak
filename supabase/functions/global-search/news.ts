@@ -94,6 +94,8 @@ export async function refreshNews(supabase: Db) {
 
 const GRAM_PER_OUNCE = 31.1034768;
 const CURRENCIES = ["EGP", "SAR", "AED", "KWD", "QAR", "USD"];
+/** Currencies shown in the exchange-rate card (each visitor sees them in their own currency). */
+const FX_CODES = ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "QAR", "OMR", "BHD", "JOD", "EGP", "TRY", "CNY"];
 
 export async function refreshGold(supabase: Db) {
   const g = await fetch("https://api.gold-api.com/price/XAU", { signal: AbortSignal.timeout(10000) });
@@ -104,7 +106,8 @@ export async function refreshGold(supabase: Db) {
   if (!f.ok || !rates.EGP) return { gold: `fx ${f.status}` };
 
   const now = new Date();
-  await supabase.from("gold_history").insert({ ounce_usd: ounce, rates: Object.fromEntries(CURRENCIES.map((c) => [c, rates[c]])) });
+  const codes = [...new Set([...CURRENCIES, ...FX_CODES])];
+  await supabase.from("gold_history").insert({ ounce_usd: ounce, rates: Object.fromEntries(codes.map((c) => [c, rates[c]])) });
   // Price about 24 hours ago, for the daily change.
   const { data: old } = await supabase.from("gold_history").select("ounce_usd, rates")
     .lte("taken_at", new Date(now.getTime() - 23 * 36e5).toISOString())
@@ -125,6 +128,15 @@ export async function refreshGold(supabase: Db) {
   });
   const { error } = await supabase.from("gold_prices").upsert(rows, { onConflict: "currency" });
   if (error) throw error;
+  // Exchange rates: units per 1 USD now and about a day ago (the app works out any pair from these).
+  const fx = FX_CODES.filter((c) => Number(rates[c]) > 0).map((c) => ({
+    code: c,
+    per_usd: Number(rates[c]),
+    prev_per_usd: Number(old?.rates?.[c]) > 0 ? Number(old!.rates[c]) : null,
+    updated_at: now.toISOString(),
+  }));
+  const fxRes = await supabase.from("fx_rates").upsert(fx, { onConflict: "code" });
+  if (fxRes.error) console.warn("fx_rates", fxRes.error.message);
   await supabase.from("gold_history").delete().lt("taken_at", new Date(now.getTime() - 8 * 864e5).toISOString());
   return { gold: "ok", ounce_usd: ounce, egp_k21: rows.find((r) => r.currency === "EGP")?.k21 };
 }

@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
 import '../share.dart';
+import '../share_card.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'listing_screen.dart';
@@ -16,7 +17,9 @@ import 'shell.dart';
 /// A seller's public page: name, rating, store info, active listings and reviews.
 class SellerScreen extends StatefulWidget {
   final String sellerId;
-  const SellerScreen({super.key, required this.sellerId});
+  /// Opens "rate this seller" right after the page loads (from a chat).
+  final bool openReview;
+  const SellerScreen({super.key, required this.sellerId, this.openReview = false});
   @override
   State<SellerScreen> createState() => _SellerScreenState();
 }
@@ -26,6 +29,7 @@ class _SellerScreenState extends State<SellerScreen> {
   List<Listing> _listings = const [];
   List<SellerReview> _reviews = const [];
   bool _canReview = false;
+  bool _reviewOpened = false;
   bool _following = false;
   int _followers = 0;
   SellerStats? _stats;
@@ -54,6 +58,10 @@ class _SellerScreenState extends State<SellerScreen> {
         _followers = (res[0] as Profile).followers;
         _error = null;
       });
+      if (widget.openReview && !_reviewOpened) {
+        _reviewOpened = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _rate(); });
+      }
       Repo.isFollowing(widget.sellerId).then((f) {
         if (mounted) setState(() => _following = f);
       }).catchError((_) {});
@@ -128,11 +136,18 @@ class _SellerScreenState extends State<SellerScreen> {
           IconButton(
             icon: const Icon(Icons.share_outlined),
             tooltip: context.tr('share'),
-            onPressed: () => shareWithPhoto(
+            onPressed: () => showShareCard(
               context,
-              text: '${p.isStore ? '🏪' : '👤'} ${p.displayName}\n${context.tr('shareSellerFooter')}',
-              link: p.storeSlug != null && p.isStore ? storeLink(p.storeSlug!) : sellerLink(p.id),
-              photoUrl: p.avatarUrl,
+              ShareCardData(
+                title: '${p.isStore ? '🏪' : '👤'} ${p.displayName}',
+                subtitle: [
+                  if ((p.storeBio ?? '').isNotEmpty) p.storeBio!,
+                  context.tr('storeAdsCount', args: {'n': '${_listings.length}'}),
+                ].join('\n'),
+                link: p.storeSlug != null && p.isStore ? storeLink(p.storeSlug!) : sellerLink(p.id),
+                imageUrl: p.avatarUrl ?? (_listings.isEmpty ? null : _listings.first.cover),
+                badge: p.isStore ? context.tr('storeBadge') : null,
+              ),
             ),
           ),
         ],
