@@ -1,6 +1,7 @@
 import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 
+import '../growth.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
 import '../rate.dart';
@@ -126,6 +127,9 @@ class _PointsScreenState extends State<PointsScreen> {
           ),
           const SizedBox(height: 16),
 
+          const InviteContestCard(),
+          const SizedBox(height: 8),
+
           // Starter mission
           Card(
             child: Padding(
@@ -168,6 +172,9 @@ class _PointsScreenState extends State<PointsScreen> {
                     text: context.tr('earnFollow'),
                     value: '+10',
                     count: (p['follows'] as num?)?.toInt() ?? 0),
+                _Earn(icon: Icons.forum_outlined, text: context.tr('earnPost'), value: '+5', count: (p['posts'] as num?)?.toInt() ?? 0),
+                _Earn(icon: Icons.thumb_up_alt_outlined, text: context.tr('earnLike'), value: '+1', count: (p['likes'] as num?)?.toInt() ?? 0),
+                _Earn(icon: Icons.chat_bubble_outline, text: context.tr('earnComment'), value: '+1', count: (p['comments'] as num?)?.toInt() ?? 0),
               ]),
             ),
           ),

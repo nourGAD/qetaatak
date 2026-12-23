@@ -21,6 +21,7 @@ import 'deals_screen.dart';
 import 'development_services_screen.dart';
 import 'garage_screen.dart';
 import 'jobs_screen.dart';
+import '../growth.dart';
 import 'community_screen.dart';
 import 'guide_screen.dart';
 import 'news_screen.dart';
@@ -655,6 +656,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           section(Padding(padding: const EdgeInsets.only(top: 12), child: _hero(wide))),
+          section(const LaunchBanner()),
           section(const NewsHomeCard()),
           section(const CommunityHomeCard()),
           section(const GuideHomeCard()),
