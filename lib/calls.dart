@@ -82,8 +82,14 @@ class Calls {
           callback: (p) async {
             final r = p.newRecord;
             if (r['status'] != 'ringing') return;
-            final who = await Repo.sellerProfile('${r['caller_id']}').catchError((_) => null);
-            _openIncoming('${r['id']}', who?.displayName ?? '', who?.avatarUrl);
+            String name = '';
+            String? avatar;
+            try {
+              final who = await Repo.sellerProfile('${r['caller_id']}');
+              name = who.displayName;
+              avatar = who.avatarUrl;
+            } catch (_) {}
+            _openIncoming('${r['id']}', name, avatar);
           },
         )
         .subscribe();
