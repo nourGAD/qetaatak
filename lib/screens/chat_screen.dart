@@ -36,6 +36,9 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) CallReady.check(context);
+    });
     Repo.conversation(widget.conversationId).then((c) async {
       if (!mounted) return;
       setState(() => _conv = c);

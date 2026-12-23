@@ -1854,6 +1854,13 @@ const Map<String, Map<String, String>> _strings = {
   'earnLike': {'ar': 'كل لايك على بوستاتك (لحد 100)', 'en': 'Each like on your posts (up to 100)'},
   'earnComment': {'ar': 'كل كومنت تكتبه (لحد 50)', 'en': 'Each comment you write (up to 50)'},
   'titleLength': {'ar': 'اسم الإعلان لازم يكون من 3 لـ 120 حرف', 'en': 'The ad title must be 3 to 120 characters'},
+  // Calls ready
+  'callReadyTitle': {'ar': 'خلّي المكالمات توصلك', 'en': 'Make sure calls reach you'},
+  'callReadyBody': {'ar': 'علشان التليفون يرن لما حد يكلمك من قطعتك والتطبيق مقفول، فعّل الحاجات دي (مرة واحدة بس):', 'en': 'So your phone rings when someone calls you on Qetaatak while the app is closed, turn these on (just once):'},
+  'callReadyNotif': {'ar': 'السماح بالإشعارات', 'en': 'Allow notifications'},
+  'callReadyBattery': {'ar': 'السماح بالعمل في الخلفية (بدون تقييد البطارية)', 'en': 'Allow running in the background (no battery restriction)'},
+  'callReadyAutostart': {'ar': 'التشغيل التلقائي (Autostart)', 'en': 'Autostart'},
+  'callReadyAutostartHint': {'ar': 'في الصفحة اللي هتفتح فعّل «قطعتك»', 'en': 'On the page that opens, turn on "Qetaatak"'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

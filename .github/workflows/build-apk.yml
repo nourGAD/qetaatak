@@ -214,6 +214,51 @@ jobs:
                           }}
                           "fbEvent" -> {{{fb_body}
                           }}
+                          // Calls: let the app run in the background so incoming calls ring.
+                          "batteryOk" -> {{
+                              val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+                              result.success(Build.VERSION.SDK_INT < 23 || pm.isIgnoringBatteryOptimizations(packageName))
+                          }}
+                          "requestBattery" -> {{
+                              try {{
+                                  startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + packageName)))
+                                  result.success(true)
+                              }} catch (e: Exception) {{
+                                  try {{
+                                      startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                      result.success(true)
+                                  }} catch (e2: Exception) {{ result.success(false) }}
+                              }}
+                          }}
+                          "maker" -> {{ result.success(Build.MANUFACTURER ?: "") }}
+                          // Xiaomi / Oppo / Realme / Vivo / Huawei "Autostart" page (falls back to the app's settings).
+                          "openAutostart" -> {{
+                              val comps = listOf(
+                                  android.content.ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+                                  android.content.ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+                                  android.content.ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"),
+                                  android.content.ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
+                                  android.content.ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+                                  android.content.ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"),
+                                  android.content.ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+                                  android.content.ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+                                  android.content.ComponentName("com.asus.mobilemanager", "com.asus.mobilemanager.MainActivity"))
+                              var ok = false
+                              for (c in comps) {{
+                                  try {{
+                                      startActivity(Intent().setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                      ok = true
+                                      break
+                                  }} catch (e: Exception) {{}}
+                              }}
+                              if (!ok) {{
+                                  try {{
+                                      startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName)))
+                                      ok = true
+                                  }} catch (e: Exception) {{}}
+                              }}
+                              result.success(ok)
+                          }}
                           else -> result.notImplemented()
                       }}
                   }}

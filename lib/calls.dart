@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'firebase_config.dart';
 import 'l10n/strings.dart';
 import 'push.dart';
 import 'repo.dart';
@@ -16,7 +20,21 @@ import 'theme.dart';
 /// Push arrived while the app is closed or in the background: ring with the phone's call screen.
 @pragma('vm:entry-point')
 Future<void> callBackgroundHandler(RemoteMessage m) async {
-  if (m.data['type'] == 'call') await Calls.showIncoming(m.data);
+  if (m.data['type'] != 'call') return;
+  // The background isolate starts without Firebase (the app has no google-services.json): set it up first.
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: const FirebaseOptions(
+          apiKey: FirebaseConfig.apiKey,
+          appId: FirebaseConfig.appId,
+          messagingSenderId: FirebaseConfig.messagingSenderId,
+          projectId: FirebaseConfig.projectId,
+        ),
+      );
+    }
+  } catch (_) {}
+  await Calls.showIncoming(m.data);
 }
 
 /// In-app voice calls: ringing (CallKit on Android, in-app screen on the web) and opening the call screen.
@@ -25,6 +43,7 @@ class Calls {
   static bool _started = false;
   static String? activeCallId;
   static RealtimeChannel? _webRing;
+  static final _shown = <String>{};
 
   static bool get _callkit => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -67,7 +86,6 @@ class Calls {
 
   /// Web (and any platform without CallKit): ring inside the app while it is open.
   static void _listenWeb() {
-    if (_callkit) return;
     _webRing?.unsubscribe();
     _webRing = null;
     final me = myId;
@@ -81,7 +99,7 @@ class Calls {
           filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'callee_id', value: me),
           callback: (p) async {
             final r = p.newRecord;
-            if (r['status'] != 'ringing') return;
+            if (r['status'] != 'ringing' || activeCallId == '${r['id']}') return;
             String name = '';
             String? avatar;
             try {
@@ -89,6 +107,13 @@ class Calls {
               name = who.displayName;
               avatar = who.avatarUrl;
             } catch (_) {}
+            if (_callkit) {
+              // App open on Android: ring with the phone's call screen (falls back to ours).
+              try {
+                await showIncoming({'call_id': '${r['id']}', 'name': name, 'avatar': avatar ?? ''});
+                return;
+              } catch (_) {}
+            }
             _openIncoming('${r['id']}', name, avatar);
           },
         )
@@ -98,7 +123,7 @@ class Calls {
   /// Foreground push (Android): show the ringing screen too.
   static Future<void> showIncoming(Map<String, dynamic> data) async {
     final id = '${data['call_id'] ?? ''}';
-    if (id.isEmpty || id == activeCallId) return;
+    if (id.isEmpty || id == activeCallId || !_shown.add(id)) return;
     if (!_callkit) return;
     final avatar = '${data['avatar'] ?? ''}';
     await FlutterCallkitIncoming.showCallkitIncoming(CallKitParams(
@@ -138,6 +163,8 @@ class Calls {
   /// Start a call to [userId] (the seller of [listingId], or someone you chat with).
   static Future<void> start(BuildContext context, {required String userId, required String name, String? avatar, int? listingId}) async {
     if (activeCallId != null) return;
+    await CallReady.check(context);
+    if (!context.mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => CallScreen(calleeId: userId, name: name, avatar: avatar, listingId: listingId),
     ));
@@ -149,6 +176,74 @@ class Calls {
         await FlutterCallkitIncoming.endCall(id);
       } catch (_) {}
     }
+  }
+}
+
+/// Makes sure calls can ring when the app is closed: notifications, running in the background,
+/// and "Autostart" on Xiaomi / Oppo / Realme / Vivo / Huawei. Asked once a week until all is set.
+class CallReady {
+  CallReady._();
+  static const _ch = MethodChannel('qetaatak/native');
+  static const _key = 'call_ready_asked';
+  static const _oems = ['xiaomi', 'redmi', 'poco', 'oppo', 'realme', 'oneplus', 'vivo', 'iqoo', 'huawei', 'honor', 'asus', 'infinix', 'tecno', 'itel'];
+
+  static Future<void> check(BuildContext context, {bool force = false}) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android || myId == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final last = prefs.getInt(_key) ?? 0;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (!force && now - last < const Duration(days: 7).inMilliseconds) return;
+      final battery = await _ch.invokeMethod<bool>('batteryOk') ?? true;
+      final maker = (await _ch.invokeMethod<String>('maker') ?? '').toLowerCase();
+      final oem = _oems.any(maker.contains);
+      final notif = (await FirebaseMessaging.instance.getNotificationSettings()).authorizationStatus == AuthorizationStatus.authorized;
+      if (battery && notif && (!oem || last != 0)) return;
+      await prefs.setInt(_key, now);
+      if (!context.mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('📞 ${ctx.tr('callReadyTitle')}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+              const SizedBox(height: 6),
+              Text(ctx.tr('callReadyBody'), style: const TextStyle(height: 1.5)),
+              const SizedBox(height: 12),
+              if (!notif)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.notifications_active_outlined, color: AppColors.primary),
+                  title: Text(ctx.tr('callReadyNotif')),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => FirebaseMessaging.instance.requestPermission(),
+                ),
+              if (!battery)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.battery_charging_full, color: Color(0xFF2B8A3E)),
+                  title: Text(ctx.tr('callReadyBattery')),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => _ch.invokeMethod('requestBattery').catchError((_) => null),
+                ),
+              if (oem)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.autorenew, color: Color(0xFF1971C2)),
+                  title: Text(ctx.tr('callReadyAutostart')),
+                  subtitle: Text(ctx.tr('callReadyAutostartHint')),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => _ch.invokeMethod('openAutostart').catchError((_) => null),
+                ),
+              const SizedBox(height: 8),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('done'))),
+            ]),
+          ),
+        ),
+      );
+    } catch (_) {}
   }
 }
 
