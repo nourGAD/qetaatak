@@ -23,6 +23,7 @@ import 'chats_screen.dart';
 import 'contact_screen.dart';
 import 'deals_screen.dart';
 import 'edit_listing_screen.dart';
+import '../share.dart';
 import 'community_screen.dart';
 import 'home_screen.dart';
 import 'jobs_screen.dart';
@@ -98,7 +99,7 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
       if (kIsWeb && Uri.base.queryParameters['view'] == 'community' && mounted) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityScreen()));
       }
-      final postId = int.tryParse(Uri.base.queryParameters['post'] ?? '');
+      final postId = postIdFromUri(Uri.base);
       if (kIsWeb && postId != null && mounted) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostScreen(postId: postId)));
       }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
 import '../share.dart';
+import '../share_card.dart';
 import '../social.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -44,6 +46,7 @@ class CommunityScreen extends StatefulWidget {
 
 class _CommunityScreenState extends State<CommunityScreen> {
   late String? _section = widget.initialSection;
+  static const _following = '_following';
   final _posts = <Post>[];
   bool _loading = true, _more = true, _loadingMore = false;
   Object? _error;
@@ -53,6 +56,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
   void initState() {
     super.initState();
     _load();
+    Social.refreshAdmin().then((_) {
+      if (mounted) setState(() {});
+    });
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 600) _loadMore();
     });
@@ -70,7 +76,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       _error = null;
     });
     try {
-      final list = await Social.feed(section: _section);
+      final list = await Social.feed(section: _section == _following ? null : _section, following: _section == _following);
       if (!mounted) return;
       setState(() {
         _posts
@@ -91,7 +97,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
     if (!_more || _loadingMore || _loading || _posts.isEmpty) return;
     _loadingMore = true;
     try {
-      final list = await Social.feed(section: _section, before: _posts.last.createdAt);
+      final list = await Social.feed(
+          section: _section == _following ? null : _section, following: _section == _following, before: _posts.last.createdAt);
       if (mounted) setState(() {
         _posts.addAll(list);
         _more = list.length >= 15;
@@ -103,7 +110,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Future<void> _compose() async {
     if (!await requireAuth(context) || !mounted) return;
     final done = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => ComposePostScreen(section: _section ?? 'general')),
+      MaterialPageRoute(builder: (_) => ComposePostScreen(section: _section == null || _section == _following ? 'general' : _section!)),
     );
     if (done == true) _load();
   }
@@ -135,6 +142,17 @@ class _CommunityScreenState extends State<CommunityScreen> {
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 6),
                 child: ChoiceChip(label: Text('🌐 ${context.tr('all')}'), selected: _section == null, onSelected: (_) => _setSection(null)),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: ChoiceChip(
+                  label: Text('👥 ${context.tr('followingTab')}'),
+                  selected: _section == _following,
+                  onSelected: (_) async {
+                    if (!await requireAuth(context)) return;
+                    _setSection(_following);
+                  },
+                ),
               ),
               for (final s in socialSections)
                 Padding(
@@ -184,7 +202,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                 child: Column(children: [
                                   const Text('📝', style: TextStyle(fontSize: 44)),
                                   const SizedBox(height: 8),
-                                  Text(context.tr('communityEmpty'), textAlign: TextAlign.center),
+                                  Text(context.tr(_section == _following ? 'followingPostsEmpty' : 'communityEmpty'), textAlign: TextAlign.center),
                                 ]),
                               );
                             }
@@ -250,7 +268,17 @@ class _PostCardState extends State<PostCard> {
   Future<void> _menu(String v) async {
     switch (v) {
       case 'share':
-        await shareLink(context, 'https://qetaatak.com/?post=${p.id}', p.body.length > 80 ? '${p.body.substring(0, 80)}…' : p.body);
+        final yt = Social.youtubeId(p.linkUrl);
+        await showShareCard(
+          context,
+          ShareCardData(
+            title: p.body.isEmpty ? sectionName(context, p.section) : (p.body.length > 90 ? '${p.body.substring(0, 90)}…' : p.body),
+            subtitle: '${p.asBrand ? context.tr('appName') : p.authorName ?? ''} · ${sectionName(context, p.section)}',
+            link: postLink(p.id),
+            imageUrl: p.images.isNotEmpty ? p.images.first : yt == null ? null : 'https://img.youtube.com/vi/$yt/hqdefault.jpg',
+            badge: '🗣️ ${context.tr('community')}',
+          ),
+        );
       case 'report':
         if (!await requireAuth(context) || !mounted) return;
         final reason = await showDialog<String>(
@@ -300,19 +328,17 @@ class _PostCardState extends State<PostCard> {
         ListTile(
           contentPadding: const EdgeInsetsDirectional.only(start: 12, end: 0),
           leading: GestureDetector(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SellerScreen(sellerId: p.userId))),
-            child: CircleAvatar(
-              backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-              backgroundImage: p.authorAvatar == null ? null : NetworkImage(p.authorAvatar!),
-              child: p.authorAvatar == null ? const Icon(Icons.person, color: AppColors.primary) : null,
-            ),
+            onTap: p.asBrand
+                ? null
+                : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SellerScreen(sellerId: p.userId))),
+            child: AuthorAvatar(url: p.authorAvatar, brand: p.asBrand),
           ),
           title: Row(children: [
             Flexible(
-              child: Text(p.authorName ?? context.tr('user'),
+              child: Text(p.asBrand ? context.tr('appName') : p.authorName ?? context.tr('user'),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
-            if (p.authorVerified) ...[
+            if (p.authorVerified || p.asBrand) ...[
               const SizedBox(width: 4),
               const Icon(Icons.verified, size: 15, color: Color(0xFF1971C2)),
             ],
@@ -324,7 +350,7 @@ class _PostCardState extends State<PostCard> {
             itemBuilder: (_) => [
               PopupMenuItem(value: 'share', child: Text(context.tr('share'))),
               if (!mine) PopupMenuItem(value: 'report', child: Text(context.tr('reportPost'))),
-              if (mine) PopupMenuItem(value: 'delete', child: Text(context.tr('delete'))),
+              if (mine || (p.asBrand && Social.isAdmin)) PopupMenuItem(value: 'delete', child: Text(context.tr('delete'))),
             ],
           ),
         ),
@@ -377,6 +403,13 @@ class _PostCardState extends State<PostCard> {
               icon: Icon(p.liked ? Icons.favorite : Icons.favorite_border, color: p.liked ? Colors.red : cs.onSurfaceVariant),
               label: Text('${p.likeCount > 0 ? '${p.likeCount} ' : ''}${context.tr('like')}',
                   style: TextStyle(color: p.liked ? Colors.red : cs.onSurfaceVariant)),
+            ),
+          ),
+          Expanded(
+            child: TextButton.icon(
+              onPressed: () => _menu('share'),
+              icon: Icon(Icons.share_outlined, color: cs.onSurfaceVariant),
+              label: Text(context.tr('share'), style: TextStyle(color: cs.onSurfaceVariant)),
             ),
           ),
           Expanded(
@@ -512,13 +545,16 @@ class PostScreen extends StatefulWidget {
 class _PostScreenState extends State<PostScreen> {
   late Post? _post = widget.initial;
   List<PostComment> _comments = [];
-  bool _loading = true, _sending = false;
+  bool _loading = true, _sending = false, _asBrand = false;
   final _text = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _load();
+    Social.refreshAdmin().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -558,7 +594,7 @@ class _PostScreenState extends State<PostScreen> {
     if (!await requireAuth(context) || !mounted) return;
     setState(() => _sending = true);
     try {
-      await Social.addComment(widget.postId, t);
+      await Social.addComment(widget.postId, t, asBrand: _asBrand);
       _text.clear();
       _post?.commentCount++;
       await _load();
@@ -596,17 +632,22 @@ class _PostScreenState extends State<PostScreen> {
                     Padding(padding: const EdgeInsets.all(20), child: Center(child: Text(context.tr('firstComment')))),
                   for (final c in _comments)
                     ListTile(
-                      leading: CircleAvatar(
-                        radius: 18,
-                        backgroundImage: c.authorAvatar == null ? null : NetworkImage(c.authorAvatar!),
-                        child: c.authorAvatar == null ? const Icon(Icons.person, size: 18) : null,
-                      ),
-                      title: Text(c.authorName ?? context.tr('user'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                      leading: AuthorAvatar(url: c.authorAvatar, brand: c.asBrand, radius: 18),
+                      title: Row(children: [
+                        Flexible(
+                          child: Text(c.asBrand ? context.tr('appName') : c.authorName ?? context.tr('user'),
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                        ),
+                        if (c.asBrand) ...[
+                          const SizedBox(width: 4),
+                          const Icon(Icons.verified, size: 14, color: Color(0xFF1971C2)),
+                        ],
+                      ]),
                       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(c.body, style: TextStyle(fontSize: 14.5, color: Theme.of(context).colorScheme.onSurface, height: 1.4)),
                         Text(context.timeAgo(c.createdAt), style: const TextStyle(fontSize: 11)),
                       ]),
-                      onLongPress: (c.userId == myId || p.userId == myId) ? () => _removeComment(c) : null,
+                      onLongPress: (c.userId == myId || p.userId == myId || Social.isAdmin) ? () => _removeComment(c) : null,
                     ),
                 ]),
         ),
@@ -615,6 +656,12 @@ class _PostScreenState extends State<PostScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
             child: Row(children: [
+              if (Social.isAdmin)
+                IconButton(
+                  tooltip: context.tr('asBrand'),
+                  onPressed: () => setState(() => _asBrand = !_asBrand),
+                  icon: Icon(Icons.verified, color: _asBrand ? AppColors.primary : Colors.grey),
+                ),
               Expanded(
                 child: TextField(
                   controller: _text,
@@ -654,7 +701,7 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
   final _photos = <Uint8List>[];
   Uint8List? _video;
   String _videoExt = 'mp4';
-  bool _busy = false;
+  bool _busy = false, _asBrand = false;
 
   @override
   void dispose() {
@@ -703,7 +750,8 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
         final type = switch (_videoExt) { 'mov' => 'video/quicktime', 'webm' => 'video/webm', '3gp' => 'video/3gpp', _ => 'video/mp4' };
         video = await Social.upload(_video!, type, _videoExt);
       }
-      await Social.createPost(section: _section, body: body, images: urls, videoUrl: video, linkUrl: Social.firstLink(body));
+      await Social.createPost(
+          section: _section, body: body, images: urls, videoUrl: video, linkUrl: Social.firstLink(body), asBrand: _asBrand);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
@@ -721,6 +769,7 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(72, 40)),
               onPressed: _busy ? null : _post,
               child: _busy
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
@@ -736,6 +785,14 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
           for (final s in socialSections)
             ChoiceChip(label: Text(sectionName(context, s.$1)), selected: _section == s.$1, onSelected: (_) => setState(() => _section = s.$1)),
         ]),
+        if (Social.isAdmin)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _asBrand,
+            onChanged: (v) => setState(() => _asBrand = v),
+            secondary: const Icon(Icons.verified, color: AppColors.primary),
+            title: Text(context.tr('asBrand')),
+          ),
         const SizedBox(height: 14),
         TextField(
           controller: _text,
@@ -746,18 +803,30 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
         ),
         const SizedBox(height: 8),
         Row(children: [
-          OutlinedButton.icon(
-            onPressed: _busy || _photos.length >= 4 ? null : _pickPhotos,
-            icon: const Icon(Icons.photo_library_outlined),
-            label: Text(context.tr('postAddPhotos')),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _busy || _photos.length >= 4 ? null : _pickPhotos,
+              icon: const Icon(Icons.photo_library_outlined),
+              label: Text(context.tr('postAddPhotos'), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ),
           const SizedBox(width: 8),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _pickVideo,
-            icon: const Icon(Icons.videocam_outlined),
-            label: Text(context.tr('addVideo')),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _busy ? null : _pickVideo,
+              icon: const Icon(Icons.videocam_outlined),
+              label: Text(context.tr('addVideo'), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ),
         ]),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _busy ? null : _post,
+          icon: _busy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.send),
+          label: Text(context.tr('postPublish')),
+        ),
         const SizedBox(height: 6),
         Text(context.tr('postMediaHint'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 10),
@@ -789,19 +858,122 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
   }
 }
 
-/// Home card: a way into the community.
-class CommunityHomeCard extends StatelessWidget {
-  const CommunityHomeCard({super.key});
+/// A person's photo, or the Qetaatak logo for team posts.
+class AuthorAvatar extends StatelessWidget {
+  final String? url;
+  final bool brand;
+  final double radius;
+  const AuthorAvatar({super.key, this.url, this.brand = false, this.radius = 20});
   @override
   Widget build(BuildContext context) {
+    if (brand) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: Colors.white,
+        child: ClipOval(child: Image.asset('assets/brand/logo.png', width: radius * 2, height: radius * 2)),
+      );
+    }
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+      backgroundImage: url == null ? null : NetworkImage(url!),
+      child: url == null ? Icon(Icons.person, color: AppColors.primary, size: radius) : null,
+    );
+  }
+}
+
+/// Home card: the community with its newest posts sliding by.
+class CommunityHomeCard extends StatefulWidget {
+  const CommunityHomeCard({super.key});
+  @override
+  State<CommunityHomeCard> createState() => _CommunityHomeCardState();
+}
+
+class _CommunityHomeCardState extends State<CommunityHomeCard> {
+  List<Post> _posts = const [];
+  final _page = PageController();
+  Timer? _timer;
+  int _i = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Social.feed(limit: 6).then((p) {
+      if (!mounted) return;
+      setState(() => _posts = p);
+      _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+        if (!mounted || _posts.length < 2 || !_page.hasClients) return;
+        _i = (_i + 1) % _posts.length;
+        _page.animateToPage(_i, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+      });
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _page.dispose();
+    super.dispose();
+  }
+
+  void _openAll() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityScreen()));
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Card(
-      child: ListTile(
-        leading: const CircleAvatar(backgroundColor: Color(0xFFE7F5FF), child: Icon(Icons.forum_outlined, color: Color(0xFF1971C2))),
-        title: Text(context.tr('community'), style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text(context.tr('communityTagline'), maxLines: 2, overflow: TextOverflow.ellipsis),
-        trailing: const Icon(Icons.chevron_left),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityScreen())),
-      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ListTile(
+          onTap: _openAll,
+          leading: const CircleAvatar(backgroundColor: Color(0xFFE7F5FF), child: Icon(Icons.forum_outlined, color: Color(0xFF1971C2))),
+          title: Text(context.tr('community'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(context.tr('communityTagline'), maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: const Icon(Icons.chevron_left),
+        ),
+        if (_posts.isNotEmpty)
+          SizedBox(
+            height: 74,
+            child: PageView.builder(
+              controller: _page,
+              itemCount: _posts.length,
+              onPageChanged: (i) => _i = i,
+              itemBuilder: (context, i) {
+                final p = _posts[i];
+                final text = p.body.isNotEmpty
+                    ? p.body.replaceAll('\n', ' ')
+                    : p.videoUrl != null
+                        ? '🎬 ${context.tr('addVideo')}'
+                        : '📷';
+                return InkWell(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostScreen(postId: p.id, initial: p))),
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(color: cs.surfaceContainerHighest.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(12)),
+                    child: Row(children: [
+                      AuthorAvatar(url: p.authorAvatar, brand: p.asBrand, radius: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Text('${p.asBrand ? context.tr('appName') : p.authorName ?? context.tr('user')} · ${sectionName(context, p.section)}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                          Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+                        ]),
+                      ),
+                      if (p.images.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 44, height: 44, child: NetImage(p.images.first))),
+                      ],
+                      const SizedBox(width: 6),
+                      Text('❤️ ${p.likeCount}  💬 ${p.commentCount}', style: const TextStyle(fontSize: 11)),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+      ]),
     );
   }
 }

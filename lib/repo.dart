@@ -552,6 +552,8 @@ class Repo {
   static Future<void> answerCall(String id, Map<String, dynamic> answer) =>
       db.rpc('answer_call', params: {'p_id': id, 'p_answer': answer});
 
+  static Future<void> callConnected(String id) => db.rpc('call_connected', params: {'p_id': id});
+
   static Future<void> endCall(String id, String status) => db.rpc('end_call', params: {'p_id': id, 'p_status': status});
 
   static Future<Map<String, dynamic>?> callRow(String id) =>
@@ -1135,6 +1137,9 @@ class Repo {
       await db.from('follows').delete().eq('follower_id', myId!).eq('seller_id', sellerId);
     }
   }
+
+  /// Does [userId] follow me? (both following = friends)
+  static Future<bool> followsMe(String userId) async => (await db.rpc('follows_me', params: {'p_user': userId})) == true;
 
   static Future<List<Profile>> following() async {
     if (myId == null) return const [];

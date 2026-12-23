@@ -19,6 +19,8 @@ import 'admin_screen.dart';
 import 'contact_screen.dart';
 import 'garage_screen.dart';
 import 'alerts_screen.dart';
+import 'community_screen.dart';
+import 'guide_screen.dart';
 import 'edit_listing_screen.dart';
 import 'listing_screen.dart';
 import 'seller_screen.dart';
@@ -271,6 +273,18 @@ class _AccountScreenState extends State<AccountScreen> {
           onTap: () => _push(const PointsScreen()),
         ),
         const InviteCard(),
+        ListTile(
+          leading: const Icon(Icons.auto_awesome, color: AppColors.primary),
+          title: Text(context.tr('guideTitle')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GuideScreen())),
+        ),
+        ListTile(
+          leading: const Icon(Icons.forum_outlined, color: Color(0xFF1971C2)),
+          title: Text(context.tr('community')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityScreen())),
+        ),
         if (!kIsWeb)
           ListTile(
             leading: const Icon(Icons.star_rate_rounded, color: Color(0xFFF59F00)),

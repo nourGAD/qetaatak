@@ -51,6 +51,8 @@
                 <data android:scheme="https" android:host="qatatak.web.app" android:pathPrefix="/store/" />
                 <data android:scheme="https" android:host="qetaatak.com" android:pathPrefix="/c/" />
                 <data android:scheme="https" android:host="qetaatak.com" android:pathPrefix="/store/" />
+                <data android:scheme="https" android:host="qetaatak.com" android:pathPrefix="/p/" />
+                <data android:scheme="https" android:host="qatatak.web.app" android:pathPrefix="/p/" />
             </intent-filter>
             <!-- Google sign-in in the browser comes back here (Supabase OAuth redirect) -->
             <intent-filter>

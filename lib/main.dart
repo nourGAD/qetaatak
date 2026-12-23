@@ -77,7 +77,7 @@ Future<void> main() async {
 /// A shared link (/l/<listing>, /s/<seller> or /c/<section>) opened the app or website: show that page.
 void _openSharedLink(Uri uri) {
   final view = uri.queryParameters['view'];
-  final postId = int.tryParse(uri.queryParameters['post'] ?? '');
+  final postId = postIdFromUri(uri);
   if (!kIsWeb && postId != null) {
     WidgetsBinding.instance.addPostFrameCallback((_) => Push.openData({'type': 'post', 'post_id': '$postId'}));
     return;

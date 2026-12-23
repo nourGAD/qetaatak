@@ -177,7 +177,9 @@ class _CallScreenState extends State<CallScreen> {
   final _pendingIce = <Map<String, dynamic>>[];
   final _localIce = <Map<String, dynamic>>[];
   final _seenIce = <int>{};
-  bool _remoteSet = false, _muted = false, _speaker = false, _closing = false;
+  bool _remoteSet = false, _muted = false, _speaker = false, _closing = false, _rendererReady = false;
+  final _renderer = RTCVideoRenderer();
+  MediaStream? _remote;
   int _seconds = 0;
 
   bool get _incoming => widget.calleeId == null;
@@ -187,6 +189,11 @@ class _CallScreenState extends State<CallScreen> {
     super.initState();
     _id = widget.callId;
     Calls.activeCallId = _id ?? 'outgoing';
+    _renderer.initialize().then((_) {
+      _rendererReady = true;
+      if (_remote != null) _renderer.srcObject = _remote;
+      if (mounted) setState(() {});
+    }).catchError((_) {});
     if (_incoming) {
       setState(() => _st = _St.ringingIn);
       _watch();
@@ -214,12 +221,31 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   Future<void> _setupPeer() async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      // Phone-call audio mode (earpiece / speaker, echo cancelling); without it Android may play nothing.
+      try {
+        await Helper.setAndroidAudioConfiguration(AndroidAudioConfiguration.communication);
+      } catch (_) {}
+    }
     final pc = await createPeerConnection({'iceServers': await _iceServers(), 'sdpSemantics': 'unified-plan'});
     _pc = pc;
-    _local = await navigator.mediaDevices.getUserMedia({'audio': true, 'video': false});
+    _local = await navigator.mediaDevices.getUserMedia({
+      'audio': {'echoCancellation': true, 'noiseSuppression': true, 'autoGainControl': true},
+      'video': false,
+    });
     for (final t in _local!.getTracks()) {
+      t.enabled = true;
       await pc.addTrack(t, _local!);
     }
+    // The other person's voice: keep the stream and play it (the web needs an element to play it).
+    pc.onTrack = (e) {
+      if (e.track.kind != 'audio') return;
+      e.track.enabled = true;
+      if (e.streams.isNotEmpty) {
+        _remote = e.streams.first;
+        if (_rendererReady) _renderer.srcObject = _remote;
+      }
+    };
     pc.onIceCandidate = (c) {
       if (c.candidate == null) return;
       final m = {'candidate': c.candidate, 'sdpMid': c.sdpMid, 'sdpMLineIndex': c.sdpMLineIndex};
@@ -233,6 +259,7 @@ class _CallScreenState extends State<CallScreen> {
       if (!mounted) return;
       if (s == RTCPeerConnectionState.RTCPeerConnectionStateConnected && _st != _St.connected) {
         setState(() => _st = _St.connected);
+        if (_id != null) Repo.callConnected(_id!).catchError((_) {});
         _clock ??= Timer.periodic(const Duration(seconds: 1), (_) {
           if (mounted) setState(() => _seconds++);
         });
@@ -423,6 +450,12 @@ class _CallScreenState extends State<CallScreen> {
     } catch (_) {}
     _local = null;
     _pc = null;
+    try {
+      _renderer.srcObject = null;
+      if (_rendererReady) _renderer.dispose();
+    } catch (_) {}
+    _rendererReady = false;
+    _remote = null;
     if (_id != null) Calls.endRinging(_id!);
     if (Calls.activeCallId == (_id ?? 'outgoing')) Calls.activeCallId = null;
   }
@@ -479,7 +512,9 @@ class _CallScreenState extends State<CallScreen> {
         backgroundColor: const Color(0xFF1B2333),
         body: SafeArea(
           child: Column(children: [
-            const SizedBox(height: 60),
+            // Plays the other person's audio (needed on the web; invisible).
+            if (_rendererReady) SizedBox(width: 1, height: 1, child: RTCVideoView(_renderer)),
+            const SizedBox(height: 59),
             CircleAvatar(
               radius: 56,
               backgroundColor: AppColors.primary.withValues(alpha: 0.25),

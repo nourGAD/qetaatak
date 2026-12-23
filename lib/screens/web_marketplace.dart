@@ -22,6 +22,7 @@ import 'development_services_screen.dart';
 import 'garage_screen.dart';
 import 'jobs_screen.dart';
 import 'community_screen.dart';
+import 'guide_screen.dart';
 import 'news_screen.dart';
 import 'lessons_screen.dart';
 import 'listing_screen.dart';
@@ -596,6 +597,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     Wrap(spacing: 8, runSpacing: 6, children: [
       ActionChip(avatar: const Icon(Icons.newspaper), label: Text(context.tr('newsTitle')), onPressed: () => _open(const NewsScreen())),
       ActionChip(avatar: const Icon(Icons.forum_outlined), label: Text(context.tr('community')), onPressed: () => _open(const CommunityScreen())),
+      ActionChip(avatar: const Icon(Icons.auto_awesome), label: Text(context.tr('guideTitle')), onPressed: () => _open(const GuideScreen())),
       ActionChip(avatar: const Icon(Icons.work_outline), label: Text(context.tr('jobs')), onPressed: () => _open(const JobsScreen())),
       ActionChip(avatar: const Icon(Icons.school_outlined), label: Text(context.tr('lessons')), onPressed: () => _open(const LessonsScreen())),
       ActionChip(avatar: const Icon(Icons.sports_esports_outlined), label: Text(context.tr('games')), onPressed: () => _open(const GamesScreen())),
@@ -655,6 +657,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           section(Padding(padding: const EdgeInsets.only(top: 12), child: _hero(wide))),
           section(const NewsHomeCard()),
           section(const CommunityHomeCard()),
+          section(const GuideHomeCard()),
           section(_couponSection()),
           section(_dealSection()),
           // Sections: one row that scrolls sideways (all of them opens the full grid).

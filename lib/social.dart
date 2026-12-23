@@ -38,6 +38,8 @@ class Post {
   final DateTime createdAt;
   final String? authorName, authorAvatar;
   final bool authorVerified;
+  /// Written by the team as "قطعتك".
+  final bool asBrand;
   Post({
     required this.id,
     required this.userId,
@@ -53,6 +55,7 @@ class Post {
     this.authorName,
     this.authorAvatar,
     this.authorVerified = false,
+    this.asBrand = false,
   });
 
   factory Post.fromMap(Map<String, dynamic> m) {
@@ -73,6 +76,7 @@ class Post {
           : a?['name'] as String?,
       authorAvatar: a?['avatar_url'] as String?,
       authorVerified: (a?['verified'] as bool? ?? false) || (a?['phone_verified'] as bool? ?? false),
+      asBrand: m['as_brand'] == true,
     );
   }
 }
@@ -82,23 +86,43 @@ class PostComment {
   final String userId, body;
   final DateTime createdAt;
   final String? authorName, authorAvatar;
-  PostComment(this.id, this.postId, this.userId, this.body, this.createdAt, this.authorName, this.authorAvatar);
+  final bool asBrand;
+  PostComment(this.id, this.postId, this.userId, this.body, this.createdAt, this.authorName, this.authorAvatar, {this.asBrand = false});
   factory PostComment.fromMap(Map<String, dynamic> m) {
     final a = m['author'] as Map<String, dynamic>?;
     return PostComment((m['id'] as num).toInt(), (m['post_id'] as num).toInt(), m['user_id'] as String,
-        m['body'] as String, DateTime.parse(m['created_at'] as String), a?['name'] as String?, a?['avatar_url'] as String?);
+        m['body'] as String, DateTime.parse(m['created_at'] as String), a?['name'] as String?, a?['avatar_url'] as String?,
+        asBrand: m['as_brand'] == true);
   }
 }
 
 /// Data access for the community.
 class Social {
   Social._();
+
+  /// Admins can post and comment as "قطعتك".
+  static bool isAdmin = false;
+  static Future<void> refreshAdmin() async {
+    if (myId == null) {
+      isAdmin = false;
+      return;
+    }
+    try {
+      isAdmin = (await Repo.myProfile())?.isAdmin ?? false;
+    } catch (_) {}
+  }
   static const _author = 'author:profiles!posts_user_id_fkey(name, avatar_url, verified, phone_verified, is_store, store_name)';
-  static const _select = 'id, user_id, section, body, images, video_url, link_url, like_count, comment_count, created_at, $_author';
+  static const _select = 'id, user_id, section, body, images, video_url, link_url, like_count, comment_count, created_at, as_brand, $_author';
 
   /// Newest posts (optionally one section / one person), older than [before] for the next page.
-  static Future<List<Post>> feed({String? section, String? userId, DateTime? before, int limit = 15}) async {
+  static Future<List<Post>> feed({String? section, String? userId, bool following = false, DateTime? before, int limit = 15}) async {
     var q = db.from('posts').select(_select).eq('status', 'active');
+    if (following) {
+      if (myId == null) return [];
+      final ids = List<String>.from((await db.rpc('my_following_ids')) as List? ?? const []);
+      if (ids.isEmpty) return [];
+      q = q.inFilter('user_id', ids);
+    }
     if (section != null) q = q.eq('section', section);
     if (userId != null) q = q.eq('user_id', userId);
     if (before != null) q = q.lt('created_at', before.toUtc().toIso8601String());
@@ -134,7 +158,7 @@ class Social {
 
   static Future<List<PostComment>> comments(int postId) async => List<Map<String, dynamic>>.from(await db
           .from('post_comments')
-          .select('id, post_id, user_id, body, created_at, author:profiles!post_comments_user_id_fkey(name, avatar_url)')
+          .select('id, post_id, user_id, body, created_at, as_brand, author:profiles!post_comments_user_id_fkey(name, avatar_url)')
           .eq('post_id', postId)
           .eq('status', 'active')
           .order('created_at')
@@ -142,8 +166,8 @@ class Social {
       .map(PostComment.fromMap)
       .toList();
 
-  static Future<void> addComment(int postId, String body) =>
-      db.from('post_comments').insert({'post_id': postId, 'body': body.trim()});
+  static Future<void> addComment(int postId, String body, {bool asBrand = false}) =>
+      db.from('post_comments').insert({'post_id': postId, 'body': body.trim(), if (asBrand) 'as_brand': true});
 
   static Future<void> removeComment(int id) => db.rpc('remove_post_comment', params: {'p_id': id});
 
@@ -165,8 +189,10 @@ class Social {
     List<String> images = const [],
     String? videoUrl,
     String? linkUrl,
+    bool asBrand = false,
   }) =>
       db.from('posts').insert({
+        if (asBrand) 'as_brand': true,
         'section': section,
         'body': body.trim(),
         'images': images,

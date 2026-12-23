@@ -762,8 +762,26 @@ async function callMissed(b: Record<string, unknown>) {
   return { sent };
 }
 
+/** Someone you follow wrote a new post. */
+async function followersNewPost(b: Record<string, unknown>) {
+  const author = String(b.actor ?? ""), postId = String(b.post_id ?? "");
+  const { data: rows } = await supabase.from("follows").select("follower_id").eq("seller_id", author).limit(500);
+  if (!rows?.length) return { sent: 0 };
+  const { data: p } = await supabase.from("profiles").select("name, store_name, is_store").eq("id", author).maybeSingle();
+  const who = String((p?.is_store && p?.store_name) || p?.name || "").trim() || "حد بتتابعه";
+  const text = String(b.text ?? "").slice(0, 120);
+  let sent = 0;
+  for (const r of rows) {
+    const en = (await localeOf(r.follower_id)) === "en";
+    sent += await sendPush(r.follower_id, en ? `📝 New post from ${who}` : `📝 ${who} نزّل بوست جديد`,
+      text || (en ? "Open it in the community" : "افتحه في مجتمع قطعتك"), { type: "post", post_id: postId, group: `post:${postId}` });
+  }
+  return { sent };
+}
+
 /** Someone liked or commented on your post in the community. */
 async function socialNotify(b: Record<string, unknown>) {
+  if (b.kind === "new_post") return await followersNewPost(b);
   const userId = String(b.user_id ?? ""), postId = String(b.post_id ?? "");
   if (!userId || !postId) return { sent: 0 };
   const { data: actor } = await supabase.from("profiles").select("name").eq("id", String(b.actor ?? "")).maybeSingle();

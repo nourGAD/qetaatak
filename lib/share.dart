@@ -11,6 +11,16 @@ import 'widgets.dart';
 const siteUrl = 'https://qetaatak.com';
 
 String listingLink(int id) => '$siteUrl/l/$id';
+
+/// A community post: qetaatak.com/p/<id> (opens the app, or the website with a preview).
+String postLink(int id) => '$siteUrl/p/$id';
+
+/// Post id from /p/<id> or ?post=<id>.
+int? postIdFromUri(Uri uri) {
+  final seg = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  if (seg.length >= 2 && seg[0] == 'p') return int.tryParse(seg[1]);
+  return int.tryParse(uri.queryParameters['post'] ?? '');
+}
 String sellerLink(String id) => '$siteUrl/s/$id';
 
 /// A store's own address, when it picked one.

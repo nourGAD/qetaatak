@@ -8,6 +8,8 @@ import '../models.dart';
 import '../repo.dart';
 import '../share.dart';
 import '../share_card.dart';
+import '../social.dart';
+import 'community_screen.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'listing_screen.dart';
@@ -30,7 +32,8 @@ class _SellerScreenState extends State<SellerScreen> {
   List<SellerReview> _reviews = const [];
   bool _canReview = false;
   bool _reviewOpened = false;
-  bool _following = false;
+  bool _following = false, _followsMe = false;
+  List<Post> _posts = const [];
   int _followers = 0;
   SellerStats? _stats;
   Object? _error;
@@ -64,6 +67,14 @@ class _SellerScreenState extends State<SellerScreen> {
       }
       Repo.isFollowing(widget.sellerId).then((f) {
         if (mounted) setState(() => _following = f);
+      }).catchError((_) {});
+      if (myId != null && myId != widget.sellerId) {
+        Repo.followsMe(widget.sellerId).then((f) {
+          if (mounted) setState(() => _followsMe = f);
+        }).catchError((_) {});
+      }
+      Social.feed(userId: widget.sellerId, limit: 10).then((p) {
+        if (mounted) setState(() => _posts = p);
       }).catchError((_) {});
       Repo.sellerStats(widget.sellerId).then((st) {
         if (mounted) setState(() => _stats = st);
@@ -237,13 +248,15 @@ class _SellerScreenState extends State<SellerScreen> {
                       child: _following
                           ? OutlinedButton.icon(
                               onPressed: _toggleFollow,
-                              icon: const Icon(Icons.check),
-                              label: Text(context.tr('followingBtn')),
+                              icon: Icon(_followsMe ? Icons.handshake_outlined : Icons.check),
+                              label: Text(context.tr(_followsMe ? 'friendsBtn' : 'followingBtn'),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis),
                             )
                           : FilledButton.icon(
                               onPressed: _toggleFollow,
                               icon: const Icon(Icons.person_add_alt_1),
-                              label: Text(context.tr('follow')),
+                              label: Text(context.tr(_followsMe ? 'followBack' : 'addFriendFollow'),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis),
                             ),
                     ),
                     const SizedBox(width: 8),
@@ -314,6 +327,16 @@ class _SellerScreenState extends State<SellerScreen> {
                 ),
               ),
             ),
+          if (_posts.isNotEmpty) ...[
+            _Header(context.tr('theirPosts')),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+              sliver: SliverList.builder(
+                itemCount: _posts.length,
+                itemBuilder: (_, i) => PostCard(post: _posts[i], onRemoved: () => setState(() => _posts = [..._posts]..removeAt(i))),
+              ),
+            ),
+          ],
         ]),
       ),
     ).webFrame(maxWidth: 1100);

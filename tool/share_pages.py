@@ -126,6 +126,37 @@ for st in stores:
     store_urls.append(url)
 print(f"store pages: {len(store_urls)}")
 
+# Community posts: /p/<id> pages so a shared post shows its text and photo on WhatsApp / Facebook.
+post_urls = []
+try:
+    req = urllib.request.Request(
+        f"{URL}/rest/v1/posts?select=id,section,body,images,link_url,as_brand,author:profiles!posts_user_id_fkey(name)"
+        "&status=eq.active&order=created_at.desc&limit=2000",
+        headers={"apikey": KEY, "Authorization": f"Bearer {KEY}"})
+    posts = json.load(urllib.request.urlopen(req, timeout=60))
+except Exception as e:
+    print(f"post pages skipped: {e}")
+    posts = []
+os.makedirs(os.path.join(WEB, "p"), exist_ok=True)
+SECTION_AR = {"health": "صحة وطب", "fitness": "رياضة ولياقة", "cars": "عربيات", "food": "أكل وطبخ", "tech": "تقنية وموبايلات",
+              "home": "بيت وديكور", "pets": "حيوانات أليفة", "work": "شغل ونصايح", "travel": "سفر وخروجات", "general": "دردشة عامة"}
+for po in posts:
+    who = "قطعتك" if po.get("as_brand") else ((po.get("author") or {}).get("name") or "مستخدم")
+    body = re.sub(r"\s+", " ", po.get("body") or "").strip()
+    sec = SECTION_AR.get(po.get("section"), "")
+    title = f"{who} على مجتمع قطعتك" + (f" · {sec}" if sec else "")
+    desc = body[:180] or "بوست على مجتمع قطعتك"
+    img = (po.get("images") or [None])[0]
+    yt = re.search(r"(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/|live/))([\w-]{11})", po.get("link_url") or "")
+    if not img and yt:
+        img = f"https://img.youtube.com/vi/{yt.group(1)}/hqdefault.jpg"
+    url = f"{SITE}/p/{po['id']}"
+    out = seo_page(title, desc, img or f"{SITE}/og.png", url, "article", f"🗣️ {who}", body[:1500], "")
+    with open(os.path.join(WEB, "p", f"{po['id']}.html"), "w", encoding="utf-8") as f:
+        f.write(out)
+    post_urls.append(url)
+print(f"post pages: {len(post_urls)}")
+
 # Sitemap + robots for Google.
 
 # ---------------- Price comparison pages: /p/<id> ----------------
