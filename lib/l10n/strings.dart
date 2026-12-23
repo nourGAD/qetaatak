@@ -1853,6 +1853,7 @@ const Map<String, Map<String, String>> _strings = {
   'earnPost': {'ar': 'بوست في المجتمع (لحد 20)', 'en': 'Community post (up to 20)'},
   'earnLike': {'ar': 'كل لايك على بوستاتك (لحد 100)', 'en': 'Each like on your posts (up to 100)'},
   'earnComment': {'ar': 'كل كومنت تكتبه (لحد 50)', 'en': 'Each comment you write (up to 50)'},
+  'titleLength': {'ar': 'اسم الإعلان لازم يكون من 3 لـ 120 حرف', 'en': 'The ad title must be 3 to 120 characters'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

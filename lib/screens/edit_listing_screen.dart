@@ -233,7 +233,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
       ));
       if (!mounted || accept != true) return;
       setState(() {
-        if (s.title.isNotEmpty && _title.text.trim().isEmpty) _title.text = s.title;
+        if (s.title.isNotEmpty && _title.text.trim().isEmpty) _title.text = s.title.length > 120 ? s.title.substring(0, 120).trim() : s.title;
         if (s.description.isNotEmpty && _desc.text.trim().isEmpty) _desc.text = s.description;
         if (s.categoryId != null && _categoryId == null) _categoryId = s.categoryId;
         if (!_isEdit) _condition = s.condition;
@@ -260,10 +260,24 @@ class _EditListingScreenState extends State<EditListingScreen> {
   }
 
   Future<void> _save() async {
+    if (_title.text.trim().length > 120) _title.text = _title.text.trim().substring(0, 120).trim();
     if (!_form.currentState!.validate()) {
       showSnack(context, context.tr('fixFields'));
       return;
     }
+    // The database accepts titles of 3–120 letters: trim long ones (e.g. written by the photo AI),
+    // and take a short one from the description or the category name.
+    var t = _title.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (t.length > 120) t = t.substring(0, 120).trim();
+    if (t.length < 3 && _desc.text.trim().length >= 3) {
+      final d = _desc.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+      t = d.length > 60 ? d.substring(0, 60).trim() : d;
+    }
+    if (t.length < 3 && _categoryId != null && !Details.isRide(_categoryId)) {
+      t = '${categoryPathLabel(context, _categoryId)} $t'.trim();
+      if (t.length > 120) t = t.substring(0, 120).trim();
+    }
+    _title.text = t;
     if (Details.isRide(_categoryId) && _title.text.trim().length < 3) {
       _title.text = context.tr(Details.isRideRequest(_categoryId) ? 'rideNeedTitle' : 'rideOfferTitle',
           args: {'from': '${_attrs['from'] ?? ''}', 'to': '${_attrs['to'] ?? ''}'});
