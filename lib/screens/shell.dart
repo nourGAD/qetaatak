@@ -23,6 +23,7 @@ import 'chats_screen.dart';
 import 'contact_screen.dart';
 import 'deals_screen.dart';
 import 'edit_listing_screen.dart';
+import 'community_screen.dart';
 import 'home_screen.dart';
 import 'jobs_screen.dart';
 import 'news_screen.dart';
@@ -93,6 +94,13 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
       }
       if (kIsWeb && Uri.base.queryParameters['view'] == 'news' && mounted) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewsScreen()));
+      }
+      if (kIsWeb && Uri.base.queryParameters['view'] == 'community' && mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityScreen()));
+      }
+      final postId = int.tryParse(Uri.base.queryParameters['post'] ?? '');
+      if (kIsWeb && postId != null && mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostScreen(postId: postId)));
       }
       await AppUpdate.check(context);
       if (mounted) RateApp.countOpen(context);

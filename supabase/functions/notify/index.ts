@@ -724,6 +724,22 @@ async function favoriteAdded(listingId: number) {
   return { sent };
 }
 
+/** Someone liked or commented on your post in the community. */
+async function socialNotify(b: Record<string, unknown>) {
+  const userId = String(b.user_id ?? ""), postId = String(b.post_id ?? "");
+  if (!userId || !postId) return { sent: 0 };
+  const { data: actor } = await supabase.from("profiles").select("name").eq("id", String(b.actor ?? "")).maybeSingle();
+  const who = String(actor?.name ?? "").trim().split(/\s+/)[0] || "حد";
+  const en = (await localeOf(userId)) === "en";
+  const like = b.kind === "like";
+  const title = like ? (en ? `❤️ ${who} liked your post` : `❤️ ${who} عمل لايك لبوستك`)
+                     : (en ? `💬 ${who} commented on your post` : `💬 ${who} علّق على بوستك`);
+  const body = like ? (en ? "Open the community to see it" : "افتح مجتمع قطعتك وشوف")
+                    : String(b.text ?? "").slice(0, 120);
+  const sent = await sendPush(userId, title, body, { type: "post", post_id: postId, group: `${like ? "like" : "comment"}:${postId}` });
+  return { sent };
+}
+
 // ---------------------------------------------------------------- one-off announcement email
 /** December update email to every user (once per person; opted-out and banned users skipped). */
 // ---------------------------------------------------------------- partner outreach (one intro email per company)
@@ -1221,6 +1237,9 @@ Deno.serve(async (req) => {
         break;
       case "invite_joined":
         result = await inviteJoined(String(body.user_id), String(body.name ?? ""));
+        break;
+      case "social":
+        result = await socialNotify(body);
         break;
       case "favorite_added":
         result = await favoriteAdded(Number(body.listing_id));

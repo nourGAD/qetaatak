@@ -18,6 +18,7 @@ import 'screens/notifications_screen.dart';
 import 'screens/points_screen.dart';
 import 'screens/support_screen.dart';
 import 'screens/chat_screen.dart';
+import 'screens/community_screen.dart';
 import 'screens/deals_screen.dart';
 import 'screens/edit_listing_screen.dart';
 import 'screens/garage_screen.dart';
@@ -246,6 +247,9 @@ class Push {
         nav.push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 1)));
       case 'points':
         if (myId != null) nav.push(MaterialPageRoute(builder: (_) => const PointsScreen()));
+      case 'post':
+        final id = int.tryParse('${data['post_id']}');
+        if (id != null) nav.push(MaterialPageRoute(builder: (_) => PostScreen(postId: id)));
     }
   }
 
@@ -263,6 +267,8 @@ class Push {
         page = const JobsScreen();
       case 'news':
         page = const NewsScreen();
+      case 'community':
+        page = const CommunityScreen();
       case 'games':
         page = const GamesScreen();
       case 'garage':

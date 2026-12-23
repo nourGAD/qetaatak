@@ -75,7 +75,12 @@ Future<void> main() async {
 /// A shared link (/l/<listing>, /s/<seller> or /c/<section>) opened the app or website: show that page.
 void _openSharedLink(Uri uri) {
   final view = uri.queryParameters['view'];
-  if (!kIsWeb && const {'offers', 'jobs', 'news'}.contains(view)) {
+  final postId = int.tryParse(uri.queryParameters['post'] ?? '');
+  if (!kIsWeb && postId != null) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => Push.openData({'type': 'post', 'post_id': '$postId'}));
+    return;
+  }
+  if (!kIsWeb && const {'offers', 'jobs', 'news', 'community'}.contains(view)) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final nav = navigatorKey.currentState;
       if (nav != null) Push.openScreen(nav, view == 'offers' ? 'deals' : view!);
