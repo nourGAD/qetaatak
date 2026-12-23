@@ -206,12 +206,15 @@ class _ListingScreenState extends State<ListingScreen> {
         appBar: AppBar(),
         body: _error == null
             ? const Center(child: CircularProgressIndicator())
-            : EmptyState(
-                icon: Icons.error_outline,
-                // Show the technical reason in small print to make bug reports easier.
-                text: '${context.tr('error')}\n\n${_error.toString().split('\n').first}',
-                action: OutlinedButton(onPressed: _load, child: Text(context.tr('retry'))),
-              ),
+            : '$_error'.contains('PGRST116')
+                // The ad was deleted or is not public any more (e.g. an old shared link).
+                ? EmptyState(icon: Icons.search_off, text: context.tr('listingGone'))
+                : EmptyState(
+                    icon: Icons.error_outline,
+                    // Show the technical reason in small print to make bug reports easier.
+                    text: '${context.tr('error')}\n\n${_error.toString().split('\n').first}',
+                    action: OutlinedButton(onPressed: _load, child: Text(context.tr('retry'))),
+                  ),
       ).webFrame(maxWidth: 1000);
     }
 

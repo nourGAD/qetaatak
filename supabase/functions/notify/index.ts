@@ -724,6 +724,20 @@ async function favoriteAdded(listingId: number) {
   return { sent };
 }
 
+/** A new app feature: tell everyone (in their language); tapping opens the team post. */
+async function featureAnnounce(b: Record<string, unknown>) {
+  const postId = String(b.post_id ?? "");
+  const { data: devices } = await supabase.from("device_tokens").select("user_id").limit(5000);
+  const users = [...new Set((devices ?? []).map((d) => d.user_id as string))];
+  let sent = 0;
+  for (const u of users) {
+    const en = (await localeOf(u)) === "en";
+    sent += await sendPush(u, String(en ? b.title_en : b.title_ar ?? "").slice(0, 90),
+      String(en ? b.body_en : b.body_ar ?? "").slice(0, 140), { type: "post", post_id: postId, group: `feature:${postId}` });
+  }
+  return { sent, users: users.length };
+}
+
 /** Incoming voice call: a data-only, high-priority push so the phone rings (CallKit screen) even when the app is closed. */
 async function pushCall(b: Record<string, unknown>) {
   const userId = String(b.user_id ?? ""), callId = String(b.call_id ?? "");
@@ -1293,6 +1307,9 @@ Deno.serve(async (req) => {
         break;
       case "invite_joined":
         result = await inviteJoined(String(body.user_id), String(body.name ?? ""));
+        break;
+      case "feature_announce":
+        result = await featureAnnounce(body);
         break;
       case "call":
         result = await pushCall(body);

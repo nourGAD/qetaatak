@@ -637,6 +637,8 @@ class Repo {
     if (t.contains('phone_required')) return 'phoneRequired';
     if (t.contains('voice_limit')) return 'voiceLimit';
     if (t.contains('rate_limited')) return 'rateLimited';
+    if (t.contains('admins_only')) return 'adminsOnly';
+    if (t.contains('bad_section')) return 'error';
     if (t.contains('bad_media')) return 'error';
     if (t.contains('row-level security') && t.contains('messages')) return 'blockedCantSend';
     return 'error';

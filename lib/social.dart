@@ -4,18 +4,35 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'repo.dart';
 
-/// Community sections: key, Arabic, English, emoji.
-const socialSections = <(String, String, String, String)>[
-  ('health', 'صحة وطب', 'Health', '🩺'),
-  ('fitness', 'رياضة ولياقة', 'Sports & fitness', '💪'),
-  ('cars', 'عربيات', 'Cars', '🚗'),
-  ('food', 'أكل وطبخ', 'Food & cooking', '🍲'),
-  ('tech', 'تقنية وموبايلات', 'Tech & phones', '📱'),
-  ('home', 'بيت وديكور', 'Home & decor', '🏠'),
-  ('pets', 'حيوانات أليفة', 'Pets', '🐾'),
-  ('work', 'شغل ونصايح', 'Work & careers', '💼'),
-  ('travel', 'سفر وخروجات', 'Travel & outings', '✈️'),
-  ('general', 'دردشة عامة', 'General', '💬'),
+/// A community section (the admin can add more, with a picture).
+class SocialSection {
+  final String key, ar, en, emoji;
+  final String? image;
+  final bool adminOnly;
+  const SocialSection(this.key, this.ar, this.en, this.emoji, {this.image, this.adminOnly = false});
+  factory SocialSection.fromMap(Map<String, dynamic> m) => SocialSection(
+        m['key'] as String,
+        m['name_ar'] as String,
+        m['name_en'] as String,
+        (m['emoji'] as String?) ?? '💬',
+        image: m['image_url'] as String?,
+        adminOnly: m['admin_only'] == true,
+      );
+}
+
+/// Community sections (built-in list until the database answers).
+List<SocialSection> socialSections = const [
+  SocialSection('qetaatak', 'مزايا وأخبار قطعتك', 'Qetaatak news & features', '📣', adminOnly: true),
+  SocialSection('health', 'صحة وطب', 'Health', '🩺'),
+  SocialSection('fitness', 'رياضة ولياقة', 'Sports & fitness', '💪'),
+  SocialSection('cars', 'عربيات', 'Cars', '🚗'),
+  SocialSection('food', 'أكل وطبخ', 'Food & cooking', '🍲'),
+  SocialSection('tech', 'تقنية وموبايلات', 'Tech & phones', '📱'),
+  SocialSection('home', 'بيت وديكور', 'Home & decor', '🏠'),
+  SocialSection('pets', 'حيوانات أليفة', 'Pets', '🐾'),
+  SocialSection('work', 'شغل ونصايح', 'Work & careers', '💼'),
+  SocialSection('travel', 'سفر وخروجات', 'Travel & outings', '✈️'),
+  SocialSection('general', 'دردشة عامة', 'General', '💬'),
 ];
 
 /// Marketplace section shown under a community section ("ads for this section").
@@ -31,6 +48,8 @@ const socialSectionCategory = {
 class Post {
   final int id;
   final String userId, section, body;
+  /// English text of team posts (shown to English users).
+  final String? bodyEn;
   final List<String> images;
   final String? videoUrl, linkUrl;
   int likeCount, commentCount;
@@ -45,6 +64,7 @@ class Post {
     required this.userId,
     required this.section,
     required this.body,
+    this.bodyEn,
     required this.images,
     required this.createdAt,
     this.videoUrl,
@@ -65,6 +85,7 @@ class Post {
       userId: m['user_id'] as String,
       section: m['section'] as String,
       body: (m['body'] as String?) ?? '',
+      bodyEn: m['body_en'] as String?,
       images: List<String>.from((m['images'] as List?) ?? const []),
       videoUrl: m['video_url'] as String?,
       linkUrl: m['link_url'] as String?,
@@ -100,6 +121,49 @@ class PostComment {
 class Social {
   Social._();
 
+  /// Loads the sections from the database (keeps the built-in list if that fails).
+  static Future<void> loadSections() async {
+    try {
+      final rows = await db.from('social_sections').select().eq('active', true).order('sort');
+      final list = List<Map<String, dynamic>>.from(rows).map(SocialSection.fromMap).toList();
+      if (list.isNotEmpty) socialSections = list;
+    } catch (_) {}
+  }
+
+  static Future<void> saveSection({
+    required String key,
+    required String nameAr,
+    required String nameEn,
+    required String emoji,
+    String? image,
+    bool adminOnly = false,
+    int sort = 50,
+  }) =>
+      db.rpc('admin_save_section', params: {
+        'p_key': key,
+        'p_name_ar': nameAr,
+        'p_name_en': nameEn,
+        'p_emoji': emoji,
+        'p_image': image,
+        'p_admin_only': adminOnly,
+        'p_sort': sort,
+      });
+
+  static Future<void> hideSection(String key) => db.rpc('admin_hide_section', params: {'p_key': key});
+
+  /// Features shown in "مزايا قطعتك" (newest-added ones are announced to everyone).
+  static Future<List<Map<String, dynamic>>> features() async => List<Map<String, dynamic>>.from(
+      await db.from('app_features').select('id, emoji, title_ar, title_en, body_ar, body_en, created_at').order('sort'));
+
+  static Future<void> addFeature(String emoji, String titleAr, String titleEn, String bodyAr, String bodyEn) =>
+      db.rpc('admin_add_feature', params: {
+        'p_emoji': emoji,
+        'p_title_ar': titleAr,
+        'p_title_en': titleEn,
+        'p_body_ar': bodyAr,
+        'p_body_en': bodyEn,
+      });
+
   /// Admins can post and comment as "قطعتك".
   static bool isAdmin = false;
   static Future<void> refreshAdmin() async {
@@ -112,7 +176,7 @@ class Social {
     } catch (_) {}
   }
   static const _author = 'author:profiles!posts_user_id_fkey(name, avatar_url, verified, phone_verified, is_store, store_name)';
-  static const _select = 'id, user_id, section, body, images, video_url, link_url, like_count, comment_count, created_at, as_brand, $_author';
+  static const _select = 'id, user_id, section, body, images, video_url, link_url, like_count, comment_count, created_at, as_brand, body_en, $_author';
 
   /// Newest posts (optionally one section / one person), older than [before] for the next page.
   static Future<List<Post>> feed({String? section, String? userId, bool following = false, DateTime? before, int limit = 15}) async {

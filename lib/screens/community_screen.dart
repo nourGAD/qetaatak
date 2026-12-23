@@ -31,10 +31,21 @@ Future<bool> _confirm(BuildContext context, String text) async =>
     true;
 
 String sectionName(BuildContext context, String key) {
-  final s = socialSections.where((x) => x.$1 == key).firstOrNull;
+  final s = socialSections.where((x) => x.key == key).firstOrNull;
   if (s == null) return key;
-  return '${s.$4} ${context.isAr ? s.$2 : s.$3}';
+  return '${s.emoji} ${context.isAr ? s.ar : s.en}';
 }
+
+/// Section chip: the section's picture (if any) + name.
+Widget sectionChip(BuildContext context, SocialSection s, bool selected, VoidCallback onTap) => ChoiceChip(
+      avatar: s.image == null ? null : CircleAvatar(backgroundImage: NetworkImage(s.image!)),
+      label: Text(s.image == null ? sectionName(context, s.key) : (context.isAr ? s.ar : s.en)),
+      selected: selected,
+      onSelected: (_) => onTap(),
+    );
+
+/// The post text in the reader's language (team posts have English too).
+String postText(BuildContext context, Post p) => !context.isAr && (p.bodyEn ?? '').isNotEmpty ? p.bodyEn! : p.body;
 
 /// "مجتمع قطعتك": posts by section, likes and comments.
 class CommunityScreen extends StatefulWidget {
@@ -57,6 +68,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
     super.initState();
     _load();
     Social.refreshAdmin().then((_) {
+      if (mounted) setState(() {});
+    });
+    Social.loadSections().then((_) {
       if (mounted) setState(() {});
     });
     _scroll.addListener(() {
@@ -115,6 +129,19 @@ class _CommunityScreenState extends State<CommunityScreen> {
     if (done == true) _load();
   }
 
+  Future<bool> _hideSection() async {
+    final key = _section;
+    if (key == null || !await _confirm(context, context.tr('adminHideSectionAsk'))) return false;
+    try {
+      await Social.hideSection(key);
+      _section = null;
+      return true;
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+      return false;
+    }
+  }
+
   void _setSection(String? s) {
     if (s == _section) return;
     setState(() => _section = s);
@@ -126,7 +153,29 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final catName = _section == null ? null : socialSectionCategory[_section];
     final cat = catName == null ? null : Repo.topCategories.where((c) => c.nameEn == catName).firstOrNull;
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('community'))),
+      appBar: AppBar(title: Text(context.tr('community')), actions: [
+        if (Social.isAdmin)
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.admin_panel_settings_outlined),
+            onSelected: (v) async {
+              final changed = switch (v) {
+                'section' => await adminSectionDialog(context),
+                'feature' => await adminFeatureDialog(context),
+                _ => await _hideSection(),
+              };
+              if (changed) {
+                await Social.loadSections();
+                _load();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'section', child: Text('➕ ${context.tr('adminNewSection')}')),
+              PopupMenuItem(value: 'feature', child: Text('✨ ${context.tr('adminNewFeature')}')),
+              if (_section != null && _section != _following && _section != 'general' && _section != 'qetaatak')
+                PopupMenuItem(value: 'hide', child: Text('🙈 ${context.tr('adminHideSection')}')),
+            ],
+          ),
+      ]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _compose,
         icon: const Icon(Icons.edit_outlined),
@@ -157,11 +206,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
               for (final s in socialSections)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 6),
-                  child: ChoiceChip(
-                    label: Text(sectionName(context, s.$1)),
-                    selected: _section == s.$1,
-                    onSelected: (_) => _setSection(s.$1),
-                  ),
+                  child: sectionChip(context, s, _section == s.key, () => _setSection(s.key)),
                 ),
             ],
           ),
@@ -272,7 +317,9 @@ class _PostCardState extends State<PostCard> {
         await showShareCard(
           context,
           ShareCardData(
-            title: p.body.isEmpty ? sectionName(context, p.section) : (p.body.length > 90 ? '${p.body.substring(0, 90)}…' : p.body),
+            title: postText(context, p).isEmpty
+                ? sectionName(context, p.section)
+                : (postText(context, p).length > 90 ? '${postText(context, p).substring(0, 90)}…' : postText(context, p)),
             subtitle: '${p.asBrand ? context.tr('appName') : p.authorName ?? ''} · ${sectionName(context, p.section)}',
             link: postLink(p.id),
             imageUrl: p.images.isNotEmpty ? p.images.first : yt == null ? null : 'https://img.youtube.com/vi/$yt/hqdefault.jpg',
@@ -319,7 +366,8 @@ class _PostCardState extends State<PostCard> {
   Widget build(BuildContext context) {
     final mine = p.userId == myId;
     final cs = Theme.of(context).colorScheme;
-    final long = p.body.length > 280 && !_expanded && !widget.full;
+    final body = postText(context, p);
+    final long = body.length > 280 && !_expanded && !widget.full;
     final link = p.linkUrl;
     final yt = Social.youtubeId(link);
     return Card(
@@ -350,18 +398,18 @@ class _PostCardState extends State<PostCard> {
             itemBuilder: (_) => [
               PopupMenuItem(value: 'share', child: Text(context.tr('share'))),
               if (!mine) PopupMenuItem(value: 'report', child: Text(context.tr('reportPost'))),
-              if (mine || (p.asBrand && Social.isAdmin)) PopupMenuItem(value: 'delete', child: Text(context.tr('delete'))),
+              if (mine || Social.isAdmin) PopupMenuItem(value: 'delete', child: Text(context.tr('delete'))),
             ],
           ),
         ),
-        if (p.body.isNotEmpty)
+        if (body.isNotEmpty)
           InkWell(
             onTap: long ? () => setState(() => _expanded = true) : _openComments,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
               child: Text.rich(
                 TextSpan(children: [
-                  TextSpan(text: long ? '${p.body.substring(0, 260)}… ' : p.body),
+                  TextSpan(text: long ? '${body.substring(0, 260)}… ' : body),
                   if (long) TextSpan(text: context.tr('readMore'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
                 ]),
                 style: const TextStyle(fontSize: 15, height: 1.5),
@@ -696,7 +744,9 @@ class ComposePostScreen extends StatefulWidget {
 }
 
 class _ComposePostScreenState extends State<ComposePostScreen> {
-  late String _section = widget.section;
+  late String _section = socialSections.any((x) => x.key == widget.section && (!x.adminOnly || Social.isAdmin))
+      ? widget.section
+      : 'general';
   final _text = TextEditingController();
   final _photos = <Uint8List>[];
   Uint8List? _video;
@@ -782,8 +832,8 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
         Text(context.tr('postSection'), style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final s in socialSections)
-            ChoiceChip(label: Text(sectionName(context, s.$1)), selected: _section == s.$1, onSelected: (_) => setState(() => _section = s.$1)),
+          for (final s in socialSections.where((x) => !x.adminOnly || Social.isAdmin))
+            sectionChip(context, s, _section == s.key, () => setState(() => _section = s.key)),
         ]),
         if (Social.isAdmin)
           SwitchListTile(
@@ -898,6 +948,7 @@ class _CommunityHomeCardState extends State<CommunityHomeCard> {
   @override
   void initState() {
     super.initState();
+    Social.loadSections();
     Social.feed(limit: 6).then((p) {
       if (!mounted) return;
       setState(() => _posts = p);
@@ -940,8 +991,8 @@ class _CommunityHomeCardState extends State<CommunityHomeCard> {
               onPageChanged: (i) => _i = i,
               itemBuilder: (context, i) {
                 final p = _posts[i];
-                final text = p.body.isNotEmpty
-                    ? p.body.replaceAll('\n', ' ')
+                final text = postText(context, p).isNotEmpty
+                    ? postText(context, p).replaceAll('\n', ' ')
                     : p.videoUrl != null
                         ? '🎬 ${context.tr('addVideo')}'
                         : '📷';
@@ -976,4 +1027,115 @@ class _CommunityHomeCardState extends State<CommunityHomeCard> {
       ]),
     );
   }
+}
+
+
+/// Admin: add a community section with its picture.
+Future<bool> adminSectionDialog(BuildContext context) async {
+  final ar = TextEditingController(), en = TextEditingController(), emoji = TextEditingController(text: '💬');
+  Uint8List? photo;
+  var adminOnly = false, busy = false;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: Text(ctx.tr('adminNewSection')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            GestureDetector(
+              onTap: () async {
+                final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 600, maxHeight: 600, imageQuality: 80);
+                if (f != null) {
+                  final b = await f.readAsBytes();
+                  set(() => photo = b);
+                }
+              },
+              child: CircleAvatar(
+                radius: 40,
+                backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                backgroundImage: photo == null ? null : MemoryImage(photo!),
+                child: photo == null ? const Icon(Icons.add_a_photo_outlined, color: AppColors.primary) : null,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: ar, decoration: InputDecoration(labelText: ctx.tr('nameArabic'))),
+            TextField(controller: en, decoration: InputDecoration(labelText: ctx.tr('nameEnglish'))),
+            TextField(controller: emoji, decoration: const InputDecoration(labelText: 'Emoji')),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: adminOnly,
+              onChanged: (v) => set(() => adminOnly = v),
+              title: Text(ctx.tr('adminOnlyPosts')),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('cancel'))),
+          TextButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    if (ar.text.trim().isEmpty) return;
+                    set(() => busy = true);
+                    try {
+                      final img = photo == null ? null : await Social.upload(photo!, 'image/jpeg', 'jpg');
+                      var key = en.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
+                      if (key.length < 2) key = 's${DateTime.now().millisecondsSinceEpoch % 100000000}';
+                      if (key.length > 30) key = key.substring(0, 30);
+                      await Social.saveSection(
+                          key: key, nameAr: ar.text.trim(), nameEn: en.text.trim(), emoji: emoji.text.trim(), image: img, adminOnly: adminOnly);
+                      if (ctx.mounted) Navigator.pop(ctx, true);
+                    } catch (e) {
+                      set(() => busy = false);
+                      if (ctx.mounted) showSnack(ctx, ctx.tr(Repo.errorKey(e)));
+                    }
+                  },
+            child: Text(ctx.tr('save')),
+          ),
+        ],
+      ),
+    ),
+  );
+  return ok == true;
+}
+
+/// Admin: add a new app feature (shown in the guide and announced to everyone).
+Future<bool> adminFeatureDialog(BuildContext context) async {
+  final emoji = TextEditingController(text: '✨'),
+      tAr = TextEditingController(),
+      tEn = TextEditingController(),
+      bAr = TextEditingController(),
+      bEn = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(ctx.tr('adminNewFeature')),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(ctx.tr('adminNewFeatureHint'), style: const TextStyle(fontSize: 12)),
+          TextField(controller: emoji, decoration: const InputDecoration(labelText: 'Emoji')),
+          TextField(controller: tAr, decoration: InputDecoration(labelText: ctx.tr('titleArabic'))),
+          TextField(controller: bAr, minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: ctx.tr('textArabic'))),
+          TextField(controller: tEn, decoration: InputDecoration(labelText: ctx.tr('titleEnglish'))),
+          TextField(controller: bEn, minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: ctx.tr('textEnglish'))),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('cancel'))),
+        TextButton(
+          onPressed: () async {
+            if (tAr.text.trim().isEmpty || bAr.text.trim().isEmpty) return;
+            try {
+              await Social.addFeature(emoji.text.trim(), tAr.text.trim(), tEn.text.trim(), bAr.text.trim(), bEn.text.trim());
+              if (ctx.mounted) Navigator.pop(ctx, true);
+            } catch (e) {
+              if (ctx.mounted) showSnack(ctx, ctx.tr(Repo.errorKey(e)));
+            }
+          },
+          child: Text(ctx.tr('adminPublishFeature')),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
 }

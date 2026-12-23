@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
+import '../social.dart';
 import '../theme.dart';
+import 'community_screen.dart';
 
 /// "مزايا قطعتك": what the app offers, how to use it, live numbers and Q&A (Arabic / English).
 class GuideScreen extends StatefulWidget {
@@ -14,6 +16,7 @@ class GuideScreen extends StatefulWidget {
 
 class _GuideScreenState extends State<GuideScreen> {
   Map<String, dynamic> _f = const {};
+  List<Map<String, dynamic>> _db = const [];
 
   @override
   void initState() {
@@ -21,6 +24,24 @@ class _GuideScreenState extends State<GuideScreen> {
     db.rpc('app_facts').then((r) {
       if (mounted && r is Map) setState(() => _f = Map<String, dynamic>.from(r));
     }).catchError((_) {});
+    Social.features().then((list) {
+      if (mounted) setState(() => _db = list);
+    }).catchError((_) {});
+  }
+
+  /// {shops}, {coupons}… → live numbers; prices from the app settings.
+  String _fill(String t) {
+    final fp = AppConfig.featurePrices, sp = AppConfig.storePrices;
+    final vals = {
+      for (final k in ['shops', 'coupons', 'coupon_stores', 'sections', 'subsections', 'jobs', 'news_sources', 'listings', 'users']) k: _n(k),
+      'feature7': '${fp[7]}',
+      'feature30': '${fp[30]}',
+      'bump': '${AppConfig.bumpPackPrice}',
+      'store1': '${sp[1]}',
+      'store3': '${sp[3]}',
+      'store12': '${sp[12]}',
+    };
+    return t.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) => vals[m[1]] ?? '');
   }
 
   String _n(String k) {
@@ -106,6 +127,29 @@ class _GuideScreenState extends State<GuideScreen> {
         const SizedBox(height: 16),
         Text(context.tr('guideFeatures'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         const SizedBox(height: 6),
+        for (final f in _db)
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ExpansionTile(
+              shape: const Border(),
+              title: Row(children: [
+                Expanded(
+                  child: Text('${f['emoji'] ?? '✨'} ${_fill('${context.isAr ? f['title_ar'] : f['title_en']}')}',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                if (DateTime.tryParse('${f['created_at']}')?.isAfter(DateTime.now().subtract(const Duration(days: 14))) ?? false)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: const Color(0xFF2B8A3E), borderRadius: BorderRadius.circular(10)),
+                    child: Text(context.tr('guideNew'), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                  ),
+              ]),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: [Text(_fill('${context.isAr ? f['body_ar'] : f['body_en']}'), style: const TextStyle(height: 1.6))],
+            ),
+          ),
+        if (_db.isEmpty)
         for (final (k, args) in features)
           Card(
             margin: const EdgeInsets.only(bottom: 8),
@@ -117,6 +161,12 @@ class _GuideScreenState extends State<GuideScreen> {
               children: [Text(context.tr('${k}b', args: args), style: const TextStyle(height: 1.6))],
             ),
           ),
+        const SizedBox(height: 4),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityScreen(initialSection: 'qetaatak'))),
+          icon: const Icon(Icons.forum_outlined),
+          label: Text(context.tr('guideCommunityLink')),
+        ),
         const SizedBox(height: 12),
         Text(context.tr('guideFaq'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         const SizedBox(height: 6),
