@@ -10,6 +10,7 @@ import '../listing_actions.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
+import '../calls.dart';
 import '../share.dart';
 import '../share_card.dart';
 import '../theme.dart';
@@ -152,6 +153,14 @@ class _ListingScreenState extends State<ListingScreen> {
     if (phone == null) return;
     Repo.logContact(l.id, 'whatsapp');
     await launchUrl(Uri.parse('https://wa.me/${_intlPhone(phone)}?text=$text'), mode: LaunchMode.externalApplication);
+  }
+
+  /// Free voice call inside the app (no phone numbers shown).
+  Future<void> _appCall() async {
+    final l = _l;
+    if (l == null || !await requireAuth(context) || !mounted) return;
+    if (l.sellerId == myId) return;
+    await Calls.start(context, userId: l.sellerId, name: l.seller?.displayName ?? '', avatar: l.seller?.avatarUrl, listingId: l.id);
   }
 
   Future<void> _call() async {
@@ -579,6 +588,12 @@ class _ListingScreenState extends State<ListingScreen> {
                       icon: const Icon(Icons.chat),
                       label: Text(context.tr('whatsapp')),
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    tooltip: context.tr('appCall'),
+                    onPressed: _appCall,
+                    icon: const Icon(Icons.wifi_calling_3, color: Color(0xFF2B8A3E)),
                   ),
                   if (hasPhone) ...[
                     const SizedBox(width: 8),

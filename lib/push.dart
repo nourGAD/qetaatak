@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'l10n/strings.dart';
 
+import 'calls.dart';
 import 'firebase_config.dart';
 import 'games/games_screen.dart';
 import 'repo.dart';
@@ -26,6 +27,7 @@ import 'screens/jobs_screen.dart';
 import 'screens/news_screen.dart';
 import 'screens/lessons_screen.dart';
 import 'screens/listing_screen.dart';
+import 'screens/seller_screen.dart';
 import 'screens/shell.dart';
 
 /// Used to open screens from a notification tap and to show in-app banners.
@@ -104,8 +106,13 @@ class Push {
       _ready = true;
       final fm = FirebaseMessaging.instance;
 
+      FirebaseMessaging.onBackgroundMessage(callBackgroundHandler);
       // Foreground: refresh the inbox and display an actionable in-app alert.
       FirebaseMessaging.onMessage.listen((m) {
+        if (m.data['type'] == 'call') {
+          unawaited(Calls.showIncoming(m.data));
+          return;
+        }
         NotificationsCenter.incoming();
         final n = m.notification;
         if (n == null) return;
@@ -247,6 +254,9 @@ class Push {
         nav.push(MaterialPageRoute(builder: (_) => const AdminScreen(initialTab: 1)));
       case 'points':
         if (myId != null) nav.push(MaterialPageRoute(builder: (_) => const PointsScreen()));
+      case 'seller':
+        final sid = '${data['seller_id'] ?? ''}';
+        if (sid.isNotEmpty) nav.push(MaterialPageRoute(builder: (_) => SellerScreen(sellerId: sid)));
       case 'post':
         final id = int.tryParse('${data['post_id']}');
         if (id != null) nav.push(MaterialPageRoute(builder: (_) => PostScreen(postId: id)));

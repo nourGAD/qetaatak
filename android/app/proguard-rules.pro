@@ -5,3 +5,9 @@
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keep class androidx.work.** { *; }
 -dontwarn androidx.work.**
+
+# In-app voice calls
+-keep class org.webrtc.** { *; }
+-keep class com.cloudwebrtc.webrtc.** { *; }
+-keep class com.hiennv.flutter_callkit_incoming.** { *; }
+-dontwarn org.webrtc.**

@@ -545,6 +545,24 @@ class Repo {
         if (audioMs != null) 'audio_ms': audioMs,
       });
 
+  // ---------- Voice calls ----------
+  static Future<String> startCall(String callee, int? listingId, Map<String, dynamic> offer) async =>
+      (await db.rpc('start_call', params: {'p_callee': callee, 'p_listing': listingId, 'p_offer': offer})) as String;
+
+  static Future<void> answerCall(String id, Map<String, dynamic> answer) =>
+      db.rpc('answer_call', params: {'p_id': id, 'p_answer': answer});
+
+  static Future<void> endCall(String id, String status) => db.rpc('end_call', params: {'p_id': id, 'p_status': status});
+
+  static Future<Map<String, dynamic>?> callRow(String id) =>
+      db.from('calls').select('id, status, offer, answer, caller_id, callee_id').eq('id', id).maybeSingle();
+
+  static Future<List<Map<String, dynamic>>> callIce(String id) async =>
+      List<Map<String, dynamic>>.from(await db.from('call_ice').select('id, sender_id, candidate').eq('call_id', id).order('id'));
+
+  static Future<void> sendIce(String id, Map<String, dynamic> candidate) =>
+      db.from('call_ice').insert({'call_id': id, 'candidate': candidate});
+
   /// Buyer offers a price in a chat (the seller accepts or declines).
   static Future<void> makeOffer(int conversationId, num price, String body) =>
       db.rpc('make_offer', params: {'p_conversation_id': conversationId, 'p_price': price, 'p_body': body});

@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../chat_media.dart';
+import '../calls.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -290,6 +291,13 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ]),
         actions: [
+          if (_conv != null && !_blocked)
+            IconButton(
+              tooltip: context.tr('appCall'),
+              icon: const Icon(Icons.call_outlined),
+              onPressed: () => Calls.start(context,
+                  userId: _otherId!, name: other?.displayName ?? '', avatar: other?.avatarUrl, listingId: _conv!.listingId),
+            ),
           if (_conv != null)
             IconButton(
               icon: const Icon(Icons.open_in_new),

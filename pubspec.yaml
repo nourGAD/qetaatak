@@ -33,6 +33,8 @@ dependencies:
   google_mobile_ads: ^9.3.0
   in_app_review: ^2.0.10
   video_player: ^2.9.2
+  flutter_webrtc: ^0.12.0
+  flutter_callkit_incoming: ^2.5.0
   qr_flutter: ^4.1.0
 
 dev_dependencies:

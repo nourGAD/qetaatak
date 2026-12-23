@@ -724,6 +724,44 @@ async function favoriteAdded(listingId: number) {
   return { sent };
 }
 
+/** Incoming voice call: a data-only, high-priority push so the phone rings (CallKit screen) even when the app is closed. */
+async function pushCall(b: Record<string, unknown>) {
+  const userId = String(b.user_id ?? ""), callId = String(b.call_id ?? "");
+  const sa = serviceAccount();
+  if (!sa || !userId || !callId) return { sent: 0 };
+  const { data: devices } = await supabase.from("device_tokens").select("token").eq("user_id", userId);
+  if (!devices?.length) return { sent: 0 };
+  const access = await fcmAccessToken(sa);
+  if (!access) return { sent: 0 };
+  let sent = 0;
+  for (const d of devices) {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: "POST",
+      signal: AbortSignal.timeout(8000),
+      headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
+      body: JSON.stringify({ message: {
+        token: d.token,
+        data: { type: "call", call_id: callId, name: String(b.name ?? "").slice(0, 60), avatar: String(b.avatar ?? "") },
+        android: { priority: "high", ttl: "40s" },
+      } }),
+    }).catch(() => null);
+    if (res?.ok) sent++;
+  }
+  return { sent };
+}
+
+/** Nobody answered: a normal notification "missed call from …". */
+async function callMissed(b: Record<string, unknown>) {
+  const userId = String(b.user_id ?? ""), caller = String(b.caller ?? "");
+  if (!userId || !caller) return { sent: 0 };
+  const { data: p } = await supabase.from("profiles").select("name, store_name").eq("id", caller).maybeSingle();
+  const who = String(p?.store_name || p?.name || "").trim() || "حد";
+  const en = (await localeOf(userId)) === "en";
+  const sent = await sendPush(userId, en ? `📞 Missed call from ${who}` : `📞 مكالمة فائتة من ${who}`,
+    en ? "Tap to call back from Qetaatak" : "اضغط ورد عليه من قطعتك", { type: "seller", seller_id: caller, group: `call:${caller}` });
+  return { sent };
+}
+
 /** Someone liked or commented on your post in the community. */
 async function socialNotify(b: Record<string, unknown>) {
   const userId = String(b.user_id ?? ""), postId = String(b.post_id ?? "");
@@ -1237,6 +1275,12 @@ Deno.serve(async (req) => {
         break;
       case "invite_joined":
         result = await inviteJoined(String(body.user_id), String(body.name ?? ""));
+        break;
+      case "call":
+        result = await pushCall(body);
+        break;
+      case "call_missed":
+        result = await callMissed(body);
         break;
       case "social":
         result = await socialNotify(body);

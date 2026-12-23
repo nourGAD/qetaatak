@@ -12,6 +12,7 @@ import 'app_state.dart';
 import 'config.dart';
 import 'errors.dart';
 import 'invites.dart';
+import 'calls.dart';
 import 'push.dart';
 import 'repo.dart';
 import 'screens/admin_gate.dart';
@@ -43,6 +44,7 @@ Future<void> main() async {
   runApp(AppState(controller: controller, child: const QetaatakApp()));
   Analytics.init(); // counts app opens / installs for the dashboard
   Push.init(); // Android only; does nothing on the website
+  Calls.init(); // in-app voice calls (ringing screen)
   Ads.init(); // AdMob, Android only; no-op on the website
   Invites.checkReferrer().then((_) => Invites.applyPending()).catchError((_) => null);
   if (kIsWeb) {
