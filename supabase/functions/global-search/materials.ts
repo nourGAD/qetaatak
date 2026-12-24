@@ -187,6 +187,9 @@ export function readFromSnippets(snippets: string[]) {
       const after = sn.slice(m.index, m.index + 120);
       for (const n of after.matchAll(/[\d٠-٩][\d٠-٩,٬.]{2,8}/g)) {
         const v = toNumber(n[0]);
+        // A price is followed by "جنيه" / "ج" / "للطن" (so years like 2026 are skipped).
+        const tail = after.slice((n.index ?? 0) + n[0].length, (n.index ?? 0) + n[0].length + 14);
+        if (!/^\s*(?:ألف\s*)?(?:جنيه|جنية|ج\b|ج\.|للطن|للألف|EGP)/.test(tail)) continue;
         if (v >= def.min && v <= def.max) {
           found.push(v);
           break;
