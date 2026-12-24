@@ -82,6 +82,14 @@ ${list}
 ${shape}`, false)
     : { status: "no snippets", text: "" };
   let data = parse(ask.text);
+  // No AI answer (quota, model change…): read the prices straight from the snippets.
+  if (!data?.items?.some((i) => Number(i.price) > 0) && snippets.length) {
+    const fromText = readFromSnippets(snippets);
+    if (fromText.items.length) {
+      const saved = await save(supabase, fromText);
+      if (saved) return { materials: saved, snippets: snippets.length, gemini: ask.status, via: "snippets" };
+    }
+  }
   if (!data?.items?.some((i) => Number(i.price) > 0)) {
     // Fallback: let Gemini search Google itself.
     ask = await askGemini(key, `Use Google Search to find this week's published prices in Egypt (EGP) for:
@@ -130,4 +138,51 @@ async function save(supabase: Db, data: { date?: string; items?: { key?: string;
     if (!error) saved++;
   }
   return saved;
+}
+
+/** Words that name each item in Arabic news text. */
+const NAMES: Record<string, RegExp> = {
+  steel_ezz: /حديد\s*(?:شركة\s*)?عز|عز\s*الدخيلة|عز\s*للصلب/,
+  steel_beshay: /بشاي/,
+  steel_egyptian: /حديد\s*المصريين|المصريين\s*للحديد/,
+  steel_garhy: /الجارحي/,
+  steel_suez: /السويس\s*للصلب|حديد\s*السويس/,
+  steel_marakby: /المراكبي/,
+  cement_suez: /أسمنت\s*السويس|اسمنت\s*السويس/,
+  cement_helwan: /أسمنت\s*حلوان|اسمنت\s*حلوان/,
+  cement_arish: /العريش|العسكري/,
+  cement_masryeen: /أسمنت\s*المصريين|اسمنت\s*المصريين/,
+  cement_sinai: /أسمنت\s*سيناء|اسمنت\s*سيناء/,
+  bricks_red: /الطوب\s*الأحمر|طوب\s*أحمر|الطوب\s*الاحمر/,
+};
+
+function toNumber(raw: string): number {
+  const ascii = raw.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[,٬.](?=\d{3}\b)/g, "");
+  return Number(ascii.replace(/[^\d]/g, ""));
+}
+
+/** The median of the numbers that follow each item's name within a short distance, inside its sane range. */
+export function readFromSnippets(snippets: string[]) {
+  const items: { key: string; price: number; source: string }[] = [];
+  for (const def of MATERIALS) {
+    const re = NAMES[def.key];
+    if (!re) continue;
+    const found: number[] = [];
+    for (const sn of snippets) {
+      const m = sn.match(re);
+      if (!m || m.index === undefined) continue;
+      const after = sn.slice(m.index, m.index + 120);
+      for (const n of after.matchAll(/[\d٠-٩][\d٠-٩,٬.]{2,8}/g)) {
+        const v = toNumber(n[0]);
+        if (v >= def.min && v <= def.max) {
+          found.push(v);
+          break;
+        }
+      }
+    }
+    if (!found.length) continue;
+    found.sort((a, b) => a - b);
+    items.push({ key: def.key, price: found[Math.floor(found.length / 2)], source: "أخبار اليوم" });
+  }
+  return { date: new Date().toISOString().slice(0, 10), items };
 }
