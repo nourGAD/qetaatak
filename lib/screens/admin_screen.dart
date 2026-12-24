@@ -2268,7 +2268,8 @@ class _TodayState extends State<_Today> {
       }
       final stats = s.data![0] as Map<String, dynamic>;
       final pending = (s.data![1] as List).length;
-      final requests = (s.data![2] as List).length;
+      // Only requests still waiting (the list also keeps activated / rejected ones).
+      final requests = (s.data![2] as List).where((r) => (r as Map)['status'] == 'pending').length;
       final reports = (s.data![3] as List).length;
       final inbox = (s.data![4] as List).cast<Map<String, dynamic>>();
       final unread = inbox.where((t) => ((t['unread'] as num?) ?? 0) > 0 && t['last_from_app'] != true).length;
