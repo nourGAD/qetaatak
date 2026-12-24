@@ -724,6 +724,25 @@ async function favoriteAdded(listingId: number) {
   return { sent };
 }
 
+/** Auctions: the seller hears about each new bid, the previous leader that they were outbid. */
+async function bidNotify(b: Record<string, unknown>) {
+  const listingId = String(b.listing_id ?? ""), amount = Number(b.amount ?? 0);
+  const { data: l } = await supabase.from("listings").select("title").eq("id", listingId).maybeSingle();
+  const title = String(l?.title ?? "").slice(0, 60);
+  let sent = 0;
+  if (b.seller) {
+    const en = (await localeOf(String(b.seller))) === "en";
+    sent += await sendPush(String(b.seller), en ? `🔨 New bid: ${amount}` : `🔨 مزايدة جديدة: ${amount}`,
+      title, { type: "listing", listing_id: listingId, group: `bid:${listingId}` });
+  }
+  if (b.outbid) {
+    const en = (await localeOf(String(b.outbid))) === "en";
+    sent += await sendPush(String(b.outbid), en ? `⚠️ Someone bid higher: ${amount}` : `⚠️ حد زايد عليك: ${amount}`,
+      en ? `${title} — bid again before it ends` : `${title} — زايد تاني قبل ما المزاد يخلص`, { type: "listing", listing_id: listingId, group: `bid:${listingId}` });
+  }
+  return { sent };
+}
+
 /** A new app feature: tell everyone (in their language); tapping opens the team post. */
 async function featureAnnounce(b: Record<string, unknown>) {
   const postId = String(b.post_id ?? "");
@@ -1307,6 +1326,9 @@ Deno.serve(async (req) => {
         break;
       case "invite_joined":
         result = await inviteJoined(String(body.user_id), String(body.name ?? ""));
+        break;
+      case "bid":
+        result = await bidNotify(body);
         break;
       case "feature_announce":
         result = await featureAnnounce(body);

@@ -10,6 +10,7 @@ import '../listing_actions.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
+import '../auction.dart';
 import '../calls.dart';
 import '../share.dart';
 import '../share_card.dart';
@@ -366,6 +367,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 StatusBadge(l.status),
               ]),
               Text(l.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+              if (isAuction(l)) AuctionBox(listing: l),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 if (Details.kindOf(l.categoryId) == null || Details.kindOf(l.categoryId) == 'service') ConditionBadge(l.condition),

@@ -258,6 +258,10 @@ class ListingCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(children: [
                     if (!ride && !help && !Details.hidesCondition(l.categoryId)) ...[ConditionBadge(l.condition), const SizedBox(width: 6)],
+                    if (l.attrs['auction'] == true) ...[
+                      const Icon(Icons.gavel_rounded, size: 14, color: Colors.red),
+                      const SizedBox(width: 4),
+                    ],
                     if (l.sellerPhoneVerified) ...[
                       Tooltip(
                         message: context.tr('phoneVerified'),

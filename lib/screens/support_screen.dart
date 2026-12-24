@@ -85,12 +85,12 @@ class _Thread extends StatelessWidget {
                     context: context,
                     builder: (_) => Dialog(
                       insetPadding: const EdgeInsets.all(8),
-                      child: InteractiveViewer(child: NetImage('${m['image_url']}', fit: BoxFit.contain)),
+                      child: InteractiveViewer(child: ChatImage('${m['image_url']}', fit: BoxFit.contain)),
                     ),
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: SizedBox(width: 200, height: 200, child: NetImage('${m['image_url']}')),
+                    child: SizedBox(width: 200, height: 200, child: ChatImage('${m['image_url']}')),
                   ),
                 )
               else

@@ -48,6 +48,10 @@ class _EditListingScreenState extends State<EditListingScreen> {
   String _condition = 'used';
   String _status = 'active';
   bool _negotiable = false;
+  // Auction: the price is the starting bid.
+  bool _auction = false, _auctionLocked = false;
+  int _auctionDays = 3;
+  final _auctionStep = TextEditingController(text: '50');
   String? _governorate;
 
   /// Photos in display order: a String is an uploaded photo (URL), Uint8List a new one.
@@ -94,6 +98,9 @@ class _EditListingScreenState extends State<EditListingScreen> {
         _governorate = l.governorate;
         _area.text = l.area ?? '';
         _attrs = Map.of(l.attrs);
+        _auction = l.attrs['auction'] == true;
+        _auctionLocked = _auction; // an auction already running can't be changed
+        if (l.attrs['step'] != null) _auctionStep.text = '${l.attrs['step']}';
         _photos.addAll(l.images);
       } else {
         final p = await Repo.myProfile();
@@ -114,7 +121,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
   @override
   void dispose() {
     _hintTimer?.cancel();
-    for (final c in [_title, _desc, _price, _oldPrice, _yearFrom, _yearTo, _area, _phone]) {
+    for (final c in [_title, _desc, _price, _oldPrice, _yearFrom, _yearTo, _area, _phone, _auctionStep]) {
       c.dispose();
     }
     super.dispose();
@@ -328,6 +335,13 @@ class _EditListingScreenState extends State<EditListingScreen> {
       _condition = 'new';
     }
 
+    if (_auction) {
+      attrs['auction'] = true;
+      attrs['step'] = (num.tryParse(_auctionStep.text.trim()) ?? 50).clamp(1, 1000000000);
+      attrs['auction_end'] = _auctionLocked && _attrs['auction_end'] != null
+          ? _attrs['auction_end']
+          : DateTime.now().toUtc().add(Duration(days: _auctionDays)).toIso8601String();
+    }
     var yFrom = int.tryParse(_yearFrom.text.trim());
     var yTo = int.tryParse(_yearTo.text.trim());
     if (yFrom != null && yTo == null) yTo = yFrom;
@@ -618,6 +632,38 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         value: _negotiable,
                         onChanged: (v) => setState(() => _negotiable = v),
                       ),
+                      if (!Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId) && !Details.isLocalHelp(_categoryId)) ...[
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          secondary: const Icon(Icons.gavel_rounded),
+                          title: Text(context.tr('auctionSell')),
+                          subtitle: Text(context.tr('auctionSellHint')),
+                          value: _auction,
+                          onChanged: _auctionLocked ? null : (v) => setState(() => _auction = v),
+                        ),
+                        if (_auction) ...[
+                          Text(context.tr('auctionDuration'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 6),
+                          Wrap(spacing: 8, children: [
+                            for (final d in const [1, 3, 7])
+                              ChoiceChip(
+                                label: Text(context.tr('auctionDays', args: {'n': '$d'})),
+                                selected: _auctionDays == d,
+                                onSelected: _auctionLocked ? null : (_) => setState(() => _auctionDays = d),
+                              ),
+                          ]),
+                          const SizedBox(height: 10),
+                          TextFormField(
+                            controller: _auctionStep,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: context.tr('auctionStep'),
+                              helperText: context.tr('auctionStepHint'),
+                              suffixText: context.tr('currency'),
+                            ),
+                          ),
+                        ],
+                      ],
                     ]),
                   ),
 

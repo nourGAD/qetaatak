@@ -598,7 +598,31 @@ class Repo {
   static Future<String> uploadChatMedia(String folder, Uint8List bytes, String contentType, String ext) async {
     final path = '$folder/${myId!}_${DateTime.now().millisecondsSinceEpoch}.$ext';
     await db.storage.from('chat-media').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: contentType));
-    return db.storage.from('chat-media').getPublicUrl(path);
+    // Private bucket: the message keeps the path; the app opens it with a short-lived signed link.
+    return path;
+  }
+
+  /// Signed links for private chat files (cached ~50 minutes). Full https links (old messages) pass through.
+  static final _signed = <String, (String, DateTime)>{};
+  static Future<String?> chatMediaUrl(String? value) async {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) return null;
+    var path = v;
+    const pub = '/storage/v1/object/public/chat-media/';
+    if (v.startsWith('https://')) {
+      final i = v.indexOf(pub);
+      if (i < 0) return v;
+      path = v.substring(i + pub.length);
+    }
+    final hit = _signed[path];
+    if (hit != null && hit.$2.isAfter(DateTime.now())) return hit.$1;
+    try {
+      final url = await db.storage.from('chat-media').createSignedUrl(path, 3600);
+      _signed[path] = (url, DateTime.now().add(const Duration(minutes: 50)));
+      return url;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Voice notes left today (2 a day).
@@ -607,12 +631,12 @@ class Repo {
   /// Uploads a chat photo (only the two people in the chat can upload there).
   static Future<String> uploadChatPhoto(int conversationId, Uint8List bytes) async {
     final path = 'chat/$conversationId/${myId!}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-    await db.storage.from(AppConfig.imagesBucket).uploadBinary(
+    await db.storage.from('chat-media').uploadBinary(
           path,
           bytes,
           fileOptions: const FileOptions(contentType: 'image/jpeg'),
         );
-    return db.storage.from(AppConfig.imagesBucket).getPublicUrl(path);
+    return path;
   }
 
   /// Marks the other person's messages as seen.

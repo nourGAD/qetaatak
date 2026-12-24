@@ -25,6 +25,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { withCors } from "../_shared/cors.ts";
 import { fetchRetry } from "../_shared/http.ts";
 import { refreshGold, refreshNews } from "./news.ts";
+import { refreshMaterials } from "./materials.ts";
 import { refreshJobs } from "./jobs_auto.ts";
 
 const supabase = createClient(
@@ -304,6 +305,7 @@ const ONLY_SITES: Record<string, string[]> = {
   "Vehicles": ["dubizzle.com.eg", "hatla2ee.com", "contactcars.com", "eg.opensooq.com"],
   "Real Estate": ["dubizzle.com.eg", "aqarmap.com.eg", "propertyfinder.eg", "eg.opensooq.com"],
   "Clinics & Pharmacies": ["vezeeta.com", "el-ezaby.com", "chefaa.com", "yodawy.com", "almokhtabar.com", "alborglaboratories.com"],
+  "Hotels & Resorts": ["booking.com", "agoda.com", "almosafer.com", "tripadvisor.com", "expedia.com", "hotels.com"],
 };
 // Most stores asked per search (each is one paid search).
 const MAX_SITES = Number(Deno.env.get("MAX_SITES") ?? "7");
@@ -358,6 +360,7 @@ const ANIMAL_SITES = ["dubizzle.com.eg", "eg.opensooq.com"];
 const FARM_SITES = ["dubizzle.com.eg", "eg.opensooq.com"]; // noon brought garlic peelers for "farm equipment"
 const FRESH_SITES = ["carrefouregypt.com", "hyperone.com.eg", "breadfast.com", "spinneys-egypt.com"];
 const ANIMAL: Special = { sites: ANIMAL_SITES, amazon: false, strict: true };
+const HOTEL_SITES = ["booking.com", "agoda.com", "almosafer.com", "tripadvisor.com", "expedia.com", "hotels.com"];
 const CLINIC_SITES = ["vezeeta.com", "el-ezaby.com", "chefaa.com", "yodawy.com", "almokhtabar.com", "alborglaboratories.com"];
 const SPECIAL: Record<string, Special> = {
   "Agriculture & Livestock": { q: "مواشي ومستلزمات زراعية للبيع", sites: FARM_SITES, amazon: false, strict: true },
@@ -479,6 +482,16 @@ const SPECIAL: Record<string, Special> = {
   "Bus Tickets": { q: "تذاكر أتوبيس" },
   "Trains": { q: "تذاكر قطر" },
   "Hotels & Stays": { q: "حجز فندق شاليه" },
+  // Hotels & resorts: prices and offers from booking sites, by destination.
+  "Hotels & Resorts": { q: "عروض فنادق مصر سعر الليلة", sites: HOTEL_SITES, amazon: false, strict: true },
+  "Hotel Offers": { q: "عروض فنادق خصم إقامة شامل", sites: HOTEL_SITES },
+  "North Coast": { q: "فنادق الساحل الشمالي العلمين عروض", sites: HOTEL_SITES },
+  "Hurghada & Red Sea": { q: "فنادق الغردقة عروض سعر الليلة", sites: HOTEL_SITES },
+  "Sharm El Sheikh & Dahab": { q: "فنادق شرم الشيخ دهب عروض", sites: HOTEL_SITES },
+  "Ain Sokhna": { q: "فنادق العين السخنة عروض", sites: HOTEL_SITES },
+  "Cairo & Giza Hotels": { q: "فنادق القاهرة الجيزة سعر الليلة", sites: HOTEL_SITES },
+  "Luxor & Aswan": { q: "فنادق الأقصر أسوان عروض", sites: HOTEL_SITES },
+  "Chalets & Villas": { q: "شاليهات وفيلات للإيجار اليومي", sites: ["dubizzle.com.eg", "eg.opensooq.com", "airbnb.com"] },
   "Private Transfers": { q: "عربية بسواق للرحلات" },
   "Pet Care": { q: "رعاية حيوانات أليفة", sites: ANIMAL_SITES, amazon: false, strict: true },
   "Need a Pet Sitter": { q: "مطلوب رعاية قطط كلاب" },
@@ -1391,6 +1404,15 @@ async function handle(req: Request): Promise<Response> {
     }
     // Refresh on demand (pull to refresh / "refresh" button) instead of on a timer. Anyone may ask,
     // but each section refreshes from its sources at most once per cooldown; otherwise saved data is used.
+    if (body.kind === "materials_pull") {
+      const key = "pull:materials_pull", cool = 360;
+      const { data: last } = await supabase.from("external_search_cache").select("fetched_at").eq("query", key).maybeSingle();
+      if (last && Date.now() - new Date(last.fetched_at).getTime() < cool * 60_000) {
+        return Response.json({ refreshed: false }, { headers: cors });
+      }
+      await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: 0 });
+      return Response.json({ refreshed: true, ...(await refreshMaterials(supabase).catch((e) => ({ materials: String(e).slice(0, 80) }))) }, { headers: cors });
+    }
     if (body.kind === "news_pull" || body.kind === "deals_pull" || body.kind === "jobs_pull") {
       const cool = { news_pull: 20, deals_pull: 180, jobs_pull: 720 }[body.kind as string] as number; // minutes
       const key = `pull:${body.kind}`;

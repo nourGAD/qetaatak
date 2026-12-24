@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import 'l10n/strings.dart';
+import 'repo.dart';
 import 'widgets.dart';
 
 /// A recorded voice note, ready to upload.
@@ -168,7 +169,9 @@ class _VoiceBubbleState extends State<VoiceBubble> {
       }
       if (p.audioSource == null) {
         setState(() => _loading = true);
-        await p.setUrl(widget.url);
+        final url = await Repo.chatMediaUrl(widget.url);
+        if (url == null) throw 'no url';
+        await p.setUrl(url);
         if (mounted) setState(() => _loading = false);
       }
       if (p.processingState == ProcessingState.completed) await p.seek(Duration.zero);
@@ -221,4 +224,19 @@ class _VoiceBubbleState extends State<VoiceBubble> {
       ),
     );
   }
+}
+
+
+/// A chat / Support photo from the private bucket (opened with a signed link).
+class ChatImage extends StatelessWidget {
+  final String value;
+  final BoxFit fit;
+  const ChatImage(this.value, {super.key, this.fit = BoxFit.cover});
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String?>(
+        future: Repo.chatMediaUrl(value),
+        builder: (context, s) => s.connectionState != ConnectionState.done
+            ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))
+            : NetImage(s.data, fit: fit),
+      );
 }

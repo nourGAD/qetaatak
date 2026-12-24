@@ -397,12 +397,12 @@ class _ChatScreenState extends State<ChatScreen> {
                               context: context,
                               builder: (_) => Dialog(
                                 insetPadding: const EdgeInsets.all(8),
-                                child: InteractiveViewer(child: NetImage(m.imageUrl!, fit: BoxFit.contain)),
+                                child: InteractiveViewer(child: ChatImage(m.imageUrl!, fit: BoxFit.contain)),
                               ),
                             ),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(10),
-                              child: SizedBox(width: 200, height: 200, child: NetImage(m.imageUrl!)),
+                              child: SizedBox(width: 200, height: 200, child: ChatImage(m.imageUrl!)),
                             ),
                           )
                         else if (m.offerPrice != null)

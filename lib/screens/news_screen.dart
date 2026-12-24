@@ -5,6 +5,7 @@ import '../external_links.dart';
 import '../l10n/strings.dart';
 import '../repo.dart';
 import '../widgets.dart';
+import 'build_cost_screen.dart';
 
 /// "قطعتك الإخبارية": top news, economy, sports and gold prices — all refreshed automatically.
 class NewsScreen extends StatefulWidget {
@@ -20,7 +21,7 @@ class _NewsScreenState extends State<NewsScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: AppBar(
@@ -28,6 +29,7 @@ class _NewsScreenState extends State<NewsScreen> {
           bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
             Tab(text: context.tr('newsTop')),
             Tab(text: context.tr('newsGold')),
+            Tab(text: context.tr('newsMaterials')),
             Tab(text: context.tr('newsBusiness')),
             Tab(text: context.tr('newsSports')),
           ]),
@@ -40,6 +42,7 @@ class _NewsScreenState extends State<NewsScreen> {
             return TabBarView(children: [
               _NewsList(country: cc, topic: 'top'),
               _GoldTab(country: cc),
+              const MaterialsTab(),
               _NewsList(country: cc, topic: 'business'),
               _NewsList(country: cc, topic: 'sports'),
             ]);
@@ -338,6 +341,143 @@ class _NewsHomeCardState extends State<NewsHomeCard> {
           ),
         );
       },
+    );
+  }
+}
+
+
+/// Building materials prices (steel, cement, bricks) — refreshed on pull; the admin can correct a price.
+class MaterialsTab extends StatefulWidget {
+  const MaterialsTab({super.key});
+  @override
+  State<MaterialsTab> createState() => _MaterialsTabState();
+}
+
+class _MaterialsTabState extends State<MaterialsTab> with AutomaticKeepAliveClientMixin {
+  late Future<List<Map<String, dynamic>>> _rows = _fetch();
+  bool _admin = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    Repo.myProfile().then((p) {
+      if (mounted) setState(() => _admin = p?.isAdmin ?? false);
+    }).catchError((_) {});
+    // First open with no prices yet: fetch them once.
+    _rows.then((r) {
+      if (r.every((x) => x['price'] == null)) _refresh();
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> _fetch() async =>
+      List<Map<String, dynamic>>.from(await db.from('material_prices').select().order('key'));
+
+  Future<void> _refresh() async {
+    try {
+      await db.functions.invoke('global-search', body: {'kind': 'materials_pull'});
+    } catch (_) {}
+    final f = _fetch();
+    if (mounted) setState(() => _rows = f);
+    await f;
+  }
+
+  Future<void> _edit(Map<String, dynamic> r) async {
+    final c = TextEditingController(text: r['price'] == null ? '' : '${(r['price'] as num).round()}');
+    final v = await showDialog<num>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${r[context.isAr ? 'name_ar' : 'name_en']}'),
+        content: TextField(controller: c, keyboardType: TextInputType.number, decoration: InputDecoration(suffixText: ctx.tr('currency'))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, num.tryParse(c.text.trim())), child: Text(ctx.tr('save'))),
+        ],
+      ),
+    );
+    if (v == null) return;
+    await db.rpc('admin_set_material_price', params: {'p_key': r['key'], 'p_price': v});
+    final f = _fetch();
+    if (mounted) setState(() => _rows = f);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final fmt = NumberFormat.decimalPattern(context.isAr ? 'ar_EG' : 'en');
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _rows,
+        builder: (context, s) {
+          if (!s.hasData) return const LoadingSkeleton();
+          final rows = s.data!;
+          Widget group(String prefix, String title) {
+            final g = rows.where((r) => '${r['key']}'.startsWith(prefix)).toList();
+            if (g.isEmpty) return const SizedBox.shrink();
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  for (final r in g)
+                    InkWell(
+                      onLongPress: _admin ? () => _edit(r) : null,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Row(children: [
+                          Expanded(child: Text('${r[context.isAr ? 'name_ar' : 'name_en']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                          Text(
+                            r['price'] == null
+                                ? '—'
+                                : '${fmt.format((r['price'] as num).round())} ${context.tr('currency')}/${context.tr(r['unit'] == 'ton' ? 'unitTon' : 'unitThousand')}',
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                          if (r['price'] != null && r['prev_price'] != null) ...[
+                            const SizedBox(width: 6),
+                            Builder(builder: (_) {
+                              final d = (r['price'] as num) - (r['prev_price'] as num);
+                              if (d == 0) return const SizedBox.shrink();
+                              return Text(d > 0 ? '▲${fmt.format(d.round())}' : '▼${fmt.format(-d.round())}',
+                                  style: TextStyle(fontSize: 11, color: d > 0 ? Colors.red.shade700 : Colors.green.shade700));
+                            }),
+                          ],
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
+            );
+          }
+
+          final dates = rows.map((r) => DateTime.tryParse('${r['updated_at']}')).whereType<DateTime>().toList()..sort();
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            Card(
+              color: const Color(0xFFFFF4E6),
+              child: ListTile(
+                leading: const Text('🧮', style: TextStyle(fontSize: 26)),
+                title: Text(context.tr('calcTitle'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(context.tr('calcSub')),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BuildCostScreen())),
+              ),
+            ),
+            group('steel_', '🏗️ ${context.tr('matSteel')}'),
+            group('cement_', '🧱 ${context.tr('matCement')}'),
+            group('bricks_', '🧱 ${context.tr('matOther')}'),
+            if (rows.every((r) => r['price'] == null))
+              Padding(padding: const EdgeInsets.all(16), child: Text(context.tr('matEmpty'), textAlign: TextAlign.center)),
+            Text(
+              '${context.tr('matNote')}${dates.isEmpty ? '' : ' · ${context.timeAgo(dates.last)}'}',
+              style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.4),
+            ),
+          ]);
+        },
+      ),
     );
   }
 }

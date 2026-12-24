@@ -597,6 +597,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     _title(context.tr('homeServices')),
     Wrap(spacing: 8, runSpacing: 6, children: [
       ActionChip(avatar: const Icon(Icons.newspaper), label: Text(context.tr('newsTitle')), onPressed: () => _open(const NewsScreen())),
+      ActionChip(avatar: const Icon(Icons.construction), label: Text(context.tr('newsMaterials')), onPressed: () => _open(const NewsScreen(initialTab: 2))),
       ActionChip(avatar: const Icon(Icons.forum_outlined), label: Text(context.tr('community')), onPressed: () => _open(const CommunityScreen())),
       ActionChip(avatar: const Icon(Icons.auto_awesome), label: Text(context.tr('guideTitle')), onPressed: () => _open(const GuideScreen())),
       ActionChip(avatar: const Icon(Icons.work_outline), label: Text(context.tr('jobs')), onPressed: () => _open(const JobsScreen())),
