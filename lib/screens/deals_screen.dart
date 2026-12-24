@@ -719,8 +719,8 @@ class _DealReportState extends State<_DealReport> {
       if (stats == null) return const LinearProgressIndicator();
       final sources = (stats['sources'] as List).cast<Map>();
       return Column(children:[
-        if (sources.any((source) => source['enabled'] == true && source['configured'] == true &&
-          (source['last_status']=='error' || (DateTime.tryParse('${source['last_run']}')?.isBefore(DateTime.now().subtract(const Duration(hours:7))) ?? true))))
+        // Offers refresh only when someone pulls (no timers), so an old run is normal; warn only on a failed import.
+        if (sources.any((source) => source['enabled'] == true && source['configured'] == true && source['last_status']=='error'))
           ListTile(leading: const Icon(Icons.warning_amber,color:Colors.orange),title: Text(context.tr('dealSyncWarning'))),
         for (final group in ['stores','products'])
           ExpansionTile(title:Text(context.tr(group=='stores'?'dealStoreStats':'dealItemStats')),children:[

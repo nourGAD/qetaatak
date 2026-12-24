@@ -2,6 +2,7 @@
 // published prices; values outside sane ranges are dropped and the admin can correct any price in the app.
 import { geminiModel } from "../_shared/gemini.ts";
 import { fetchRetry } from "../_shared/http.ts";
+import { failDetail, reportStatus } from "../_shared/status.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -34,7 +35,10 @@ async function priceSnippets(serperKey: string): Promise<string[]> {
           headers: { "X-API-KEY": serperKey, "content-type": "application/json" },
           body: JSON.stringify({ q, gl: "eg", hl: "ar", num: 10, ...(kind === "news" ? { tbs: "qdr:w" } : {}) }),
         });
-        if (!r.ok) continue;
+        if (!r.ok) {
+          await reportStatus("serper", false, failDetail(r.status, await r.text()));
+          continue;
+        }
         const j = await r.json();
         for (const it of [...(j.news ?? []), ...(j.organic ?? [])]) {
           const t = `${it.date ?? ""} | ${it.source ?? it.link ?? ""} | ${it.title ?? ""} — ${it.snippet ?? ""}`;
@@ -66,7 +70,12 @@ async function askGeminiOnce(key: string, prompt: string, grounded: boolean): Pr
       generationConfig: grounded ? { temperature: 0 } : { temperature: 0, responseMimeType: "application/json" },
     }),
   });
-  if (!res.ok) return { status: `gemini ${res.status}: ${(await res.text()).slice(0, 160)}`, text: "" };
+  if (!res.ok) {
+    const body = await res.text();
+    await reportStatus("gemini", false, failDetail(res.status, body));
+    return { status: `gemini ${res.status}: ${body.slice(0, 160)}`, text: "" };
+  }
+  await reportStatus("gemini", true);
   const out = await res.json();
   return { status: "ok", text: out?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "" };
 }

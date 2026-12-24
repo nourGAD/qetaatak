@@ -765,6 +765,9 @@ class Repo {
   static Future<void> unregisterDevice(String token) => db.rpc('unregister_device', params: {'p_token': token});
 
   // ---------- Admin (the database checks is_admin on every call) ----------
+  static Future<Map<String, dynamic>> adminInsights() async =>
+      ((await db.rpc('admin_insights')) as Map).cast<String, dynamic>();
+
   static Future<Map<String, dynamic>> adminStats() async {
     final stats = ((await db.rpc('admin_stats')) as Map).cast<String, dynamic>();
     try {

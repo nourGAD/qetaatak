@@ -358,9 +358,7 @@ class _CallScreenState extends State<CallScreen> {
         _clock ??= Timer.periodic(const Duration(seconds: 1), (_) {
           if (mounted) setState(() => _seconds++);
         });
-        try {
-          Helper.setSpeakerphoneOn(_speaker);
-        } catch (_) {}
+        if (!kIsWeb) Helper.setSpeakerphoneOn(_speaker).catchError((_) {});
       } else if (s == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
         _hangUp(key: 'callFailed');
       }
@@ -564,9 +562,7 @@ class _CallScreenState extends State<CallScreen> {
 
   void _toggleSpeaker() {
     setState(() => _speaker = !_speaker);
-    try {
-      Helper.setSpeakerphoneOn(_speaker);
-    } catch (_) {}
+    if (!kIsWeb) Helper.setSpeakerphoneOn(_speaker).catchError((_) {});
   }
 
   String get _status => switch (_st) {

@@ -33,6 +33,8 @@ class ErrorReports {
     final msg = error.toString();
     // Network hiccups aren't bugs; and never send the same error twice or flood the table.
     if (msg.contains('SocketException') || msg.contains('ClientException') || msg.contains('Failed host lookup')) return;
+    // A second tap while the photo picker is already open: harmless.
+    if (msg.contains('already_active')) return;
     if (_sent >= 20 || !_recent.add(msg)) return;
     _sent++;
     unawaited(db.from('app_errors').insert({

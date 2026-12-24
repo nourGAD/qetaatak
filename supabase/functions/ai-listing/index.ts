@@ -6,6 +6,7 @@ import { geminiModel } from "../_shared/gemini.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withCors } from "../_shared/cors.ts";
 import { fetchRetry } from "../_shared/http.ts";
+import { failDetail, reportStatus } from "../_shared/status.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = {
@@ -64,9 +65,12 @@ If the photo shows no sellable item, return {"error":"no_item"}.`;
       }),
     });
     if (!res.ok) {
-      console.error("gemini", res.status, (await res.text()).slice(0, 500));
+      const body = await res.text();
+      console.error("gemini", res.status, body.slice(0, 500));
+      await reportStatus("gemini", false, failDetail(res.status, body));
       return Response.json({ error: "ai_failed" }, { status: 502, headers: cors });
     }
+    await reportStatus("gemini", true);
     const out = await res.json();
     const text = out?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
     let data: Record<string, unknown>;

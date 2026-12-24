@@ -27,6 +27,7 @@ import { fetchRetry } from "../_shared/http.ts";
 import { refreshGold, refreshNews } from "./news.ts";
 import { refreshMaterials } from "./materials.ts";
 import { refreshJobs } from "./jobs_auto.ts";
+import { reportStatus } from "../_shared/status.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -152,8 +153,10 @@ async function serper(kind: "search" | "images" | "shopping" | "videos", q: stri
     info[kind] = res.ok ? "ok" : `${res.status} ${json.message ?? ""}`.trim();
     if (!res.ok) {
       console.error("Serper error", kind, res.status, json.message);
+      await reportStatus("serper", false, `${res.status} ${json.message ?? ""}`.trim());
       return null;
     }
+    await reportStatus("serper", true);
     // deno-lint-ignore no-explicit-any
     const j = json as any;
     if (kind === "search") {
@@ -180,8 +183,10 @@ async function serpApi(params: Record<string, string>) {
   lastSerpInfo[params.engine] = { status: res.status, error: json.error };
   if (!res.ok || json.error) {
     console.error("SerpApi error", params.engine, res.status, json.error);
+    await reportStatus("serpapi", false, `${res.status} ${json.error ?? ""}`.trim());
     return null;
   }
+  await reportStatus("serpapi", true);
   return json;
 }
 
@@ -1081,16 +1086,23 @@ async function searchDeals(q: string, wantLive: boolean, force = false, country 
     if (result.error) throw result.error;
     imported = result.data;
   }
-  const list = [...(imported ?? []), ...(data ?? [])];
+  let list = [...(imported ?? []), ...(data ?? [])];
   // The sheet's offers for other countries: shown under "Other countries".
   let others: typeof data = [];
+  // Outside Egypt, the Egyptian deal sites (Waffarha, Talabat, Carrefour EG…) and EGP prices go to "Other
+  // countries"; the visitor's own list keeps only offers in their currency.
+  if (country !== "EG") {
+    const cur = currencies[country] ?? "NONE";
+    others = list.filter((p) => p.currency !== cur);
+    list = list.filter((p) => p.currency === cur);
+  }
   if (enabled.includes("auto-deals:offers_sheet")) {
     let req = supabase.from("external_products").select("*").eq("provider", "auto-deals:offers_sheet")
       .neq("currency", currencies[country] ?? "NONE").gt("expires_at", now).gt("verified_until", now)
       .order("updated_at", { ascending: false }).limit(60);
     if (!generic) req = req.ilike("title", `%${safe}%`);
     const r = await req;
-    if (!r.error) others = r.data ?? [];
+    if (!r.error) others = [...(r.data ?? []), ...others];
   }
   return { products: cleanOffers(uniqueLinks(list.filter(p => safeExternalUrl(p.product_url)))).slice(0, 60).map((p) => ({ ...p, product_url: p.provider==="auto-deals:offers_sheet" ? p.product_url : withAffiliate(p.product_url) })),
     others: (others ?? []).filter(p => safeExternalUrl(p.product_url)), limited: allowed === "limit" };

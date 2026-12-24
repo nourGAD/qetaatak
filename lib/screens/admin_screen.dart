@@ -29,14 +29,14 @@ class AdminScreen extends StatefulWidget {
 }
 
 class _AdminScreenState extends State<AdminScreen> {
-  late int _index = widget.initialTab < 0 ? 16 : widget.initialTab.clamp(0, 16).toInt();
+  late int _index = widget.initialTab < 0 ? 16 : widget.initialTab.clamp(0, 17).toInt();
   late Future<Profile?> _profile = Repo.myProfile();
   static const _labels = [
     'adminStats', 'adminReview', 'adminRequests', 'adminReports',
     'adminListings', 'adminUsers', 'adminSupportTab', 'adminBanners',
     'coupons', 'adminTools', 'adminQualityTab', 'adminActivityTab',
     'adminMarketTab', 'adminAutoDealsTab', 'adminRevenue', 'adminSecurity',
-    'adminToday',
+    'adminToday', 'adminInsights',
   ];
   static const _icons = [
     Icons.dashboard_outlined, Icons.fact_check_outlined, Icons.assignment_outlined,
@@ -44,10 +44,10 @@ class _AdminScreenState extends State<AdminScreen> {
     Icons.support_agent, Icons.image_outlined, Icons.confirmation_number_outlined,
     Icons.notifications_outlined, Icons.search, Icons.timeline,
     Icons.insights, Icons.discount_outlined, Icons.payments_outlined,
-    Icons.security, Icons.space_dashboard_outlined,
+    Icons.security, Icons.space_dashboard_outlined, Icons.monitor_heart_outlined,
   ];
   static const _groups = {
-    'adminGroupOverview': [16, 0, 11, 12, 10],
+    'adminGroupOverview': [16, 17, 0, 11, 12, 10],
     'adminGroupManagement': [1, 2, 3, 4, 5, 15],
     'adminGroupCommunication': [6, 9],
     'adminGroupMarketing': [7, 8, 13, 14],
@@ -60,6 +60,7 @@ class _AdminScreenState extends State<AdminScreen> {
     _MetricPanel(title: 'adminMarketTab', keys: ['listings_active', 'new_listings_7d', 'listings_sold', 'listings_removed', 'views_7d', 'featured_now', 'stores', 'pending_featured', 'pending_stores', 'listing_reports', 'user_reports']),
     _AutoDealsAdmin(), _RevenueAdmin(), _Tools(securityOnly: true),
     SizedBox.shrink(), // 16: built in build() (needs to switch tabs)
+    _Insights(),
   ];
 
   Widget _menu({bool sheet = false}) => ListView(
@@ -1973,6 +1974,152 @@ class _Review extends StatelessWidget {
           );
         },
       );
+}
+
+
+/// Users by country, calls, outside services (quota) and recent errors.
+class _Insights extends StatelessWidget {
+  const _Insights();
+
+  static String _flag(String c) => c.length == 2 && c != '??'
+      ? String.fromCharCodes(c.toUpperCase().codeUnits.map((u) => 0x1F1E6 + u - 65))
+      : '🌐';
+
+  Widget _countries(BuildContext context, String title, List rows) {
+    final list = rows.cast<Map>();
+    final total = list.fold<int>(0, (a, r) => a + ((r['n'] as num?)?.toInt() ?? 0));
+    return Card(child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('$title  ($total)', style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        for (final r in list.take(12)) Builder(builder: (context) {
+          final n = (r['n'] as num?)?.toInt() ?? 0;
+          final pct = total == 0 ? 0.0 : n / total;
+          final c = '${r['c'] ?? '??'}';
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              SizedBox(width: 64, child: Text('${_flag(c)} ${c == '??' ? '—' : c}')),
+              Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(value: pct, minHeight: 10,
+                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest))),
+              const SizedBox(width: 8),
+              SizedBox(width: 88, child: Text('$n · ${(pct * 100).toStringAsFixed(1)}%', textAlign: TextAlign.end)),
+            ]),
+          );
+        }),
+      ]),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) => _Loader<Map<String, dynamic>>(
+    load: Repo.adminInsights,
+    builder: (context, d, reload) {
+      final calls = ((d['calls_7d'] as Map?) ?? const {}).cast<String, dynamic>();
+      final recent = ((d['calls'] as List?) ?? const []).cast<Map>();
+      final services = ((d['services'] as List?) ?? const []).cast<Map>();
+      Widget stat(String key, Object? v) => Expanded(child: Column(children: [
+        Text('${v ?? 0}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        Text(context.tr(key), style: const TextStyle(fontSize: 11), textAlign: TextAlign.center),
+      ]));
+      return RefreshIndicator(
+        onRefresh: () async => reload(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(children: [
+              Expanded(child: Text(context.tr('adminInsights'), style: Theme.of(context).textTheme.headlineSmall)),
+              IconButton(onPressed: reload, icon: const Icon(Icons.refresh)),
+            ]),
+            const SizedBox(height: 8),
+            _countries(context, context.tr('insCountries'), (d['users_by_country'] as List?) ?? const []),
+            _countries(context, context.tr('insDevices'), (d['devices_by_country'] as List?) ?? const []),
+            // Services & quota
+            Card(child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.tr('insServices'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                if (services.isEmpty) Text(context.tr('insNoStatus')),
+                for (final s in services)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(s['ok'] == true ? Icons.check_circle : Icons.error,
+                      color: s['ok'] == true ? Colors.green : Colors.red),
+                    title: Text('${s['key']}'.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text([
+                      if ((s['detail'] ?? '').toString().isNotEmpty) '${s['detail']}',
+                      if (s['at'] != null) context.timeAgo(DateTime.parse('${s['at']}').toLocal()),
+                    ].join('\n')),
+                  ),
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.construction),
+                  title: Text(context.tr('insMaterials')),
+                  subtitle: Text(d['materials_at'] == null ? '—' : context.timeAgo(DateTime.parse('${d['materials_at']}').toLocal())),
+                ),
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.notifications_active_outlined),
+                  title: Text(context.tr('insPushUsers')),
+                  trailing: Text('${d['push_devices'] ?? 0}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ]),
+            )),
+            const _SearchBalance(),
+            const SizedBox(height: 12),
+            // Errors
+            Card(child: ListTile(
+              leading: const Icon(Icons.bug_report_outlined, color: Colors.orange),
+              title: Text(context.tr('insErrors')),
+              subtitle: Text(context.tr('insErrorsHint')),
+              trailing: Text('${d['errors_24h'] ?? 0}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            )),
+            // Calls
+            Card(child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.tr('insCalls'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                Row(children: [
+                  stat('insCallsTotal', calls['total']),
+                  stat('insCallsAnswered', calls['answered']),
+                  stat('insCallsConnected', calls['connected']),
+                  stat('insCallsMissed', calls['missed']),
+                  stat('insCallsDeclined', calls['declined']),
+                  stat('insMinutes', calls['minutes']),
+                ]),
+                const Divider(height: 24),
+                Text(context.tr('insRecentCalls'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                if (recent.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(context.tr('insNoCalls'))),
+                for (final c in recent)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      c['connected'] == true ? Icons.call : c['status'] == 'missed' ? Icons.call_missed : Icons.call_end,
+                      color: c['connected'] == true ? Colors.green : c['status'] == 'missed' ? Colors.red : null),
+                    title: Text('${c['caller'] ?? '?'}  →  ${c['callee'] ?? '?'}'),
+                    subtitle: Text([
+                      '${c['status']}',
+                      if (c['secs'] != null) '${(c['secs'] as num) ~/ 60}:${((c['secs'] as num) % 60).toInt().toString().padLeft(2, '0')}',
+                      if (c['listing'] != null) '${c['listing']}',
+                      if (c['at'] != null) context.timeAgo(DateTime.parse('${c['at']}').toLocal()),
+                    ].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+              ]),
+            )),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 

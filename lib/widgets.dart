@@ -80,8 +80,11 @@ class NetImage extends StatelessWidget {
       // Prefer decoded Flutter images, but allow a browser image for stores without CORS.
       // Never hide the browser image while waiting for a Flutter frame: HTML images may
       // not deliver that frame callback, leaving an otherwise valid picture invisible.
+      // Other sites' pictures load as a browser <img> (allowed by the page's security policy,
+      // which only lets the app fetch from its own servers).
+      final own = uri.host.endsWith('.supabase.co') || uri.host.endsWith('qetaatak.com') || uri.host.endsWith('web.app');
       return IgnorePointer(child: Image.network(value, fit: fit,
-        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+        webHtmlElementStrategy: own ? WebHtmlElementStrategy.fallback : WebHtmlElementStrategy.prefer,
         errorBuilder: (_, __, ___) => missing,
       ));
     }
