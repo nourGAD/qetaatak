@@ -47,9 +47,17 @@ async function priceSnippets(serperKey: string): Promise<string[]> {
 }
 
 async function askGemini(key: string, prompt: string, grounded: boolean): Promise<{ status: string; text: string }> {
+  try {
+    return await askGeminiOnce(key, prompt, grounded);
+  } catch (e) {
+    return { status: String(e).slice(0, 80), text: "" };
+  }
+}
+
+async function askGeminiOnce(key: string, prompt: string, grounded: boolean): Promise<{ status: string; text: string }> {
   const model = await geminiModel(key);
   const res = await fetchRetry(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
-    signal: AbortSignal.timeout(55000),
+    signal: AbortSignal.timeout(40000),
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -72,6 +80,11 @@ export async function refreshMaterials(supabase: Db) {
 Use null for "price" when the text has no recent price for an item. Never invent numbers.`;
   const serperKey = Deno.env.get("SERPER_API_KEY") ?? "";
   const snippets = serperKey ? await priceSnippets(serperKey) : [];
+  // First read the numbers straight from the news text (fast, no AI); the AI only fills a thin result.
+  const quick = readFromSnippets(snippets);
+  if (quick.items.length >= 4) {
+    return { materials: await save(supabase, quick), snippets: snippets.length, via: "snippets" };
+  }
   let ask = snippets.length
     ? await askGemini(key, `These are today's Egyptian news and price-site snippets about building materials prices:
 ${snippets.join("\n")}
