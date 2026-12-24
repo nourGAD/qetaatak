@@ -12,6 +12,7 @@ import 'calls.dart';
 import 'firebase_config.dart';
 import 'games/games_screen.dart';
 import 'repo.dart';
+import 'update.dart';
 import 'screens/admin_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/category_screen.dart';
@@ -257,6 +258,8 @@ class Push {
       case 'seller':
         final sid = '${data['seller_id'] ?? ''}';
         if (sid.isNotEmpty) nav.push(MaterialPageRoute(builder: (_) => SellerScreen(sellerId: sid)));
+      case 'update':
+        await AppUpdate.openStore();
       case 'post':
         final id = int.tryParse('${data['post_id']}');
         if (id != null) nav.push(MaterialPageRoute(builder: (_) => PostScreen(postId: id)));

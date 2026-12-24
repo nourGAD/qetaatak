@@ -757,6 +757,19 @@ async function featureAnnounce(b: Record<string, unknown>) {
   return { sent, users: users.length };
 }
 
+/** "New update on Google Play": everyone, in their language; tapping opens the store page. */
+async function updateAnnounce(b: Record<string, unknown>) {
+  const { data: devices } = await supabase.from("device_tokens").select("user_id").limit(5000);
+  const users = [...new Set((devices ?? []).map((d) => d.user_id as string))];
+  let sent = 0;
+  for (const u of users) {
+    const en = (await localeOf(u)) === "en";
+    sent += await sendPush(u, String(en ? b.title_en : b.title_ar ?? "").slice(0, 90),
+      String(en ? b.body_en : b.body_ar ?? "").slice(0, 160), { type: "update", group: `update:${b.build ?? ""}` });
+  }
+  return { sent, users: users.length };
+}
+
 /** Incoming voice call: a data-only, high-priority push so the phone rings (CallKit screen) even when the app is closed. */
 async function pushCall(b: Record<string, unknown>) {
   const userId = String(b.user_id ?? ""), callId = String(b.call_id ?? "");
@@ -1319,6 +1332,9 @@ Deno.serve(async (req) => {
         break;
       case "december_update_email":
         result = await decemberUpdateEmail(Number(body.limit ?? 280));
+        break;
+      case "update_announce":
+        result = await updateAnnounce(body);
         break;
       case "broadcast":
         result = await broadcast(String(body.title ?? ""), String(body.body ?? ""),
