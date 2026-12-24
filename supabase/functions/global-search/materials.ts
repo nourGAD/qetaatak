@@ -20,57 +20,113 @@ export const MATERIALS: { key: string; ar: string; en: string; unit: string; min
   { key: "bricks_red", ar: "طوب أحمر", en: "Red bricks", unit: "thousand", min: 500, max: 10000 },
 ];
 
-export async function refreshMaterials(supabase: Db) {
-  const key = Deno.env.get("GEMINI_API_KEY");
-  if (!key) return { materials: "no gemini key" };
-  const list = MATERIALS.map((m) => `- ${m.key}: ${m.ar} (EGP per ${m.unit === "ton" ? "ton" : "1000 bricks"})`).join("\n");
-  const prompt = `Use Google Search to find TODAY's published prices in Egypt for these building materials.
-Prices are in Egyptian pounds. Steel and cement are per ton delivered to the market (factory/dealer price), bricks per 1000.
-${list}
-Answer with ONLY a JSON object, no other text:
-{"date":"YYYY-MM-DD of the prices","items":[{"key":"steel_ezz","price":12345,"source":"website name"}]}
-Use null for "price" when you can't find a recent price (from the last 7 days). Never guess.`;
+/** Today's snippets from news and price sites (Serper), so Gemini reads real published numbers. */
+async function priceSnippets(serperKey: string): Promise<string[]> {
+  const queries = ["أسعار الحديد اليوم في مصر", "سعر طن حديد عز اليوم", "أسعار الأسمنت اليوم في مصر", "سعر الطوب الأحمر اليوم"];
+  const out: string[] = [];
+  for (const q of queries) {
+    for (const kind of ["news", "search"]) {
+      try {
+        const r = await fetchRetry(`https://google.serper.dev/${kind}`, {
+          method: "POST",
+          signal: AbortSignal.timeout(12000),
+          headers: { "X-API-KEY": serperKey, "content-type": "application/json" },
+          body: JSON.stringify({ q, gl: "eg", hl: "ar", num: 10, ...(kind === "news" ? { tbs: "qdr:w" } : {}) }),
+        });
+        if (!r.ok) continue;
+        const j = await r.json();
+        for (const it of [...(j.news ?? []), ...(j.organic ?? [])]) {
+          const t = `${it.date ?? ""} | ${it.source ?? it.link ?? ""} | ${it.title ?? ""} — ${it.snippet ?? ""}`;
+          if (/\d/.test(t)) out.push(t.slice(0, 400));
+        }
+      } catch { /* next */ }
+    }
+  }
+  return [...new Set(out)].slice(0, 60);
+}
+
+async function askGemini(key: string, prompt: string, grounded: boolean): Promise<{ status: string; text: string }> {
   const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
   const res = await fetchRetry(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(55000),
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0 } }),
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      ...(grounded ? { tools: [{ google_search: {} }] } : {}),
+      generationConfig: grounded ? { temperature: 0 } : { temperature: 0, responseMimeType: "application/json" },
+    }),
   });
-  if (!res.ok) return { materials: `gemini ${res.status}` };
+  if (!res.ok) return { status: `gemini ${res.status}: ${(await res.text()).slice(0, 160)}`, text: "" };
   const out = await res.json();
-  const text: string = out?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) return { materials: "no json" };
-  let data: { date?: string; items?: { key?: string; price?: number | null; source?: string }[] };
-  try {
-    data = JSON.parse(m[0]);
-  } catch {
-    return { materials: "bad json" };
+  return { status: "ok", text: out?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "" };
+}
+
+export async function refreshMaterials(supabase: Db) {
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) return { materials: 0, why: "no gemini key" };
+  const list = MATERIALS.map((m) => `- ${m.key}: ${m.ar} (EGP per ${m.unit === "ton" ? "ton" : "1000 bricks"})`).join("\n");
+  const shape = `Answer with ONLY a JSON object:
+{"date":"YYYY-MM-DD","items":[{"key":"steel_ezz","price":12345,"source":"site name"}]}
+Use null for "price" when the text has no recent price for an item. Never invent numbers.`;
+  const serperKey = Deno.env.get("SERPER_API_KEY") ?? "";
+  const snippets = serperKey ? await priceSnippets(serperKey) : [];
+  let ask = snippets.length
+    ? await askGemini(key, `These are today's Egyptian news and price-site snippets about building materials prices:
+${snippets.join("\n")}
+
+From these snippets only, give the latest price in Egyptian pounds for each item (steel and cement per ton, bricks per 1000).
+If a snippet gives a range, use the middle. Items:
+${list}
+${shape}`, false)
+    : { status: "no snippets", text: "" };
+  let data = parse(ask.text);
+  if (!data?.items?.some((i) => Number(i.price) > 0)) {
+    // Fallback: let Gemini search Google itself.
+    ask = await askGemini(key, `Use Google Search to find this week's published prices in Egypt (EGP) for:
+${list}
+${shape}`, true);
+    data = parse(ask.text) ?? data;
   }
+  const saved = await save(supabase, data);
+  return { materials: saved, snippets: snippets.length, gemini: ask.status };
+}
+
+function parse(text: string): { date?: string; items?: { key?: string; price?: number | null; source?: string }[] } | null {
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    return JSON.parse(m[0]);
+  } catch {
+    return null;
+  }
+}
+
+async function save(supabase: Db, data: { date?: string; items?: { key?: string; price?: number | null; source?: string }[] } | null) {
+  if (!data?.items) return 0;
   const now = new Date().toISOString();
   const { data: old } = await supabase.from("material_prices").select("key, price, manual_until");
   const prev = new Map<string, { price: number | null; manual_until: string | null }>(
     (old ?? []).map((r: Record<string, unknown>) => [String(r.key), { price: r.price as number | null, manual_until: r.manual_until as string | null }]),
   );
   let saved = 0;
-  for (const it of data.items ?? []) {
+  for (const it of data.items) {
     const def = MATERIALS.find((x) => x.key === it.key);
     const price = Number(it.price);
     if (!def || !Number.isFinite(price) || price < def.min || price > def.max) continue;
     const p = prev.get(def.key);
     // A price the admin typed in wins for 2 days.
     if (p?.manual_until && new Date(p.manual_until).getTime() > Date.now()) continue;
-    const row = {
+    const row: Record<string, unknown> = {
       key: def.key, name_ar: def.ar, name_en: def.en, unit: def.unit, country: "EG",
       price: Math.round(price),
-      prev_price: p?.price != null && Math.round(price) !== Number(p.price) ? p.price : undefined,
       source: String(it.source ?? "").slice(0, 60) || null,
       price_date: /^\d{4}-\d{2}-\d{2}$/.test(String(data.date ?? "")) ? data.date : null,
       updated_at: now,
     };
+    if (p?.price != null && Math.round(price) !== Number(p.price)) row.prev_price = p.price;
     const { error } = await supabase.from("material_prices").upsert(row, { onConflict: "key" });
     if (!error) saved++;
   }
-  return { materials: saved };
+  return saved;
 }

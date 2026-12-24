@@ -301,6 +301,13 @@ class _NewsHomeCardState extends State<NewsHomeCard> {
       final usd = FxCard.pair(r[2], 'USD', cur);
       if (usd != null) gold['usd'] = usd.$1;
     }
+    // Egypt: today's Ezz steel price per ton.
+    if (gold != null && cc == 'EG') {
+      try {
+        final steel = await db.from('material_prices').select('price').eq('key', 'steel_ezz').maybeSingle();
+        if (steel?['price'] != null) gold['steel'] = steel!['price'];
+      } catch (_) {}
+    }
     return (gold, r[1].firstOrNull);
   }();
 
@@ -331,6 +338,9 @@ class _NewsHomeCardState extends State<NewsHomeCard> {
                     if (gold?['usd'] != null)
                       Text('💵 ${context.tr('fxDollar')}: ${(gold!['usd'] as double).toStringAsFixed(2)} ${context.tr('cur_${gold['currency']}')}',
                           style: const TextStyle(color: Color(0xFF2B8A3E), fontWeight: FontWeight.w800)),
+                    if (gold?['steel'] != null)
+                      Text('🏗️ ${context.tr('steelEzzTon')}: ${fmt.format((gold!['steel'] as num).round())} ${context.tr('currency')}',
+                          style: const TextStyle(color: Color(0xFF495057), fontWeight: FontWeight.w800)),
                     Text(top == null ? context.tr('newsHomeSub') : '${top['title']}',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: scheme.onSurfaceVariant)),
                   ]),

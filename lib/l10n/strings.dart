@@ -1903,6 +1903,7 @@ const Map<String, Map<String, String>> _strings = {
   'calcCementKg': {'ar': 'أسمنت لكل متر مسطح', 'en': 'Cement per m² of floor'},
   'calcBricksM2': {'ar': 'طوب لكل متر مسطح', 'en': 'Bricks per m² of floor'},
   'calcNote': {'ar': 'حساب تقريبي للعضم والمباني بس (حديد وأسمنت وطوب) بالأسعار المنشورة النهارده، من غير الرمل والزلط والمصنعية والتشطيب. الكميات الحقيقية بتختلف حسب التصميم والتربة — راجع مهندس إنشائي قبل الشراء.', 'en': 'A rough estimate for the skeleton and walls only (steel, cement, bricks) at today\'s published prices, without sand, gravel, labour or finishing. Real quantities depend on the design and soil — check with a structural engineer before buying.'},
+  'steelEzzTon': {'ar': 'طن حديد عز', 'en': 'Ezz steel (ton)'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

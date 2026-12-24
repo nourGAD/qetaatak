@@ -1411,7 +1411,18 @@ async function handle(req: Request): Promise<Response> {
         return Response.json({ refreshed: false }, { headers: cors });
       }
       await supabase.from("external_search_cache").upsert({ query: key, fetched_at: new Date().toISOString(), results: 0 });
-      return Response.json({ refreshed: true, ...(await refreshMaterials(supabase).catch((e) => ({ materials: String(e).slice(0, 80) }))) }, { headers: cors });
+      const r = await refreshMaterials(supabase).catch((e) => ({ materials: 0, why: String(e).slice(0, 120) }));
+      // Nothing found: let the next pull try again instead of waiting 6 hours.
+      if (!r.materials) await supabase.from("external_search_cache").delete().eq("query", key);
+      return Response.json({ refreshed: true, ...r }, { headers: cors });
+    }
+    // Same, called from the database (first fill / admin), protected by the internal secret.
+    if (body.kind === "materials_auto") {
+      const secret = Deno.env.get("NOTIFY_SECRET") ?? "";
+      if (!secret || req.headers.get("x-notify-secret") !== secret) {
+        return Response.json({ error: "forbidden" }, { status: 403, headers: cors });
+      }
+      return Response.json(await refreshMaterials(supabase).catch((e) => ({ materials: 0, why: String(e).slice(0, 120) })), { headers: cors });
     }
     if (body.kind === "news_pull" || body.kind === "deals_pull" || body.kind === "jobs_pull") {
       const cool = { news_pull: 20, deals_pull: 180, jobs_pull: 720 }[body.kind as string] as number; // minutes
