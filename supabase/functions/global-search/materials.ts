@@ -1,5 +1,6 @@
 // Building materials prices in Egypt (steel, cement, bricks): Gemini with Google Search reads today's
 // published prices; values outside sane ranges are dropped and the admin can correct any price in the app.
+import { geminiModel } from "../_shared/gemini.ts";
 import { fetchRetry } from "../_shared/http.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -46,7 +47,7 @@ async function priceSnippets(serperKey: string): Promise<string[]> {
 }
 
 async function askGemini(key: string, prompt: string, grounded: boolean): Promise<{ status: string; text: string }> {
-  const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
+  const model = await geminiModel(key);
   const res = await fetchRetry(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
     signal: AbortSignal.timeout(55000),
     method: "POST",

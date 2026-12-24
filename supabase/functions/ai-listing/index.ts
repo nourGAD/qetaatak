@@ -2,6 +2,7 @@
 // The app sends one photo; Gemini suggests a title, category, condition, description and a price range.
 // Needs the function secret GEMINI_API_KEY (free key from https://aistudio.google.com/apikey).
 // Optional: GEMINI_MODEL (default gemini-2.5-flash), AI_DAILY_LIMIT (default 15 per user per day).
+import { geminiModel } from "../_shared/gemini.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withCors } from "../_shared/cors.ts";
 import { fetchRetry } from "../_shared/http.ts";
@@ -52,7 +53,7 @@ ${leaves.join("\n")}
 - "price_low" and "price_high": a realistic price range in Egyptian pounds (EGP) for this item in its condition in Egypt today, as integers. Use null if you can't tell.
 If the photo shows no sellable item, return {"error":"no_item"}.`;
 
-    const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
+    const model = await geminiModel(key);
     const res = await fetchRetry(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
       signal: AbortSignal.timeout(45000),
       method: "POST",
