@@ -171,7 +171,31 @@ class Calls {
     } else {
       try {
         await _showCallkit(id, name, avatar);
-        logs.add(log(id, 'callkit_shown'));
+        // Android can suppress the full-screen call UI without throwing (for example when
+        // full-screen notifications are not allowed). Confirm the system registered the call
+        // before reporting it as shown; otherwise log the miss and use our ringing screen
+        // when this isolate still has a navigator.
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        var registered = false;
+        var verified = false;
+        try {
+          final calls = await FlutterCallkitIncoming.activeCalls();
+          verified = calls is List;
+          if (calls is List) {
+            registered = calls.any((c) => c is Map && '${c['id'] ?? ''}' == id);
+          }
+        } catch (_) {}
+        if (registered) {
+          logs.add(log(id, 'callkit_shown'));
+        } else if (verified) {
+          logs.add(log(id, 'callkit_not_shown', info));
+          if (navigatorKey.currentState != null) {
+            _openIncoming(id, name, avatar.isEmpty ? null : avatar);
+            logs.add(log(id, 'inapp_shown', 'fallback_not_shown'));
+          }
+        } else {
+          logs.add(log(id, 'callkit_shown_unverified', info));
+        }
       } catch (e) {
         logs.add(log(id, 'callkit_failed', '$e'));
         if (navigatorKey.currentState != null) {
@@ -247,7 +271,9 @@ class Calls {
 class CallReady {
   CallReady._();
   static const _ch = MethodChannel('qetaatak/native');
-  static const _key = 'call_ready_asked';
+  // v2: ask once again after the full-screen permission step was added, even if the older
+  // readiness sheet was shown within the last week.
+  static const _key = 'call_ready_asked_v2';
   static const _oems = ['xiaomi', 'redmi', 'poco', 'oppo', 'realme', 'oneplus', 'vivo', 'iqoo', 'huawei', 'honor', 'asus', 'infinix', 'tecno', 'itel'];
 
   static Future<void> check(BuildContext context, {bool force = false}) async {
