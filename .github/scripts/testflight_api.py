@@ -361,6 +361,38 @@ def main():
         if status not in (200, 201):
             print(json.dumps(created, ensure_ascii=False, indent=2)[:3000])
 
+    # Beta App Review also needs contact/review information.
+    status, detail = request("GET", f"/apps/{app_id}/betaAppReviewDetail")
+    print("BETA_REVIEW_DETAIL_GET", status)
+    print(json.dumps(detail, ensure_ascii=False, indent=2)[:3000])
+    detail_id = detail.get("data", {}).get("id", app_id) if status == 200 else app_id
+    status, patched = request(
+        "PATCH",
+        f"/betaAppReviewDetails/{detail_id}",
+        {
+            "data": {
+                "type": "betaAppReviewDetails",
+                "id": detail_id,
+                "attributes": {
+                    "contactFirstName": "Nour",
+                    "contactLastName": "Gad",
+                    "contactPhone": "+201111200148",
+                    "contactEmail": "nour0gad@gmail.com",
+                    "demoAccountRequired": False,
+                    "notes": (
+                        "Qetaatak can be browsed without an account. Sign-in is only needed "
+                        "for account features such as chat and in-app voice calls. "
+                        "This beta is for testing offers, coupons, price comparison, search, "
+                        "and in-app voice calls before the App Store launch."
+                    ),
+                },
+            }
+        },
+    )
+    print("BETA_REVIEW_DETAIL_PATCH", status)
+    if status not in (200, 201, 204):
+        print(json.dumps(patched, ensure_ascii=False, indent=2)[:3000])
+
     # External testing needs Beta App Review for the first build. Submit if Apple allows;
     # report the exact API result instead of pretending the invite is usable before review.
     status, review = request(
