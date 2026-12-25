@@ -269,6 +269,98 @@ def main():
         )
         print("TESTER_GROUP_ATTACH_STATUS", status, tester["id"], tester["attributes"])
 
+    # External testing requires a Beta App Description. Create Arabic and English
+    # localizations if they do not exist yet.
+    status, locs = request(
+        "GET",
+        "/betaAppLocalizations"
+        + q(
+            {
+                "filter[app]": app_id,
+                "limit": 50,
+                "fields[betaAppLocalizations]": "locale,description,feedbackEmail,marketingUrl,privacyPolicyUrl",
+            }
+        ),
+    )
+    existing_locales = {
+        row["attributes"].get("locale") for row in locs.get("data", [])
+    } if status == 200 else set()
+    descriptions = {
+        "ar-SA": (
+            "نسخة تجريبية من تطبيق قطعتك لاختبار العروض والكوبونات ومقارنة الأسعار "
+            "والمكالمات الصوتية داخل التطبيق قبل الإطلاق على App Store."
+        ),
+        "en-US": (
+            "A beta version of Qetaatak for testing offers, coupons, price comparison, "
+            "and in-app voice calls before the App Store launch."
+        ),
+    }
+    for locale, description in descriptions.items():
+        if locale in existing_locales:
+            print("BETA_APP_LOCALIZATION_EXISTS", locale)
+            continue
+        status, created = request(
+            "POST",
+            "/betaAppLocalizations",
+            {
+                "data": {
+                    "type": "betaAppLocalizations",
+                    "attributes": {
+                        "locale": locale,
+                        "description": description,
+                        "feedbackEmail": "nour0gad@gmail.com",
+                        "marketingUrl": "https://qetaatak.com",
+                    },
+                    "relationships": {
+                        "app": {"data": {"type": "apps", "id": app_id}}
+                    },
+                }
+            },
+        )
+        print("BETA_APP_LOCALIZATION_CREATE", locale, status)
+        if status not in (200, 201):
+            print(json.dumps(created, ensure_ascii=False, indent=2)[:3000])
+
+    # Add "What to test" for this build.
+    status, build_locs = request(
+        "GET",
+        "/betaBuildLocalizations"
+        + q(
+            {
+                "filter[build]": build["id"],
+                "limit": 50,
+                "fields[betaBuildLocalizations]": "locale,whatsNew",
+            }
+        ),
+    )
+    existing_build_locales = {
+        row["attributes"].get("locale") for row in build_locs.get("data", [])
+    } if status == 200 else set()
+    whats_new = {
+        "ar-SA": "جرّب تسجيل الدخول، تصفح العروض، البحث، والمكالمات الصوتية داخل التطبيق.",
+        "en-US": "Test sign-in, browsing offers, search, and in-app voice calls.",
+    }
+    for locale, text in whats_new.items():
+        if locale in existing_build_locales:
+            print("BETA_BUILD_LOCALIZATION_EXISTS", locale)
+            continue
+        status, created = request(
+            "POST",
+            "/betaBuildLocalizations",
+            {
+                "data": {
+                    "type": "betaBuildLocalizations",
+                    "attributes": {"locale": locale, "whatsNew": text},
+                    "relationships": {
+                        "build": {"data": {"type": "builds", "id": build["id"]}}
+                    },
+                }
+            },
+        )
+        print("BETA_BUILD_LOCALIZATION_CREATE", locale, status)
+        if status not in (200, 201):
+            print(json.dumps(created, ensure_ascii=False, indent=2)[:3000])
+
     # External testing needs Beta App Review for the first build. Submit if Apple allows;
     # report the exact API result instead of pretending the invite is usable before review.
     status, review = request(
