@@ -94,13 +94,16 @@ jobs:
           set -eo pipefail
           KEY=$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8
           printf '%s\n' "$ASC_KEY_P8" > $KEY
+          # The archive is built unsigned; the export step signs it with Apple's cloud-managed
+          # distribution certificate (the API key's Admin role allows that), so no certificate
+          # files or profiles need to live in GitHub.
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           BUILD=${{ github.run_number }}
           flutter build ios --release --config-only --no-codesign --build-number=$BUILD
           cd ios
           xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/Runner.xcarchive \
-            DEVELOPMENT_TEAM=$APPLE_TEAM_ID CODE_SIGN_STYLE=Automatic "${AUTH[@]}" archive > $RUNNER_TEMP/archive.log 2>&1 \
+            DEVELOPMENT_TEAM=$APPLE_TEAM_ID CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive > $RUNNER_TEMP/archive.log 2>&1 \
             || { grep -E "error:|error -|Error Domain|requires a provisioning|No profiles|No Account" $RUNNER_TEMP/archive.log | sort -u | head -60; tail -30 $RUNNER_TEMP/archive.log; exit 1; }
           cat > $RUNNER_TEMP/export.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
