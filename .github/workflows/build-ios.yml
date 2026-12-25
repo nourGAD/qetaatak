@@ -42,8 +42,12 @@ jobs:
           channel: stable
           cache: true
 
+      # CocoaPods instead of Swift packages: with Swift packages Google's ad SDK is embedded as a
+      # separately signed framework that the cloud-signed export rejects ("Invalid Signature").
       - name: Create iOS scaffolding
-        run: flutter create . --org com.qetaatak --project-name qetaatak --platforms ios
+        run: |
+          flutter config --no-enable-swift-package-manager
+          flutter create . --org com.qetaatak --project-name qetaatak --platforms ios
 
       - name: Bundle ID, iOS version, app name, permissions
         run: |
