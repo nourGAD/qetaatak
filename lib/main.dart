@@ -1,3 +1,4 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +26,12 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Calls must ring while the app is closed: register the push handler first thing.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      FirebaseMessaging.onBackgroundMessage(callBackgroundHandler);
+    } catch (_) {}
+  }
   if (!kIsWeb) {
     // Draw edge to edge (Android 15+ does it anyway): the app paints behind clear system bars,
     // Scaffold / AppBar / SafeArea keep content clear of them.

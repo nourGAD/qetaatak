@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -8,9 +9,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:http/http.dart' as http;
+import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'config.dart';
 import 'firebase_config.dart';
 import 'l10n/strings.dart';
 import 'push.dart';
@@ -34,7 +38,7 @@ Future<void> callBackgroundHandler(RemoteMessage m) async {
       );
     }
   } catch (_) {}
-  await Calls.showIncoming(m.data);
+  await Calls.ring(m.data, via: 'push_bg');
 }
 
 /// In-app voice calls: ringing (CallKit on Android, in-app screen on the web) and opening the call screen.
@@ -82,6 +86,14 @@ class Calls {
     }
     db.auth.onAuthStateChange.listen((_) => _listenWeb());
     _listenWeb();
+    // Receivers too: a little after start, check the phone can ring (notifications, lock-screen
+    // call screen, battery, autostart). Asked at most once a week.
+    if (_callkit) {
+      Future<void>.delayed(const Duration(seconds: 8), () {
+        final ctx = navigatorKey.currentContext;
+        if (ctx != null && ctx.mounted && myId != null) CallReady.check(ctx);
+      });
+    }
   }
 
   /// Web (and any platform without CallKit): ring inside the app while it is open.
@@ -107,28 +119,77 @@ class Calls {
               name = who.displayName;
               avatar = who.avatarUrl;
             } catch (_) {}
-            if (_callkit) {
-              // App open on Android: ring with the phone's call screen (falls back to ours).
-              try {
-                await showIncoming({'call_id': '${r['id']}', 'name': name, 'avatar': avatar ?? ''});
-                return;
-              } catch (_) {}
-            }
-            _openIncoming('${r['id']}', name, avatar);
+            await ring({'call_id': '${r['id']}', 'name': name, 'avatar': avatar ?? ''}, via: 'realtime');
           },
         )
         .subscribe();
   }
 
-  /// Foreground push (Android): show the ringing screen too.
-  static Future<void> showIncoming(Map<String, dynamic> data) async {
+  /// Logs a step of the call on the server (admin → App monitor). Works in the background isolate too:
+  /// plain HTTP with the public key, no Supabase client needed.
+  static Future<void> log(String callId, String stage, [String? detail]) async {
+    if (callId.isEmpty) return;
+    try {
+      await http.post(
+        Uri.parse('${AppConfig.supabaseUrl}/rest/v1/rpc/call_log'),
+        headers: {'apikey': AppConfig.supabaseAnonKey, 'content-type': 'application/json'},
+        body: jsonEncode({'p_call': callId, 'p_stage': stage, 'p_detail': detail}),
+      ).timeout(const Duration(seconds: 8));
+    } catch (_) {}
+  }
+
+  static bool get _appOpen {
+    try {
+      return WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed && navigatorKey.currentState != null;
+    } catch (_) {
+      return false; // background isolate: no app on screen
+    }
+  }
+
+  /// An incoming call reached this phone (push, foreground push or realtime).
+  /// App open → our own ringing screen right away (sound + vibration). App closed / in background →
+  /// the phone's call screen (CallKit), and our screen if that fails while the app is alive.
+  static Future<void> ring(Map<String, dynamic> data, {required String via}) async {
     final id = '${data['call_id'] ?? ''}';
     if (id.isEmpty || id == activeCallId || !_shown.add(id)) return;
-    if (!_callkit) return;
+    final name = '${data['name'] ?? ''}';
     final avatar = '${data['avatar'] ?? ''}';
+    final open = _appOpen;
+    var info = '$via, ${open ? 'app open' : 'app closed'}';
+    if (_callkit) {
+      try {
+        final fsi = await FlutterCallkitIncoming.canUseFullScreenIntent();
+        if (fsi == false) info += ', full-screen not allowed';
+      } catch (_) {}
+    }
+    // Ring first, log in parallel (logging waits on the network); wait for the logs at the end so the
+    // background isolate doesn't stop before they are sent.
+    final logs = <Future<void>>[log(id, 'delivered', info)];
+    if (open || !_callkit) {
+      _openIncoming(id, name, avatar.isEmpty ? null : avatar);
+      logs.add(log(id, 'inapp_shown'));
+    } else {
+      try {
+        await _showCallkit(id, name, avatar);
+        logs.add(log(id, 'callkit_shown'));
+      } catch (e) {
+        logs.add(log(id, 'callkit_failed', '$e'));
+        if (navigatorKey.currentState != null) {
+          _openIncoming(id, name, avatar.isEmpty ? null : avatar);
+          logs.add(log(id, 'inapp_shown', 'fallback'));
+        }
+      }
+    }
+    await Future.wait(logs);
+  }
+
+  /// Kept for the foreground push handler.
+  static Future<void> showIncoming(Map<String, dynamic> data) => ring(data, via: 'push_fg');
+
+  static Future<void> _showCallkit(String id, String name, String avatar) async {
     await FlutterCallkitIncoming.showCallkitIncoming(CallKitParams(
       id: id,
-      nameCaller: '${data['name'] ?? ''}'.isEmpty ? 'قطعتك' : '${data['name']}',
+      nameCaller: name.isEmpty ? 'قطعتك' : name,
       appName: 'قطعتك',
       avatar: avatar.isEmpty ? null : avatar,
       handle: 'مكالمة صوتية من قطعتك',
@@ -144,6 +205,8 @@ class Calls {
         backgroundColor: '#E8590C',
         actionColor: '#2B8A3E',
         incomingCallNotificationChannelName: 'مكالمات قطعتك',
+        isShowFullLockedScreen: true,
+        isImportant: true,
       ),
     ));
   }
@@ -198,7 +261,12 @@ class CallReady {
       final maker = (await _ch.invokeMethod<String>('maker') ?? '').toLowerCase();
       final oem = _oems.any(maker.contains);
       final notif = (await FirebaseMessaging.instance.getNotificationSettings()).authorizationStatus == AuthorizationStatus.authorized;
-      if (battery && notif && (!oem || last != 0)) return;
+      // Android 14+: the call screen over the lock screen needs "full-screen notifications" allowed.
+      var fullScreen = true;
+      try {
+        fullScreen = (await FlutterCallkitIncoming.canUseFullScreenIntent()) != false;
+      } catch (_) {}
+      if (battery && notif && fullScreen && (!oem || last != 0)) return;
       await prefs.setInt(_key, now);
       if (!context.mounted) return;
       await showModalBottomSheet<void>(
@@ -219,6 +287,15 @@ class CallReady {
                   title: Text(ctx.tr('callReadyNotif')),
                   trailing: const Icon(Icons.chevron_left),
                   onTap: () => FirebaseMessaging.instance.requestPermission(),
+                ),
+              if (!fullScreen)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.phone_in_talk, color: Color(0xFFE8590C)),
+                  title: Text(ctx.tr('callReadyFullScreen')),
+                  subtitle: Text(ctx.tr('callReadyFullScreenHint')),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => FlutterCallkitIncoming.requestFullIntentPermission().catchError((_) => null),
                 ),
               if (!battery)
                 ListTile(
@@ -275,6 +352,8 @@ class _CallScreenState extends State<CallScreen> {
   bool _remoteSet = false, _muted = false, _speaker = false, _closing = false, _rendererReady = false;
   final _renderer = RTCVideoRenderer();
   MediaStream? _remote;
+  AudioPlayer? _ringer;
+  Timer? _buzz;
   int _seconds = 0;
 
   bool get _incoming => widget.calleeId == null;
@@ -292,7 +371,11 @@ class _CallScreenState extends State<CallScreen> {
     if (_incoming) {
       setState(() => _st = _St.ringingIn);
       _watch();
-      if (widget.autoAnswer) _answer();
+      if (widget.autoAnswer) {
+        _answer();
+      } else {
+        _startRinging();
+      }
     } else {
       _call();
     }
@@ -400,9 +483,39 @@ class _CallScreenState extends State<CallScreen> {
     }
   }
 
+  /// Our own ringing (app open): ringtone on loop + vibration every second, until answered / ended.
+  void _startRinging() {
+    if (kIsWeb) return;
+    try {
+      final p = AudioPlayer();
+      _ringer = p;
+      p.setAsset('assets/sounds/ring.wav').then((_) async {
+        await p.setLoopMode(LoopMode.one);
+        if (_st == _St.ringingIn && mounted) await p.play();
+      }).catchError((_) {});
+    } catch (_) {}
+    HapticFeedback.vibrate();
+    _buzz = Timer.periodic(const Duration(milliseconds: 1200), (_) {
+      if (_st != _St.ringingIn) {
+        _stopRinging();
+        return;
+      }
+      HapticFeedback.vibrate();
+    });
+  }
+
+  void _stopRinging() {
+    _buzz?.cancel();
+    _buzz = null;
+    final p = _ringer;
+    _ringer = null;
+    if (p != null) p.stop().whenComplete(p.dispose).catchError((_) {});
+  }
+
   Future<void> _answer() async {
     final id = _id;
     if (id == null || _st != _St.ringingIn) return;
+    _stopRinging();
     setState(() => _st = _St.connecting);
     await Calls.endRinging(id);
     try {
@@ -529,6 +642,7 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   void _cleanup() {
+    _stopRinging();
     _poll?.cancel();
     _ringTimeout?.cancel();
     _clock?.cancel();

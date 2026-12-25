@@ -775,11 +775,20 @@ async function pushCall(b: Record<string, unknown>) {
   const userId = String(b.user_id ?? ""), callId = String(b.call_id ?? "");
   const sa = serviceAccount();
   if (!sa || !userId || !callId) return { sent: 0 };
+  const log = (stage: string, detail: string) =>
+    supabase.from("call_events").insert({ call_id: callId, stage, detail: detail.slice(0, 300) }).then(() => {}, () => {});
   const { data: devices } = await supabase.from("device_tokens").select("token").eq("user_id", userId);
-  if (!devices?.length) return { sent: 0 };
+  if (!devices?.length) {
+    await log("push_failed", "no push token: the callee never opened the Android app with notifications");
+    return { sent: 0 };
+  }
   const access = await fcmAccessToken(sa);
-  if (!access) return { sent: 0 };
+  if (!access) {
+    await log("push_failed", "FCM access token");
+    return { sent: 0 };
+  }
   let sent = 0;
+  const errors: string[] = [];
   for (const d of devices) {
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
       method: "POST",
@@ -790,9 +799,11 @@ async function pushCall(b: Record<string, unknown>) {
         data: { type: "call", call_id: callId, name: String(b.name ?? "").slice(0, 60), avatar: String(b.avatar ?? "") },
         android: { priority: "high", ttl: "40s" },
       } }),
-    }).catch(() => null);
+    }).catch((e) => { errors.push(String(e).slice(0, 80)); return null; });
     if (res?.ok) sent++;
+    else if (res) errors.push(`${res.status} ${(await res.text()).match(/"status"\s*:\s*"([A-Z_]+)/)?.[1] ?? ""}`.trim());
   }
+  await log(sent > 0 ? "push_sent" : "push_failed", `${sent}/${devices.length} devices${errors.length ? "; " + errors.join(", ") : ""}`);
   return { sent };
 }
 

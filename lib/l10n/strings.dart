@@ -1922,6 +1922,10 @@ const Map<String, Map<String, String>> _strings = {
   'insErrorsHint': {'ar': 'التفاصيل في تبويب الأمان ← أعطال التطبيق', 'en': 'Details: Security tab → App errors'},
   'insPushUsers': {'ar': 'مستخدمين عندهم إشعارات', 'en': 'Users with push'},
   'insMaterials': {'ar': 'آخر تحديث لأسعار الحديد', 'en': 'Steel prices last updated'},
+  'insDelivered': {'ar': 'وصلت للموبايل', 'en': 'Reached phone'},
+  'insNotDelivered': {'ar': 'موصلتش للموبايل', 'en': 'Did not reach phone'},
+  'callReadyFullScreen': {'ar': 'اسمح بشاشة المكالمة على القفل', 'en': 'Allow the call screen on the lock screen'},
+  'callReadyFullScreenHint': {'ar': 'علشان المكالمة ترن وتظهر حتى والموبايل مقفول', 'en': 'So calls ring and show even when the phone is locked'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},
