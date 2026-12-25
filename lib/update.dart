@@ -23,7 +23,8 @@ class AppUpdate {
   }
 
   static Future<void> check(BuildContext context) async {
-    if (kIsWeb || _shown) return;
+    // iPhone builds count separately from Android's (min_build / latest_build are Android numbers).
+    if (kIsWeb || _shown || defaultTargetPlatform == TargetPlatform.iOS) return;
     try {
       final b = await currentBuild();
       if (b <= 1) return; // local/debug builds

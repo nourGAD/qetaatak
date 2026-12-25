@@ -1,0 +1,119 @@
+name: Build iOS
+
+# iPhone build. Manual only: Mac runners use GitHub minutes 10× faster than Linux ones.
+# Without the Apple secrets it only checks that the app compiles for iPhone (no signing).
+# With them it signs and uploads the build to App Store Connect → TestFlight.
+#
+# Secrets (GitHub → Settings → Secrets → Actions), the owner adds them himself:
+#   APPLE_TEAM_ID   Team ID (developer.apple.com → Membership)
+#   ASC_KEY_ID      App Store Connect API key ID (Users and Access → Integrations → App Store Connect API, role Admin)
+#   ASC_ISSUER_ID   Issuer ID shown on the same page
+#   ASC_KEY_P8      The whole text of the downloaded AuthKey_XXXX.p8 file
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: build-ios
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      BUNDLE_ID: com.Qetaatak
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create iOS scaffolding
+        run: flutter create . --org com.qetaatak --project-name qetaatak --platforms ios
+
+      - name: Bundle ID, iOS version, app name, permissions
+        run: |
+          set -e
+          P=ios/Runner.xcodeproj/project.pbxproj
+          sed -i '' -E "s/PRODUCT_BUNDLE_IDENTIFIER = com\.qetaatak\.qetaatak;/PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID;/" $P
+          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 14.0;/' $P
+          grep -m3 -n "PRODUCT_BUNDLE_IDENTIFIER" $P
+          # Podfile: iOS 14 for every plugin (WebRTC, Firebase need 13+).
+          if grep -q "^# platform :ios" ios/Podfile; then sed -i '' -E "s/^# platform :ios.*/platform :ios, '14.0'/" ios/Podfile; fi
+          grep -n "platform :ios" ios/Podfile || printf "platform :ios, '14.0'\n%s" "$(cat ios/Podfile)" > ios/Podfile
+          PL=ios/Runner/Info.plist
+          B=/usr/libexec/PlistBuddy
+          set_str() { $B -c "Delete :$1" $PL 2>/dev/null || true; $B -c "Add :$1 string $2" $PL; }
+          set_str CFBundleDisplayName "قطعتك"
+          set_str CFBundleName "Qetaatak"
+          set_str NSCameraUsageDescription "قطعتك بتستخدم الكاميرا علشان تصوّر المنتج اللي هتبيعه أو تبعت صورة في الشات."
+          set_str NSPhotoLibraryUsageDescription "قطعتك محتاج الصور علشان تضيفها لإعلانك أو تبعتها في الشات."
+          set_str NSPhotoLibraryAddUsageDescription "قطعتك بيحفظ الصور وكروت المشاركة في الصور عندك."
+          set_str NSMicrophoneUsageDescription "قطعتك بيستخدم الميكروفون للمكالمات الصوتية والرسايل الصوتية في الشات."
+          # AdMob's SDK needs an app ID to start; ads are off on iPhone for now, so Google's sample ID is used.
+          set_str GADApplicationIdentifier "ca-app-pub-3940256099942544~1458002511"
+          $B -c "Delete :ITSAppUsesNonExemptEncryption" $PL 2>/dev/null || true
+          $B -c "Add :ITSAppUsesNonExemptEncryption bool false" $PL
+          # Links the app opens (WhatsApp, phone, maps…) and the login callback com.qetaatak://login-callback
+          $B -c "Delete :LSApplicationQueriesSchemes" $PL 2>/dev/null || true
+          $B -c "Add :LSApplicationQueriesSchemes array" $PL
+          i=0; for s in https http tel sms mailto whatsapp itms-apps; do $B -c "Add :LSApplicationQueriesSchemes:$i string $s" $PL; i=$((i+1)); done
+          $B -c "Delete :CFBundleURLTypes" $PL 2>/dev/null || true
+          $B -c "Add :CFBundleURLTypes array" $PL
+          $B -c "Add :CFBundleURLTypes:0 dict" $PL
+          $B -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" $PL
+          $B -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string com.qetaatak" $PL
+          $B -c "Delete :CFBundleLocalizations" $PL 2>/dev/null || true
+          $B -c "Add :CFBundleLocalizations array" $PL
+          $B -c "Add :CFBundleLocalizations:0 string ar" $PL
+          $B -c "Add :CFBundleLocalizations:1 string en" $PL
+          plutil -lint $PL
+
+      - name: App icon
+        run: |
+          perl -0pi -e 's/^  ios: false/  ios: true\n  remove_alpha_ios: true/m' pubspec.yaml
+          grep -n "ios:\|remove_alpha_ios" pubspec.yaml
+          flutter pub get
+          dart run flutter_launcher_icons
+
+      - name: Compile check (no signing)
+        if: env.ASC_KEY_P8 == '' || env.APPLE_TEAM_ID == ''
+        run: |
+          flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+          echo "### iPhone build compiled ✅ (not signed: Apple secrets missing)" >> $GITHUB_STEP_SUMMARY
+
+      - name: Archive, sign and upload to App Store Connect
+        if: env.ASC_KEY_P8 != '' && env.APPLE_TEAM_ID != ''
+        run: |
+          set -eo pipefail
+          KEY=$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8
+          printf '%s\n' "$ASC_KEY_P8" > $KEY
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          BUILD=${{ github.run_number }}
+          flutter build ios --release --config-only --build-number=$BUILD
+          cd ios
+          xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/Runner.xcarchive \
+            DEVELOPMENT_TEAM=$APPLE_TEAM_ID CODE_SIGN_STYLE=Automatic "${AUTH[@]}" archive | tail -40
+          cat > $RUNNER_TEMP/export.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath $RUNNER_TEMP/Runner.xcarchive \
+            -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/export "${AUTH[@]}" | tail -40
+          rm -f $KEY
+          echo "### iPhone build $BUILD uploaded to App Store Connect ✅ — it shows in TestFlight after Apple processes it (10–30 min)" >> $GITHUB_STEP_SUMMARY

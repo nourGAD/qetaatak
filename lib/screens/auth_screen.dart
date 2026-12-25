@@ -174,8 +174,9 @@ class _AuthScreenState extends State<AuthScreen> {
               Text(context.tr(_signup ? 'signupSub' : 'loginToContinue'),
                   textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 16),
-              // The quickest way in: one tap with the phone's Google account (Android).
-              if (AppConfig.googleWebClientId.isNotEmpty) ...[
+              // The quickest way in: one tap with the phone's Google account (Android / web).
+              // Not on iPhone yet: Apple asks for "Sign in with Apple" next to any Google login.
+              if (AppConfig.googleWebClientId.isNotEmpty && (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS)) ...[
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   onPressed: _busy ? null : _google,
