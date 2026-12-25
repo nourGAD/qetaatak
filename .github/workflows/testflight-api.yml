@@ -1,0 +1,34 @@
+name: TestFlight API
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "check or invite"
+        required: true
+        default: "invite"
+        type: choice
+        options:
+          - check
+          - invite
+      tester_email:
+        description: "Tester email for invite"
+        required: true
+        default: "nour.gad.ericsson@gmail.com"
+        type: string
+
+jobs:
+  testflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BUNDLE_ID: com.Qetaatak
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      TF_ACTION: ${{ inputs.action }}
+      TESTER_EMAIL: ${{ inputs.tester_email }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check App Store Connect / invite tester
+        run: python3 .github/scripts/testflight_api.py
