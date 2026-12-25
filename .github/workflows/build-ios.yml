@@ -96,7 +96,7 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > $KEY
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           BUILD=${{ github.run_number }}
-          flutter build ios --release --config-only --build-number=$BUILD
+          flutter build ios --release --config-only --no-codesign --build-number=$BUILD
           cd ios
           xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/Runner.xcarchive \
