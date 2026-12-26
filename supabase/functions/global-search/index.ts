@@ -1106,8 +1106,12 @@ async function searchDeals(q: string, wantLive: boolean, force = false, country 
   // home carousel never leads with "illustration only" placeholders.
   // deno-lint-ignore no-explicit-any
   const rank = (rows: any[]) => {
-    const good = rows.filter((p) => p.image_url && !brokenMirror(p.image_url, existing));
-    const bad = rows.filter((p) => !p.image_url || brokenMirror(p.image_url, existing));
+    // Carrefour's CDN answers bots with an HTML stub, so an unmirrored
+    // mafrservices photo still renders as a placeholder in the browser.
+    const usable = (p: any) => p.image_url && !brokenMirror(p.image_url, existing) &&
+      !/cdn\.mafrservices\.com/.test(p.image_url);
+    const good = rows.filter(usable);
+    const bad = rows.filter((p) => !usable(p));
     return good.length >= 12 ? good : [...good, ...bad];
   };
   const ranked = rank(cleanOffers(uniqueLinks(list.filter(p => safeExternalUrl(p.product_url)))));
@@ -1366,7 +1370,10 @@ async function mirrorOne(src: string): Promise<boolean> {
   try {
     const r = await fetch(src, {
       signal: AbortSignal.timeout(6000),
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; QetaatakBot/1.0; +https://qetaatak.com)", "Accept": "image/*" },
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
+        "Accept": "image/avif,image/webp,image/*",
+      },
     });
     const type = (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
     if (!r.ok || !/^image\/(jpeg|png|webp|gif|avif)$/.test(type)) { await r.body?.cancel(); return false; }
