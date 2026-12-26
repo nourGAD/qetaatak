@@ -1926,6 +1926,15 @@ const Map<String, Map<String, String>> _strings = {
   'insNotDelivered': {'ar': 'موصلتش للموبايل', 'en': 'Did not reach phone'},
   'callReadyFullScreen': {'ar': 'اسمح بشاشة المكالمة على القفل', 'en': 'Allow the call screen on the lock screen'},
   'callReadyFullScreenHint': {'ar': 'علشان المكالمة ترن وتظهر حتى والموبايل مقفول', 'en': 'So calls ring and show even when the phone is locked'},
+  // Sahtein cross-promotion (calories + gym)
+  'sahteinCardTitle': {'ar': 'صحتين والجيم 💪', 'en': 'Sahtein & the gym 💪'},
+  'sahteinCardSub': {'ar': 'احسب سعرات أكلك وامشِ على تمرينك في تطبيق صحتين', 'en': 'Count your food calories and follow your workout in the Sahtein app'},
+  'sahteinCalories': {'ar': 'احسب سعرات أكلك', 'en': 'Count your calories'},
+  'sahteinWorkout': {'ar': 'تمرين النهارده', 'en': "Today's workout"},
+  'sahteinPlan': {'ar': 'خطتي الصحية', 'en': 'My health plan'},
+  'sahteinFoodBanner': {'ar': 'قبل ما تشتري، احسب سعرات أكلك في صحتين', 'en': 'Before you buy, count your food calories in Sahtein'},
+  'sahteinIosSoon': {'ar': 'صحتين على آيفون قريب إن شاء الله 💪', 'en': 'Sahtein for iPhone is coming soon 💪'},
+
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

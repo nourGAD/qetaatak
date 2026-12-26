@@ -5,6 +5,7 @@ import '../category_widgets.dart';
 import '../config.dart';
 import '../details.dart';
 import '../ride_apps.dart';
+import '../sahtein_link.dart';
 import '../l10n/strings.dart';
 import '../page_banners.dart';
 import '../models.dart';
@@ -39,6 +40,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
   bool get _isJobs => Repo.pathOf(widget.category.id).any((c) => c.nameEn == 'Jobs');
   bool get _isEducation => Repo.pathOf(widget.category.id).any((c) => c.nameEn == 'Education & Courses');
+  bool get _isFood => Repo.pathOf(widget.category.id).any((c) => const {
+        'Homemade Food', 'Supermarket Offers', 'Fruits & Vegetables', 'Meat, Dairy & Eggs',
+      }.contains(c.nameEn));
 
   @override
   void initState() {
@@ -169,6 +173,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
         child: CustomScrollView(controller: _scroll, slivers: [
           // Moving banners: this section's ads, then our promos.
           SliverToBoxAdapter(child: PageBanners(categoryId: c.id)),
+          if (_isFood)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: SahteinFoodBanner(),
+              ),
+            ),
           // Search inside this category
           SliverToBoxAdapter(
             child: Padding(

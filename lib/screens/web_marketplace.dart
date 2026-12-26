@@ -22,6 +22,7 @@ import 'development_services_screen.dart';
 import 'garage_screen.dart';
 import 'jobs_screen.dart';
 import '../growth.dart';
+import '../sahtein_link.dart';
 import 'community_screen.dart';
 import 'guide_screen.dart';
 import 'news_screen.dart';
@@ -661,6 +662,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           section(const NewsHomeCard()),
           section(const CommunityHomeCard()),
           section(const GuideHomeCard()),
+          section(const SahteinHomeCard()),
           section(_couponSection()),
           section(_dealSection()),
           // Sections: one row that scrolls sideways (all of them opens the full grid).
