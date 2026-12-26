@@ -1416,8 +1416,9 @@ function brokenMirror(imageUrl: unknown, existing: Set<string> | null): boolean 
  * rank last instead of showing a broken card first. Bounded and throttled;
  * no paid search quota is used.
  */
-async function repairBrokenDealImages(limit = 24): Promise<{ repaired: number; cleared: number; checked: number }> {
-  const out = { repaired: 0, cleared: 0, checked: 0 };
+async function repairBrokenDealImages(limit = 24): Promise<{ repaired: number; cleared: number; checked: number; sample: unknown[] }> {
+  const out: { repaired: number; cleared: number; checked: number; sample: unknown[] } =
+    { repaired: 0, cleared: 0, checked: 0, sample: [] };
   const existing = await existingMirrorPaths();
   if (!existing) return out;
   const { data } = await supabase.from("external_products")
@@ -1436,13 +1437,19 @@ async function repairBrokenDealImages(limit = 24): Promise<{ repaired: number; c
   for (let i = 0; i < pages.length; i += 6) {
     await Promise.allSettled(pages.slice(i, i + 6).map(async ([page, ids]) => {
       const photo = await pagePhoto(page);
+      const upd = await supabase.from("external_products")
+        .update({ image_url: photo }).in("id", ids).select("id");
+      if (out.sample.length < 6) {
+        let host = "";
+        try { host = new URL(page).hostname; } catch { /* ignore */ }
+        out.sample.push({ host, photo: !!photo, rows: upd.data?.length ?? 0,
+          error: upd.error?.message ?? null });
+      }
       if (photo) {
-        await supabase.from("external_products").update({ image_url: photo }).in("id", ids);
         await mirrorOne(photo);
-        out.repaired += ids.length;
+        out.repaired += upd.data?.length ?? 0;
       } else {
-        await supabase.from("external_products").update({ image_url: null }).in("id", ids);
-        out.cleared += ids.length;
+        out.cleared += upd.data?.length ?? 0;
       }
     }));
   }
