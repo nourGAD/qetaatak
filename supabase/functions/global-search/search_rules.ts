@@ -84,3 +84,56 @@ export function relevantWebTitle(q: string, title: string): boolean {
   const candidate = fold(title);
   return tokens.length > 0 && tokens.every(w => candidate.includes(w));
 }
+
+/**
+ * Best product photo declared by a store page: og:image, twitter:image, then
+ * JSON-LD "image" (string, array, or ImageObject). Returns an absolute https
+ * URL or null. Pure, so it is unit-tested without fetching pages.
+ */
+export function extractPageImage(html: string, base: string): string | null {
+  const clean = (raw: string): string | null => {
+    try {
+      const img = raw.replace(/&amp;/g, "&").replace(/\\\//g, "/").trim();
+      const abs = img.startsWith("//") ? `https:${img}` : new URL(img, base).toString();
+      return safeExternalUrl(abs) ? abs : null;
+    } catch {
+      return null;
+    }
+  };
+  const meta = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image(?::src)?)["'][^>]*content=["']([^"']+)["']/i) ??
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image(?::src)?)["']/i);
+  if (meta) {
+    const found = clean(meta[1]);
+    if (found) return found;
+  }
+  for (const block of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const walk = (v: unknown): string | null => {
+        if (typeof v === "string") return clean(v);
+        if (Array.isArray(v)) {
+          for (const item of v) {
+            const found = walk(item);
+            if (found) return found;
+          }
+          return null;
+        }
+        if (v && typeof v === "object") {
+          const o = v as Record<string, unknown>;
+          if ("image" in o) {
+            const found = walk(o.image);
+            if (found) return found;
+          }
+          if (typeof o.url === "string" && /image/i.test(String(o["@type"] ?? ""))) return clean(o.url);
+          for (const item of Object.values(o)) {
+            const found = walk(item);
+            if (found) return found;
+          }
+        }
+        return null;
+      };
+      const found = walk(JSON.parse(block[1].trim()));
+      if (found) return found;
+    } catch { /* malformed JSON-LD: keep looking */ }
+  }
+  return null;
+}

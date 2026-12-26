@@ -16,7 +16,7 @@
 //   CACHE_HOURS   (optional, default 72)
 // Deploy with "Verify JWT" OFF (the app calls it with the publishable key).
 
-import { safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks, categoryTitleMatches, coursePage, normalizeEgyptianSearch, allowFashionBrands, legitimateSoftwareTitle, boatQuery, relevantWebTitle } from "./search_rules.ts";
+import { extractPageImage, safeExternalUrl, youtubeVideo, matchesSite, cacheKey, uniqueLinks, categoryTitleMatches, coursePage, normalizeEgyptianSearch, allowFashionBrands, legitimateSoftwareTitle, boatQuery, relevantWebTitle } from "./search_rules.ts";
 import { refreshSheet, currencies } from "./sheet.ts";
 import { refreshAutoDeals } from "./auto_deals.ts";
 import { refreshAdmitadCoupons } from "./partner_coupons.ts";
@@ -701,36 +701,32 @@ function isProductPage(source: string, link: string): boolean {
   return true;
 }
 
-/** Reads the product photo (og:image) from the store page. Best effort, 4 s max. */
+/** Reads the product photo (og:image / twitter:image / JSON-LD) from the store page. Best effort, 6 s max. */
 async function pagePhoto(link: string): Promise<string | null> {
   if (!safeExternalUrl(link) || !siteName(link) || /google\./.test(link)) return null;
   try {
     const res = await fetch(link, {
-      redirect: "error",
-      signal: AbortSignal.timeout(4000),
+      redirect: "follow",
+      signal: AbortSignal.timeout(6000),
       headers: {
         "user-agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
         "accept-language": "ar-EG,ar;q=0.9,en;q=0.8",
         accept: "text/html",
       },
     });
-    if (!res.ok || !res.body) return null;
-    // Only the page head is needed.
+    if (!res.ok || !res.body) { await res.body?.cancel(); return null; }
+    // og:image lives in the head; JSON-LD is often further down, so read more.
     const reader = res.body.getReader();
     let html = "";
     const dec = new TextDecoder();
-    while (html.length < 300_000) {
+    while (html.length < 600_000) {
       const { done, value } = await reader.read();
       if (done) break;
       html += dec.decode(value, { stream: true });
-      if (/<\/head>/i.test(html)) break;
+      if (/<\/head>/i.test(html) && /og:image|twitter:image/i.test(html)) break;
     }
     reader.cancel().catch(() => {});
-    const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*content=["']([^"']+)["']/i) ??
-      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image|twitter:image)["']/i);
-    if (!m) return null;
-    const img = m[1].replace(/&amp;/g, "&");
-    return img.startsWith("//") ? `https:${img}` : new URL(img, link).toString();
+    return extractPageImage(html, res.url || link);
   } catch {
     return null;
   }
@@ -1104,8 +1100,19 @@ async function searchDeals(q: string, wantLive: boolean, force = false, country 
     const r = await req;
     if (!r.error) others = [...(r.data ?? []), ...others];
   }
-  return { products: cleanOffers(uniqueLinks(list.filter(p => safeExternalUrl(p.product_url)))).slice(0, 60).map((p) => ({ ...p, product_url: p.provider==="auto-deals:offers_sheet" ? p.product_url : withAffiliate(p.product_url) })),
-    others: (others ?? []).filter(p => safeExternalUrl(p.product_url)), limited: allowed === "limit" };
+  const existing = await existingMirrorPaths();
+  // Real photos first: a missing mirrored copy or no photo at all goes last,
+  // and is dropped entirely when there are enough offers with photos, so the
+  // home carousel never leads with "illustration only" placeholders.
+  // deno-lint-ignore no-explicit-any
+  const rank = (rows: any[]) => {
+    const good = rows.filter((p) => p.image_url && !brokenMirror(p.image_url, existing));
+    const bad = rows.filter((p) => !p.image_url || brokenMirror(p.image_url, existing));
+    return good.length >= 12 ? good : [...good, ...bad];
+  };
+  const ranked = rank(cleanOffers(uniqueLinks(list.filter(p => safeExternalUrl(p.product_url)))));
+  return { products: ranked.slice(0, 60).map((p) => ({ ...p, product_url: p.provider==="auto-deals:offers_sheet" ? p.product_url : withAffiliate(p.product_url) })),
+    others: rank((others ?? []).filter(p => safeExternalUrl(p.product_url))), limited: allowed === "limit" };
 }
 
 /** Offers list: no "Untitled" / empty titles, and one card per title (same offer from several pages). */
@@ -1353,21 +1360,107 @@ async function sha1(text: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function mirrorOne(src: string): Promise<void> {
+/** Paths of mirrored photos that really exist in storage (cached 10 min). */
+let mirrorPathsCache: { at: number; paths: Set<string> } | null = null;
+async function mirrorOne(src: string): Promise<boolean> {
   try {
     const r = await fetch(src, {
       signal: AbortSignal.timeout(6000),
       headers: { "User-Agent": "Mozilla/5.0 (compatible; QetaatakBot/1.0; +https://qetaatak.com)", "Accept": "image/*" },
     });
     const type = (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-    if (!r.ok || !/^image\/(jpeg|png|webp|gif|avif)$/.test(type)) { await r.body?.cancel(); return; }
+    if (!r.ok || !/^image\/(jpeg|png|webp|gif|avif)$/.test(type)) { await r.body?.cancel(); return false; }
     const buf = new Uint8Array(await r.arrayBuffer());
-    if (buf.length < 200 || buf.length > 2_500_000) return;
+    if (buf.length < 200 || buf.length > 2_500_000) return false;
     const path = `ext/${await sha1(src)}.${type.split("/")[1].replace("jpeg", "jpg")}`;
     const up = await supabase.storage.from("listing-images").upload(path, buf, { contentType: type, upsert: true, cacheControl: "2592000" });
-    if (up.error) { console.error("mirror upload", up.error.message); return; }
+    if (up.error) { console.error("mirror upload", up.error.message); return false; }
+    // Never point rows at a copy that is not actually readable: rows once
+    // pointed at ext/ objects that do not exist, so every card showed the
+    // placeholder and the original store URL was lost.
+    const check = await fetch(OUR_IMAGES + path, { method: "HEAD", signal: AbortSignal.timeout(4000) });
+    await check.body?.cancel();
+    if (!check.ok) { console.error("mirror verify", path, check.status); return false; }
+    mirrorPathsCache = null;
     await supabase.from("external_products").update({ image_url: OUR_IMAGES + path }).eq("image_url", src);
-  } catch (_) { /* slow or blocked: the app shows a placeholder */ }
+    return true;
+  } catch (_) { return false; /* slow or blocked: keep the store URL */ }
+}
+
+async function existingMirrorPaths(): Promise<Set<string> | null> {
+  if (mirrorPathsCache && Date.now() - mirrorPathsCache.at < 600_000) return mirrorPathsCache.paths;
+  try {
+    const paths = new Set<string>();
+    for (let offset = 0; offset < 5000; offset += 1000) {
+      const { data, error } = await supabase.storage.from("listing-images")
+        .list("ext", { limit: 1000, offset });
+      if (error) return null;
+      for (const o of data ?? []) if (o.id) paths.add("ext/" + o.name);
+      if (!data || data.length < 1000) break;
+    }
+    mirrorPathsCache = { at: Date.now(), paths };
+    return paths;
+  } catch { return null; }
+}
+
+/** True when a row points at a mirrored copy that is missing from storage. */
+function brokenMirror(imageUrl: unknown, existing: Set<string> | null): boolean {
+  if (!existing || typeof imageUrl !== "string" || !imageUrl.startsWith(OUR_IMAGES + "ext/")) return false;
+  return !existing.has(imageUrl.slice(OUR_IMAGES.length).split("?")[0]);
+}
+
+/**
+ * Repair store offers whose photo points at a missing mirrored copy: read the
+ * real photo from the product page (og:image/JSON-LD), store it, and mirror it
+ * (verified). Offers whose page gives no photo get image_url cleared so they
+ * rank last instead of showing a broken card first. Bounded and throttled;
+ * no paid search quota is used.
+ */
+async function repairBrokenDealImages(limit = 24): Promise<{ repaired: number; cleared: number; checked: number }> {
+  const out = { repaired: 0, cleared: 0, checked: 0 };
+  const existing = await existingMirrorPaths();
+  if (!existing) return out;
+  const { data } = await supabase.from("external_products")
+    .select("id, product_url, image_url")
+    .like("query", "deals:%").like("image_url", OUR_IMAGES + "ext/%")
+    .order("updated_at", { ascending: false }).limit(300);
+  const broken = (data ?? []).filter((r: { image_url: string }) => brokenMirror(r.image_url, existing));
+  const byPage = new Map<string, number[]>();
+  for (const r of broken) {
+    const ids = byPage.get(r.product_url) ?? [];
+    ids.push(r.id);
+    byPage.set(r.product_url, ids);
+  }
+  const pages = [...byPage.entries()].slice(0, limit);
+  out.checked = pages.length;
+  for (let i = 0; i < pages.length; i += 6) {
+    await Promise.allSettled(pages.slice(i, i + 6).map(async ([page, ids]) => {
+      const photo = await pagePhoto(page);
+      if (photo) {
+        await supabase.from("external_products").update({ image_url: photo }).in("id", ids);
+        await mirrorOne(photo);
+        out.repaired += ids.length;
+      } else {
+        await supabase.from("external_products").update({ image_url: null }).in("id", ids);
+        out.cleared += ids.length;
+      }
+    }));
+  }
+  return out;
+}
+
+/** Piggyback repair on deals traffic, at most once every 90 seconds. */
+async function maybeRepairDealImages(): Promise<void> {
+  try {
+    const { data } = await supabase.from("external_search_cache")
+      .select("fetched_at").eq("query", "repair:deal_images").maybeSingle();
+    if (data && Date.now() - new Date(data.fetched_at).getTime() < 90_000) return;
+    await supabase.from("external_search_cache").upsert(
+      { query: "repair:deal_images", fetched_at: new Date().toISOString(), results: 0 });
+    const r = await repairBrokenDealImages(24);
+    await supabase.from("external_search_cache").upsert(
+      { query: "repair:deal_images", fetched_at: new Date().toISOString(), results: r.repaired });
+  } catch (_) { /* repair is best effort */ }
 }
 
 /** Store-offer photos (feeds, sheet, Waffarha…) that still point at the store: copy them to our storage. */
@@ -1401,7 +1494,17 @@ Deno.serve(withCors(async (req) => {
   }
   const res = await handle(req);
   if (res.ok) {
-    try { mirrorImages((await res.clone().json())?.products); } catch (_) { /* not json */ }
+    try {
+      const products = (await res.clone().json())?.products;
+      mirrorImages(products);
+      // Self-heal offers pointing at missing mirrored photos (throttled).
+      if (Array.isArray(products) && products.some((p: { query?: string }) => String(p?.query ?? "").startsWith("deals:"))) {
+        const job = maybeRepairDealImages();
+        // deno-lint-ignore no-explicit-any
+        const rt = (globalThis as any).EdgeRuntime;
+        if (rt?.waitUntil) rt.waitUntil(job);
+      }
+    } catch (_) { /* not json */ }
   }
   return res;
 }));
@@ -1457,6 +1560,7 @@ async function handle(req: Request): Promise<Response> {
           await refreshAdmitadCoupons(supabase).catch(() => null);
           await refreshAwinCoupons(supabase).catch(() => null);
           await mirrorRecentImages(60).catch(() => 0);
+          await repairBrokenDealImages(24).catch(() => null);
         })();
       // Long work keeps running after we answer; the app reloads saved data.
       // deno-lint-ignore no-explicit-any
@@ -1491,9 +1595,10 @@ async function handle(req: Request): Promise<Response> {
       if (body.kind === "sheet_auto") return Response.json({sheet:await refreshSheet(supabase)});
       const feeds = await refreshAutoDeals(supabase, Deno.env.get("DEALS_PUBLIC_FEEDS") ?? "[]");
       const mirrored = await mirrorRecentImages(60).catch(() => 0);
+      const repaired = await repairBrokenDealImages(24).catch(() => null);
       const coupons = await refreshAdmitadCoupons(supabase).catch((e) => ({ admitad: "error: " + String(e).slice(0, 80) }));
       const awin = await refreshAwinCoupons(supabase).catch(() => ({ awin: "sync failed" }));
-      return Response.json({ ...feeds, ...coupons, ...awin, mirrored }, { headers: cors });
+      return Response.json({ ...feeds, ...coupons, ...awin, mirrored, repaired }, { headers: cors });
     }
     // Weekly refresh (pg_cron) of the quick offer searches so the Offers tab is never empty.
     // Outside the daily user limit; protected by NOTIFY_SECRET.

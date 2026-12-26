@@ -1,4 +1,4 @@
-import { boatQuery, relevantWebTitle, cacheKey, categoryTitleMatches, coursePage, matchesSite, safeExternalUrl, uniqueLinks, youtubeVideo } from "./search_rules.ts";
+import { extractPageImage, boatQuery, relevantWebTitle, cacheKey, categoryTitleMatches, coursePage, matchesSite, safeExternalUrl, uniqueLinks, youtubeVideo } from "./search_rules.ts";
 const assert = (ok: boolean) => { if (!ok) throw new Error("assertion failed"); };
 Deno.test("cache isolates section and browse mode", () => {
   assert(cacheKey("apple", 1, false) !== cacheKey("apple", 2, false));
@@ -99,4 +99,13 @@ Deno.test("unknown and conflicting coupon regions never become local", () => {
   assert(confirmedCouponRegion(["EG", "SA"], "Sale") === "EG,SA");
   assert(confirmedCouponRegion(["EG"], "Shop with us") === "EG");
   assert(confirmedCouponRegion(["WW"], "Sale") === null);
+});
+
+Deno.test("page image extraction: og, twitter, JSON-LD, relative", () => {
+  assert(extractPageImage('<meta property="og:image" content="https://cdn.example.com/a.jpg">', "https://shop.example.com/p/1") === "https://cdn.example.com/a.jpg");
+  assert(extractPageImage('<meta content="//cdn.example.com/b.png" name="twitter:image">', "https://shop.example.com/p/1") === "https://cdn.example.com/b.png");
+  assert(extractPageImage('<script type="application/ld+json">{"@type":"Product","image":["https://cdn.example.com/c.webp"]}</script>', "https://shop.example.com/p/1") === "https://cdn.example.com/c.webp");
+  assert(extractPageImage('<script type="application/ld+json">{"image":{"@type":"ImageObject","url":"/img/d.jpg"}}</script>', "https://shop.example.com/p/1") === "https://shop.example.com/img/d.jpg");
+  assert(extractPageImage("<p>no photo</p>", "https://shop.example.com/p/1") === null);
+  assert(extractPageImage('<meta property="og:image" content="javascript:alert(1)">', "https://shop.example.com/p/1") === null);
 });
