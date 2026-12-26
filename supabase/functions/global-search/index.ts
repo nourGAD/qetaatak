@@ -1101,9 +1101,8 @@ async function searchDeals(q: string, wantLive: boolean, force = false, country 
     if (!r.error) others = [...(r.data ?? []), ...others];
   }
   const existing = await existingMirrorPaths();
-  // Real photos first: a missing mirrored copy or no photo at all goes last,
-  // and is dropped entirely when there are enough offers with photos, so the
-  // home carousel never leads with "illustration only" placeholders.
+  // Real photos first, but NEVER hide an offer because its photo is missing:
+  // every offer stays in the list, photo-less ones simply rank after the rest.
   // deno-lint-ignore no-explicit-any
   const rank = (rows: any[]) => {
     // Carrefour's CDN answers bots with an HTML stub, so an unmirrored
@@ -1112,7 +1111,7 @@ async function searchDeals(q: string, wantLive: boolean, force = false, country 
       !/cdn\.mafrservices\.com/.test(p.image_url);
     const good = rows.filter(usable);
     const bad = rows.filter((p) => !usable(p));
-    return good.length >= 12 ? good : [...good, ...bad];
+    return [...good, ...bad];
   };
   const ranked = rank(cleanOffers(uniqueLinks(list.filter(p => safeExternalUrl(p.product_url)))));
   return { products: ranked.slice(0, 60).map((p) => ({ ...p, product_url: p.provider==="auto-deals:offers_sheet" ? p.product_url : withAffiliate(p.product_url) })),
