@@ -47,6 +47,7 @@ class Calls {
   static bool _started = false;
   static String? activeCallId;
   static RealtimeChannel? _webRing;
+  static Timer? _pollRing;
   static final _shown = <String>{};
 
   static bool get _callkit => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -86,6 +87,10 @@ class Calls {
     }
     db.auth.onAuthStateChange.listen((_) => _listenWeb());
     _listenWeb();
+    // Safety net while the app is open: if push AND realtime both miss a call (seen on real
+    // phones with build 411), poll for a ringing call every few seconds and ring anyway.
+    _pollRing?.cancel();
+    _pollRing = Timer.periodic(const Duration(seconds: 3), (_) => _pollIncoming());
     // Receivers too: a little after start, check the phone can ring (notifications, lock-screen
     // call screen, battery, autostart). Asked at most once a week.
     if (_callkit) {
@@ -144,6 +149,36 @@ class Calls {
     } catch (_) {
       return false; // background isolate: no app on screen
     }
+  }
+
+  /// Poll fallback (app open): any ringing call for me created in the last 50 seconds rings here,
+  /// even if the push and the realtime event never arrived.
+  static Future<void> _pollIncoming() async {
+    final me = myId;
+    if (me == null || activeCallId != null || !_appOpen) return;
+    try {
+      final since = DateTime.now().toUtc().subtract(const Duration(seconds: 50)).toIso8601String();
+      final rows = await db
+          .from('calls')
+          .select('id, caller_id')
+          .eq('callee_id', me)
+          .eq('status', 'ringing')
+          .gte('created_at', since)
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (rows.isEmpty) return;
+      final r = rows.first;
+      final id = '${r['id']}';
+      if (_shown.contains(id)) return;
+      String name = '';
+      String? avatar;
+      try {
+        final who = await Repo.sellerProfile('${r['caller_id']}');
+        name = who.displayName;
+        avatar = who.avatarUrl;
+      } catch (_) {}
+      await ring({'call_id': id, 'name': name, 'avatar': avatar ?? ''}, via: 'poll');
+    } catch (_) {}
   }
 
   /// An incoming call reached this phone (push, foreground push or realtime).
@@ -273,7 +308,7 @@ class CallReady {
   static const _ch = MethodChannel('qetaatak/native');
   // v2: ask once again after the full-screen permission step was added, even if the older
   // readiness sheet was shown within the last week.
-  static const _key = 'call_ready_asked_v2';
+  static const _key = 'call_ready_asked_v3';
   static const _oems = ['xiaomi', 'redmi', 'poco', 'oppo', 'realme', 'oneplus', 'vivo', 'iqoo', 'huawei', 'honor', 'asus', 'infinix', 'tecno', 'itel'];
 
   static Future<void> check(BuildContext context, {bool force = false}) async {

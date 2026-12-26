@@ -107,7 +107,7 @@ class Push {
       _ready = true;
       final fm = FirebaseMessaging.instance;
 
-      FirebaseMessaging.onBackgroundMessage(callBackgroundHandler);
+      // Background handler is registered once in main() before runApp; registering again here can replace it.
       // Foreground: refresh the inbox and display an actionable in-app alert.
       FirebaseMessaging.onMessage.listen((m) {
         if (m.data['type'] == 'call') {
