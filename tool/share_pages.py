@@ -284,7 +284,7 @@ for i, (q, _) in enumerate(compare):
 print(f"comparison pages: {len(compare)}")
 
 blog = sorted(f[:-5] for f in os.listdir(os.path.join(WEB, "blog")) if f.endswith(".html")) if os.path.isdir(os.path.join(WEB, "blog")) else []
-urls = [f"{SITE}/"] + store_urls + [u for u, _ in compare_links] + [f"{SITE}/c/{c['id']}" for c in cats] + [f"{SITE}/l/{a['id']}" for a in ads] + \
+urls = [f"{SITE}/"] + store_urls + post_urls + [u for u, _ in compare_links] + [f"{SITE}/c/{c['id']}" for c in cats] + [f"{SITE}/l/{a['id']}" for a in ads] + \
        [f"{SITE}/blog/{b}" if b != "index" else f"{SITE}/blog/" for b in blog] + [f"{SITE}/privacy.html", f"{SITE}/terms.html"]
 with open(os.path.join(WEB, "sitemap.xml"), "w", encoding="utf-8") as f:
     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
@@ -297,8 +297,8 @@ print(f"sitemap: {len(urls)} urls")
 
 # Home page: Arabic text, canonical and structured data so Google shows "قطعتك" in Arabic searches.
 tops = [c for c in cats if not c.get("parent_id")]
-home_desc = ("قطعتك: سوق عالمي لبيع وشراء أي حاجة — عربيات وقطع غيار، موبايلات، عقارات، أثاث، أجهزة، وظائف، دروس، "
-             "رحلات وتذاكر — مع مقارنة أسعار المتاجر وكوبونات خصم حقيقية. انزل إعلانك ببلاش.")
+home_desc = ("تطبيق قطعتك Qetaatak: خصومات وكوبونات لمتاجر وتطبيقات كتير ومقارنة أسعار قبل الشراء، وسوق عالمي "
+             "لبيع وشراء أي حاجة — عربيات، موبايلات، عقارات، أثاث، وظائف ودروس. حمّل التطبيق وانزل إعلانك ببلاش.")
 ld = {
     "@context": "https://schema.org",
     "@graph": [
@@ -317,8 +317,8 @@ ld = {
          "installUrl": "https://play.google.com/store/apps/details?id=com.Qetaatak"},
     ],
 }
-home = seo_page("قطعتك | Qetaatak — بيع واشتري وقارن الأسعار عالميًا", home_desc, f"{SITE}/og.png", f"{SITE}/",
-                "website", "قطعتك — سوق عالمي للبيع والشراء ومقارنة الأسعار", home_desc,
+home = seo_page("تطبيق قطعتك | Qetaatak — خصومات وكوبونات ومقارنة أسعار", home_desc, f"{SITE}/og.png", f"{SITE}/",
+                "website", "تطبيق قطعتك — خصومات وكوبونات ومقارنة أسعار وسوق عالمي للبيع والشراء", home_desc,
                 link_list("الأقسام", [(f"{SITE}/c/{c['id']}", c["name_ar"]) for c in tops]) +
                 link_list("أحدث الإعلانات", [(f"{SITE}/l/{a['id']}", a["title"].strip()) for a in ads[:60]]) +
                 link_list("مقارنات الأسعار", compare_links[:60]) +
@@ -326,7 +326,7 @@ home = seo_page("قطعتك | Qetaatak — بيع واشتري وقارن الأ
 home = home.replace("</head>",
     '<link rel="alternate" hreflang="ar-EG" href="https://qetaatak.com/">\n'
     '<link rel="alternate" hreflang="x-default" href="https://qetaatak.com/">\n'
-    '<meta name="keywords" content="قطعتك, بيع وشراء, اعلانات مبوبة مصر, قطع غيار عربيات, موبايلات مستعملة, مقارنة اسعار, كوبونات خصم, Qetaatak">\n'
+    '<meta name="keywords" content="قطعتك, تطبيق قطعتك, تحميل قطعتك, خصومات, كوبونات, بيع وشراء, اعلانات مبوبة مصر, قطع غيار عربيات, موبايلات مستعملة, مقارنة اسعار, كوبونات خصم, Qetaatak">\n'
     '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + '</script>\n</head>', 1)
 with open(os.path.join(WEB, "index.html"), "w", encoding="utf-8") as f:
     f.write(home)
