@@ -231,6 +231,32 @@ jobs:
                               }}
                           }}
                           "maker" -> {{ result.success(Build.MANUFACTURER ?: "") }}
+                          // Calls: the incoming-call notification channel must be allowed with sound / pop-up.
+                          "callChannelOk" -> {{
+                              val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+                              var ok = nm.areNotificationsEnabled()
+                              if (ok && Build.VERSION.SDK_INT >= 26) {{
+                                  val ch = nm.getNotificationChannel("callkit_incoming_channel_id")
+                                  if (ch != null) ok = ch.importance >= android.app.NotificationManager.IMPORTANCE_HIGH
+                              }}
+                              result.success(ok)
+                          }}
+                          "openCallChannel" -> {{
+                              try {{
+                                  val i = if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                      .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                                      .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "callkit_incoming_channel_id")
+                                  else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName))
+                                  startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                  result.success(true)
+                              }} catch (e: Exception) {{
+                                  try {{
+                                      startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                          .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                      result.success(true)
+                                  }} catch (e2: Exception) {{ result.success(false) }}
+                              }}
+                          }}
                           // Xiaomi / Oppo / Realme / Vivo / Huawei "Autostart" page (falls back to the app's settings).
                           "openAutostart" -> {{
                               val comps = listOf(

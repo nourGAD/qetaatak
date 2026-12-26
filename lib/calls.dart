@@ -258,7 +258,9 @@ class Calls {
       textDecline: 'رفض',
       missedCallNotification: NotificationParams(showNotification: false),
       android: AndroidParams(
-        isCustomNotification: true,
+        // System-style notification: OEM skins (ColorOS, MIUI…) show it as a pop-up more reliably
+        // than a custom-layout one.
+        isCustomNotification: false,
         isShowLogo: false,
         ringtonePath: 'system_ringtone_default',
         backgroundColor: '#E8590C',
@@ -308,7 +310,7 @@ class CallReady {
   static const _ch = MethodChannel('qetaatak/native');
   // v2: ask once again after the full-screen permission step was added, even if the older
   // readiness sheet was shown within the last week.
-  static const _key = 'call_ready_asked_v3';
+  static const _key = 'call_ready_asked_v4';
   static const _oems = ['xiaomi', 'redmi', 'poco', 'oppo', 'realme', 'oneplus', 'vivo', 'iqoo', 'huawei', 'honor', 'asus', 'infinix', 'tecno', 'itel'];
 
   static Future<void> check(BuildContext context, {bool force = false}) async {
@@ -327,7 +329,13 @@ class CallReady {
       try {
         fullScreen = (await FlutterCallkitIncoming.canUseFullScreenIntent()) != false;
       } catch (_) {}
-      if (battery && notif && fullScreen && (!oem || last != 0)) return;
+      // The incoming-call channel itself (sound + pop-up) can be turned down by the phone (ColorOS does).
+      var channel = true;
+      try {
+        channel = await _ch.invokeMethod<bool>('callChannelOk') ?? true;
+      } catch (_) {}
+      final colorOs = ['oppo', 'realme', 'oneplus'].any(maker.contains);
+      if (battery && notif && fullScreen && channel && (!oem || last != 0)) return;
       await prefs.setInt(_key, now);
       if (!context.mounted) return;
       await showModalBottomSheet<void>(
@@ -348,6 +356,15 @@ class CallReady {
                   title: Text(ctx.tr('callReadyNotif')),
                   trailing: const Icon(Icons.chevron_left),
                   onTap: () => FirebaseMessaging.instance.requestPermission(),
+                ),
+              if (!channel || colorOs)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.ring_volume, color: Color(0xFFC2255C)),
+                  title: Text(ctx.tr('callReadyChannel')),
+                  subtitle: Text(ctx.tr(colorOs ? 'callReadyChannelOppo' : 'callReadyChannelHint')),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => _ch.invokeMethod('openCallChannel').catchError((_) => null),
                 ),
               if (!fullScreen)
                 ListTile(
