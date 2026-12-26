@@ -1502,7 +1502,7 @@ Deno.serve(withCors(async (req) => {
         const job = maybeRepairDealImages();
         // deno-lint-ignore no-explicit-any
         const rt = (globalThis as any).EdgeRuntime;
-        if (rt?.waitUntil) rt.waitUntil(job);
+        if (rt?.waitUntil) rt.waitUntil(job); else await job;
       }
     } catch (_) { /* not json */ }
   }
@@ -1635,6 +1635,17 @@ async function handle(req: Request): Promise<Response> {
         counts[one] = found.length;
       }
       return Response.json({ counts, serp: lastSerpInfo }, { headers: cors });
+    }
+    if (body.kind === "deals_image_repair") {
+      const { data } = await supabase.from("external_search_cache")
+        .select("fetched_at").eq("query", "repair:deal_images").maybeSingle();
+      if (data && Date.now() - new Date(data.fetched_at).getTime() < 90_000) {
+        return Response.json({ repaired: 0, cleared: 0, checked: 0, throttled: true }, { headers: cors });
+      }
+      await supabase.from("external_search_cache").upsert(
+        { query: "repair:deal_images", fetched_at: new Date().toISOString(), results: 0 });
+      const r = await repairBrokenDealImages(24);
+      return Response.json(r, { headers: cors });
     }
     if (body.kind === "deals") {
       const dq = normalise(String(body.q ?? "")) || "عروض";
