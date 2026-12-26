@@ -32,19 +32,28 @@ type Recipient = { email: string; name: string | null; locale: string | null };
 
 // ---------------------------------------------------------------- email
 
+// From the qetaatak.com domain; the old personal address only if the domain senders are refused.
+const FROM_ADDRESSES = [Deno.env.get("DOMAIN_SENDER_EMAIL") ?? "no-reply@qetaatak.com", "partners@qetaatak.com", SENDER_EMAIL]
+  .filter((s, i, a) => s && a.indexOf(s) === i);
+
 async function sendEmail(to: Recipient, subject: string, html: string): Promise<boolean> {
-  const res = await fetchRetry("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: { "api-key": BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      sender: { email: SENDER_EMAIL, name: SENDER_NAME },
-      to: [{ email: to.email, name: to.name ?? undefined }],
-      subject,
-      htmlContent: html,
-    }),
-  });
-  if (!res.ok) console.error("Brevo error", res.status, await res.text());
-  return res.ok;
+  for (const from of FROM_ADDRESSES) {
+    const res = await fetchRetry("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { email: from, name: SENDER_NAME },
+        replyTo: { email: "partners@qetaatak.com", name: SENDER_NAME },
+        to: [{ email: to.email, name: to.name ?? undefined }],
+        subject,
+        htmlContent: html,
+      }),
+    });
+    if (res.ok) return true;
+    console.error("Brevo error", from, res.status, await res.text());
+    if (res.status !== 400 && res.status !== 403) return false; // only a refused sender is worth another try
+  }
+  return false;
 }
 
 const esc = (s: string) =>

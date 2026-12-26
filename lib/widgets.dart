@@ -589,3 +589,40 @@ class Pill extends StatelessWidget {
     return Center(child: InkWell(borderRadius: BorderRadius.circular(20), onTap: onTap, child: body));
   }
 }
+
+
+/// The message box of a chat: a soft rounded pill that grows with the text.
+class ChatInput extends StatelessWidget {
+  final TextEditingController controller;
+  final int maxLines;
+  final int? maxLength;
+  final ValueChanged<String>? onSubmitted;
+  const ChatInput({super.key, required this.controller, this.maxLines = 5, this.maxLength, this.onSubmitted});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final pill = OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none);
+    return TextField(
+      controller: controller,
+      minLines: 1,
+      maxLines: maxLines,
+      maxLength: maxLength,
+      keyboardType: TextInputType.multiline,
+      textInputAction: onSubmitted == null ? TextInputAction.newline : TextInputAction.send,
+      onSubmitted: onSubmitted,
+      style: const TextStyle(fontSize: 15, height: 1.35),
+      decoration: InputDecoration(
+        hintText: context.tr('typeMessage'),
+        counterText: '',
+        isDense: true,
+        filled: true,
+        fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        border: pill,
+        enabledBorder: pill,
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: cs.primary, width: 1.2)),
+      ),
+    );
+  }
+}

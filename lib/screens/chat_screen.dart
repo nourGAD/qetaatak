@@ -463,35 +463,35 @@ class _ChatScreenState extends State<ChatScreen> {
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 12, 10),
-            child: Row(children: [
-              IconButton(
-                onPressed: _sending ? null : _sendPhoto,
-                icon: const Icon(Icons.photo_camera_outlined),
-                tooltip: context.tr('sendPhoto'),
-              ),
-              VoiceRecorderButton(left: Repo.voiceLeft, onDone: _sendVoice, enabled: !_sending),
-              Expanded(
-                child: TextField(
-                  controller: _text,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  decoration: InputDecoration(
-                    hintText: context.tr('typeMessage'),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
-                    enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: Colors.grey.shade300)),
+            padding: const EdgeInsets.fromLTRB(6, 2, 10, 10),
+            // While typing, photo / voice step aside so the text gets the whole width.
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _text,
+              builder: (context, v, _) {
+                final typing = v.text.trim().isNotEmpty;
+                return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    child: typing
+                        ? const SizedBox.shrink()
+                        : Row(mainAxisSize: MainAxisSize.min, children: [
+                            IconButton(
+                              onPressed: _sending ? null : _sendPhoto,
+                              icon: const Icon(Icons.photo_camera_outlined),
+                              tooltip: context.tr('sendPhoto'),
+                            ),
+                            VoiceRecorderButton(left: Repo.voiceLeft, onDone: _sendVoice, enabled: !_sending),
+                          ]),
                   ),
-                  onSubmitted: (_) => _send(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: _sending ? null : _send,
-                icon: const Icon(Icons.send), // auto-mirrors in Arabic (RTL)
-              ),
-            ]),
+                  Expanded(child: ChatInput(controller: _text, onSubmitted: (_) => _send())),
+                  const SizedBox(width: 6),
+                  IconButton.filled(
+                    onPressed: _sending ? null : _send,
+                    icon: const Icon(Icons.send), // auto-mirrors in Arabic (RTL)
+                  ),
+                ]);
+              },
+            ),
           ),
         ),
       ]),

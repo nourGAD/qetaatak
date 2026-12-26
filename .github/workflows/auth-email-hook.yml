@@ -1,0 +1,53 @@
+# Login emails (sign-up / reset codes) through our own function → Brevo, from the qetaatak.com domain.
+# Run by hand. "off" switches back to Supabase's own sender.
+name: Auth email hook
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "on = send login emails through auth-email; off = Supabase's own sender; check = only show settings"
+        default: "on"
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: bzwowgnodhctdygdbrip
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Current settings
+        run: |
+          curl -sS "https://api.supabase.com/v1/projects/$REF/config/auth" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            | jq -c '{smtp_host, smtp_admin_email, smtp_sender_name, mailer_autoconfirm, external_email_enabled, rate_limit_email_sent, hook_send_email_enabled, hook_send_email_uri, mailer_otp_exp}'
+      - name: Deploy auth-email and set its secret
+        if: env.MODE == 'on'
+        run: |
+          set -e
+          S="v1,whsec_$(openssl rand -base64 32)"
+          echo "::add-mask::$S"
+          jq -n --arg v "$S" '[{name:"AUTH_HOOK_SECRET", value:$v}]' > s.json
+          curl -sS -f -X POST "https://api.supabase.com/v1/projects/$REF/secrets" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @s.json -o /dev/null
+          rm s.json
+          npx -y supabase@2 functions deploy auth-email --project-ref "$REF" --no-verify-jwt --yes
+          sleep 20
+          jq -n --arg v "$S" --arg u "https://$REF.supabase.co/functions/v1/auth-email" \
+            '{hook_send_email_enabled:true, hook_send_email_uri:$u, hook_send_email_secrets:$v}' > a.json
+          curl -sS -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @a.json \
+            | jq -c '{hook_send_email_enabled, hook_send_email_uri, message, error}'
+          rm a.json
+      - name: Back to Supabase's sender
+        if: env.MODE == 'off'
+        run: |
+          curl -sS -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            -d '{"hook_send_email_enabled":false}' | jq -c '{hook_send_email_enabled}'
+      - name: Recent auth email errors (last 24h)
+        run: |
+          Q="select timestamp, event_message from auth_logs where event_message ilike '%mail%' and (event_message ilike '%error%' or event_message ilike '%fail%') order by timestamp desc limit 15"
+          curl -sS -G "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs.all" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" --data-urlencode "sql=$Q" \
+            --data-urlencode "iso_timestamp_start=$(date -u -d '-24 hours' +%Y-%m-%dT%H:%M:%SZ)" \
+            | jq -c '.result[]? | {timestamp, msg: (.event_message | .[0:300])}' | head -20 || true

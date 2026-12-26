@@ -116,26 +116,29 @@ class _Composer extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (leading != null) leading!,
-            Expanded(
-              child: TextField(
-                controller: controller,
-                minLines: 1,
-                maxLines: 6,
-                maxLength: 3000,
-                decoration: InputDecoration(hintText: context.tr('typeMessage'), counterText: '', isDense: true),
-              ),
-            ),
-            const SizedBox(width: 6),
-            IconButton.filled(
-              onPressed: sending ? null : onSend,
-              icon: sending
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.send),
-            ),
-          ]),
+          padding: const EdgeInsets.fromLTRB(6, 4, 8, 8),
+          // While typing, the extra buttons step aside so the text gets the whole width (phones, iPhone web).
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, v, _) {
+              final typing = v.text.trim().isNotEmpty;
+              return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                if (leading != null)
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    child: typing ? const SizedBox.shrink() : IconTheme.merge(data: const IconThemeData(size: 22), child: leading!),
+                  ),
+                Expanded(child: ChatInput(controller: controller, maxLines: 6, maxLength: 3000)),
+                const SizedBox(width: 6),
+                IconButton.filled(
+                  onPressed: sending ? null : onSend,
+                  icon: sending
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.send),
+                ),
+              ]);
+            },
+          ),
         ),
       );
 }
