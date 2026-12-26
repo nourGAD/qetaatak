@@ -17,6 +17,15 @@ const _playLink =
     'https://play.google.com/store/apps/details?id=com.nourgad.sahtein';
 const String? _iosStoreLink = null; // TODO: App Store link once published.
 
+/// Feature flag for the Sahtein cross-promotion (home card + food banner).
+///
+/// OFF for now (Nour, 2026-12-26): keep both hidden from users on web and in
+/// every build until Sahtein is confirmed live on Play Production AND its
+/// iOS version is done. To re-enable, flip this one line to true (and set
+/// [_iosStoreLink] above once the App Store listing exists). The deep-link
+/// code and translations stay in place on purpose.
+const bool kSahteinPromoEnabled = false;
+
 /// Opens Sahtein at [route]: 'calories', 'workout' or 'plan'.
 Future<void> openSahtein(BuildContext context, String route) async {
   // Same anonymous event pattern as searches, so taps show in the dashboard.
@@ -47,6 +56,7 @@ class SahteinHomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!kSahteinPromoEnabled) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final options = <(IconData, String, String)>[
       (Icons.restaurant_menu, 'sahteinCalories', 'calories'),
@@ -91,6 +101,7 @@ class SahteinFoodBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!kSahteinPromoEnabled) return const SizedBox.shrink();
     return Card(
       child: ListTile(
         leading: const Icon(Icons.restaurant_menu, color: Color(0xFF2B8A3E)),
