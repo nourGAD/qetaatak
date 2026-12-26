@@ -1938,6 +1938,8 @@ const Map<String, Map<String, String>> _strings = {
   'callReadyChannel': {'ar': 'فعّل رنة وإشعار المكالمات', 'en': 'Turn on call ringing and pop-ups'},
   'callReadyChannelHint': {'ar': 'خلي إشعارات «المكالمات الواردة» بصوت وتظهر فوق الشاشة', 'en': 'Set "incoming calls" notifications to sound and pop up on screen'},
   'callReadyChannelOppo': {'ar': 'في أوبو/ريلمي: فعّل «الإشعارات المنبثقة» و«شاشة القفل» و«الصوت» للمكالمات الواردة', 'en': 'On Oppo/Realme: turn on "Floating notifications", "Lock screen" and "Sound" for incoming calls'},
+  'continueApple': {'ar': 'الدخول بحساب Apple', 'en': 'Continue with Apple'},
+  'appleFailed': {'ar': 'الدخول بـ Apple ماكملش، جرّب تاني أو ادخل بالإيميل', 'en': "Apple sign-in didn't finish. Try again or use email"},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

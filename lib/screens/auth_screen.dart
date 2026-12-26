@@ -1,5 +1,9 @@
 import '../web_page_frame.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -84,9 +88,50 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  static bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Sign in with Apple (iPhone): Apple's sheet → ID token → Supabase.
+  Future<void> _apple() async {
+    setState(() => _busy = true);
+    try {
+      final rnd = Random.secure();
+      final raw = List.generate(32, (_) => '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'[rnd.nextInt(62)]).join();
+      final cred = await SignInWithApple.getAppleIDCredential(
+        scopes: const [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName],
+        nonce: sha256.convert(utf8.encode(raw)).toString(),
+      );
+      final token = cred.identityToken;
+      if (token == null) throw 'No Apple ID token';
+      await db.auth.signInWithIdToken(provider: OAuthProvider.apple, idToken: token, nonce: raw);
+      // Apple sends the name only the first time.
+      final name = [cred.givenName, cred.familyName].whereType<String>().join(' ').trim();
+      if (name.isNotEmpty) {
+        try {
+          await db.auth.updateUser(UserAttributes(data: {'full_name': name}));
+        } catch (_) {}
+      }
+      if (mounted) Navigator.pop(context, true);
+    } on SignInWithAppleAuthorizationException catch (e, st) {
+      if (e.code != AuthorizationErrorCode.canceled) {
+        ErrorReports.report('apple sign-in: $e', st);
+        if (mounted) showSnack(context, context.tr('appleFailed'));
+      }
+    } catch (e, st) {
+      ErrorReports.report('apple sign-in: $e', st);
+      if (mounted) showSnack(context, context.tr('appleFailed'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _google() async {
     setState(() => _busy = true);
     try {
+      if (_isIos) {
+        // No iPhone Google client set up: Google's page in the browser, back to the app logged in.
+        await _googleInBrowser();
+        return;
+      }
       if (kIsWeb) {
         // Website: Google's page opens, then comes back here already logged in.
         await db.auth.signInWithOAuth(OAuthProvider.google, redirectTo: Uri.base.origin);
@@ -174,9 +219,22 @@ class _AuthScreenState extends State<AuthScreen> {
               Text(context.tr(_signup ? 'signupSub' : 'loginToContinue'),
                   textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 16),
-              // The quickest way in: one tap with the phone's Google account (Android / web).
-              // Not on iPhone yet: Apple asks for "Sign in with Apple" next to any Google login.
-              if (AppConfig.googleWebClientId.isNotEmpty && (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS)) ...[
+              // iPhone: one tap with the Apple ID (Apple requires it next to any Google login).
+              if (_isIos) ...[
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    backgroundColor: Colors.black,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _busy ? null : _apple,
+                  icon: const Icon(Icons.apple, size: 26),
+                  label: Text(context.tr('continueApple'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: 10),
+              ],
+              // The quickest way in: one tap with the phone's Google account (Android, web; iPhone via Google's page).
+              if (AppConfig.googleWebClientId.isNotEmpty) ...[
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   onPressed: _busy ? null : _google,

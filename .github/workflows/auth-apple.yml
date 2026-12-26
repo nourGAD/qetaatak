@@ -1,0 +1,19 @@
+# Turn on "Sign in with Apple" in Supabase for the iPhone app (native ID-token login: the bundle ID is the client ID).
+name: Auth Apple sign-in
+on:
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable Apple provider
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          BUNDLE_ID: com.Qetaatak
+        run: |
+          API="https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/config/auth"
+          cur=$(curl -sS "$API" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.external_apple_client_id // ""')
+          ids=$(printf '%s\n%s\n' "$cur" "$BUNDLE_ID" | tr ',' '\n' | sed '/^$/d' | sort -u | paste -sd, -)
+          jq -n --arg c "$ids" '{external_apple_enabled:true, external_apple_client_id:$c}' > body.json
+          curl -sS -X PATCH "$API" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @body.json \
+            | jq -c '{external_apple_enabled, external_apple_client_id, message}'

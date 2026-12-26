@@ -56,6 +56,18 @@ jobs:
           sed -i '' -E "s/PRODUCT_BUNDLE_IDENTIFIER = com\.qetaatak\.qetaatak;/PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID;/" $P
           sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 14.0;/' $P
           grep -m3 -n "PRODUCT_BUNDLE_IDENTIFIER" $P
+          # Sign in with Apple
+          cat > ios/Runner/Runner.entitlements <<'ENT'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>com.apple.developer.applesignin</key><array><string>Default</string></array>
+          </dict></plist>
+          ENT
+          sed -i '' -e 's/^ *//' ios/Runner/Runner.entitlements
+          plutil -lint ios/Runner/Runner.entitlements
+          sed -i '' -E "s#(PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID;)#\1 CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;#" $P
+          grep -c "CODE_SIGN_ENTITLEMENTS" $P
           # Podfile: iOS 14 for every plugin (WebRTC, Firebase need 13+).
           if grep -q "^# platform :ios" ios/Podfile; then sed -i '' -E "s/^# platform :ios.*/platform :ios, '14.0'/" ios/Podfile; fi
           grep -n "platform :ios" ios/Podfile || printf "platform :ios, '14.0'\n%s" "$(cat ios/Podfile)" > ios/Podfile
@@ -117,6 +129,10 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/Runner.xcarchive \
             DEVELOPMENT_TEAM=$APPLE_TEAM_ID CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive > $RUNNER_TEMP/archive.log 2>&1 \
             || { grep -E "error:|error -|Error Domain|requires a provisioning|No profiles|No Account" $RUNNER_TEMP/archive.log | sort -u | head -60; tail -30 $RUNNER_TEMP/archive.log; exit 1; }
+          # The archive is unsigned; give the app an ad-hoc signature carrying its entitlements
+          # (Sign in with Apple) so the export's distribution signature keeps them.
+          codesign --force --sign - --entitlements Runner/Runner.entitlements "$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
+          codesign -d --entitlements - "$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app" 2>/dev/null | grep -c applesignin
           cat > $RUNNER_TEMP/export.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
