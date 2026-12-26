@@ -108,7 +108,20 @@ def q(params):
     return "?" + urllib.parse.urlencode(params)
 
 
+
+def register_bundle_ids():
+    for bid, name in [("com.nourgad.sahtein", "Sahtein"), ("app.cvmatch.resume", "CV Match")]:
+        status, data = request("GET", "/bundleIds" + q({"filter[identifier]": bid, "limit": 5}))
+        rows = data.get("data", []) if status == 200 else []
+        if rows:
+            print("ALREADY_REGISTERED", bid, rows[0]["id"])
+            continue
+        body = {"data": {"type": "bundleIds", "attributes": {"identifier": bid, "name": name, "platform": "IOS"}}}
+        status, data = request("POST", "/bundleIds", body)
+        print("REGISTER", bid, "HTTP", status, json.dumps(data, ensure_ascii=False)[:1500])
+
 def main():
+    register_bundle_ids()
     status, apps = request(
         "GET",
         "/apps"
