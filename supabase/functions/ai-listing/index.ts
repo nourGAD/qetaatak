@@ -2,7 +2,7 @@
 // The app sends one photo; Gemini suggests a title, category, condition, description and a price range.
 // Needs the function secret GEMINI_API_KEY (free key from https://aistudio.google.com/apikey).
 // Optional: GEMINI_MODEL (default gemini-2.5-flash), AI_DAILY_LIMIT (default 15 per user per day).
-import { geminiModel } from "../_shared/gemini.ts";
+import { geminiModels } from "../_shared/gemini.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withCors } from "../_shared/cors.ts";
 import { fetchRetry } from "../_shared/http.ts";
@@ -54,20 +54,28 @@ ${leaves.join("\n")}
 - "price_low" and "price_high": a realistic price range in Egyptian pounds (EGP) for this item in its condition in Egypt today, as integers. Use null if you can't tell.
 If the photo shows no sellable item, return {"error":"no_item"}.`;
 
-    const model = await geminiModel(key);
-    const res = await fetchRetry(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
-      signal: AbortSignal.timeout(45000),
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: image } }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
-      }),
-    });
-    if (!res.ok) {
+    // Try the main model, then lighter ones when one is out of quota / unavailable.
+    let res: Response | null = null;
+    let failure = "";
+    for (const model of await geminiModels(key)) {
+      res = await fetchRetry(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+        signal: AbortSignal.timeout(45000),
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: image } }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
+        }),
+      });
+      if (res.ok) break;
       const body = await res.text();
-      console.error("gemini", res.status, body.slice(0, 500));
-      await reportStatus("gemini", false, failDetail(res.status, body));
+      failure = `${model}: ${failDetail(res.status, body)}`;
+      console.error("gemini", model, res.status, body.slice(0, 300));
+      if (![429, 404, 500, 503].includes(res.status)) break; // a bad request won't get better with another model
+      res = null;
+    }
+    if (!res || !res.ok) {
+      await reportStatus("gemini", false, failure);
       return Response.json({ error: "ai_failed" }, { status: 502, headers: cors });
     }
     await reportStatus("gemini", true);

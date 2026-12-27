@@ -476,8 +476,9 @@ class Message {
   /// "Make an offer": the price and 'pending' / 'accepted' / 'declined'.
   final num? offerPrice;
   final String? offerStatus;
+  final String? videoUrl;
   Message(this.id, this.conversationId, this.senderId, this.body, this.createdAt,
-      {this.imageUrl, this.audioUrl, this.audioMs, this.readAt, this.offerPrice, this.offerStatus});
+      {this.imageUrl, this.audioUrl, this.audioMs, this.readAt, this.offerPrice, this.offerStatus, this.videoUrl});
   factory Message.fromMap(Map<String, dynamic> m) => Message(
         m['id'] as int,
         m['conversation_id'] as int,
@@ -490,6 +491,7 @@ class Message {
         readAt: m['read_at'] == null ? null : DateTime.parse(m['read_at'] as String),
         offerPrice: m['offer_price'] as num?,
         offerStatus: m['offer_status'] as String?,
+        videoUrl: m['video_url'] as String?,
       );
 }
 

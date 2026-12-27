@@ -11,6 +11,7 @@ import '../models.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'community_screen.dart' show VideoBox;
 import 'contact_screen.dart';
 import 'listing_screen.dart';
 import 'seller_screen.dart';
@@ -141,6 +142,57 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final url = await Repo.uploadChatPhoto(widget.conversationId, await f.readAsBytes());
       await Repo.sendMessage(widget.conversationId, '📷', imageUrl: url);
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// Photo or video from the gallery.
+  Future<void> _attach() async {
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_outlined),
+            title: Text(ctx.tr('sendPhoto')),
+            onTap: () => Navigator.pop(ctx, 'photo'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.videocam_outlined),
+            title: Text(ctx.tr('sendVideo')),
+            onTap: () => Navigator.pop(ctx, 'video'),
+          ),
+        ]),
+      ),
+    );
+    if (pick == 'photo') await _sendPhoto();
+    if (pick == 'video') await _sendVideo();
+  }
+
+  Future<void> _sendVideo() async {
+    final f = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 90));
+    if (f == null) return;
+    setState(() => _sending = true);
+    try {
+      final bytes = await f.readAsBytes();
+      if (bytes.length > 25 * 1024 * 1024) {
+        if (mounted) showSnack(context, context.tr('videoTooBig'));
+        return;
+      }
+      final name = f.name.toLowerCase();
+      final (type, ext) = name.endsWith('.mov')
+          ? ('video/quicktime', 'mov')
+          : name.endsWith('.webm')
+              ? ('video/webm', 'webm')
+              : name.endsWith('.3gp')
+                  ? ('video/3gpp', '3gp')
+                  : ('video/mp4', 'mp4');
+      final path = await Repo.uploadChatMedia('chat/${widget.conversationId}', bytes, type, ext);
+      await Repo.sendMessage(widget.conversationId, '🎥', videoUrl: path);
     } catch (e) {
       if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
     } finally {
@@ -389,7 +441,9 @@ class _ChatScreenState extends State<ChatScreen> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        if (m.audioUrl != null)
+                        if (m.videoUrl != null)
+                          _ChatVideo(m.videoUrl!)
+                        else if (m.audioUrl != null)
                           VoiceBubble(url: m.audioUrl!, ms: m.audioMs, color: mine ? Colors.white : AppColors.primary)
                         else if (m.imageUrl != null)
                           GestureDetector(
@@ -476,8 +530,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         ? const SizedBox.shrink()
                         : Row(mainAxisSize: MainAxisSize.min, children: [
                             IconButton(
-                              onPressed: _sending ? null : _sendPhoto,
-                              icon: const Icon(Icons.photo_camera_outlined),
+                              onPressed: _sending ? null : _attach,
+                              icon: const Icon(Icons.perm_media_outlined),
                               tooltip: context.tr('sendPhoto'),
                             ),
                             VoiceRecorderButton(left: Repo.voiceLeft, onDone: _sendVoice, enabled: !_sending),
@@ -497,6 +551,26 @@ class _ChatScreenState extends State<ChatScreen> {
       ]),
     ).webFrame(maxWidth: 960);
   }
+}
+
+/// A video message: the private file opens through a short-lived signed link.
+class _ChatVideo extends StatelessWidget {
+  final String path;
+  const _ChatVideo(this.path);
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(
+          width: 220,
+          height: 220,
+          child: FutureBuilder<String?>(
+            future: Repo.chatMediaUrl(path),
+            builder: (context, snap) => snap.data == null
+                ? Container(color: Colors.black12, child: const Center(child: CircularProgressIndicator(strokeWidth: 2)))
+                : VideoBox(url: snap.data!),
+          ),
+        ),
+      );
 }
 
 class _SafetyNote extends StatelessWidget {

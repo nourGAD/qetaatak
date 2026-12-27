@@ -1940,6 +1940,7 @@ const Map<String, Map<String, String>> _strings = {
   'callReadyChannelOppo': {'ar': 'في أوبو/ريلمي: فعّل «الإشعارات المنبثقة» و«شاشة القفل» و«الصوت» للمكالمات الواردة', 'en': 'On Oppo/Realme: turn on "Floating notifications", "Lock screen" and "Sound" for incoming calls'},
   'continueApple': {'ar': 'الدخول بحساب Apple', 'en': 'Continue with Apple'},
   'appleFailed': {'ar': 'الدخول بـ Apple ماكملش، جرّب تاني أو ادخل بالإيميل', 'en': "Apple sign-in didn't finish. Try again or use email"},
+  'sendVideo': {'ar': 'ابعت فيديو', 'en': 'Send video'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

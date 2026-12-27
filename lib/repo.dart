@@ -535,7 +535,8 @@ class Repo {
       .order('created_at', ascending: true)
       .map((rows) => rows.map(Message.fromMap).toList());
 
-  static Future<void> sendMessage(int conversationId, String body, {String? imageUrl, String? audioUrl, int? audioMs}) =>
+  static Future<void> sendMessage(int conversationId, String body,
+          {String? imageUrl, String? audioUrl, int? audioMs, String? videoUrl}) =>
       db.from('messages').insert({
         'conversation_id': conversationId,
         'sender_id': myId,
@@ -543,6 +544,7 @@ class Repo {
         if (imageUrl != null) 'image_url': imageUrl,
         if (audioUrl != null) 'audio_url': audioUrl,
         if (audioMs != null) 'audio_ms': audioMs,
+        if (videoUrl != null) 'video_url': videoUrl,
       });
 
   // ---------- Voice calls ----------
@@ -1258,7 +1260,9 @@ class Repo {
   static Future<AiSuggestion> aiSuggest(Uint8List jpeg, String lang) async {
     final FunctionResponse res;
     try {
-      res = await db.functions.invoke('ai-listing', body: {'image': base64Encode(jpeg), 'lang': lang});
+      res = await db.functions
+          .invoke('ai-listing', body: {'image': base64Encode(jpeg), 'lang': lang})
+          .timeout(const Duration(seconds: 70), onTimeout: () => throw 'ai_failed');
     } on FunctionException catch (e) {
       final d = e.details;
       throw (d is Map && d['error'] != null) ? '${d['error']}' : 'ai_failed';

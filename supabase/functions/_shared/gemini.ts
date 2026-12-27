@@ -25,3 +25,10 @@ export async function geminiModel(key: string): Promise<string> {
   } catch { /* fall back */ }
   return "gemini-flash-latest";
 }
+
+/** Models to try in order: the main flash model, then "lite" ones. On Google's free tier each model has
+ *  its own daily quota, so when one says 429 (quota used up) the next can still answer. */
+export async function geminiModels(key: string): Promise<string[]> {
+  const main = await geminiModel(key);
+  return [...new Set([main, "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"])];
+}
