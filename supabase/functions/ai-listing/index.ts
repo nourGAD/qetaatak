@@ -67,7 +67,8 @@ If the photo shows no sellable item, return {"error":"no_item"}.`;
     let res: Response | null = null;
     let failure = "";
     for (const model of await geminiModels(key)) {
-      res = await fetchRetry(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+      try {
+        res = await fetchRetry(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
         signal: AbortSignal.timeout(45000),
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -75,7 +76,13 @@ If the photo shows no sellable item, return {"error":"no_item"}.`;
           contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: image } }] }],
           generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
         }),
-      });
+        });
+      } catch (e) {
+        failure = `${model}: ${String(e).slice(0, 160)}`;
+        console.error("gemini", failure);
+        res = null;
+        continue; // timeout / network: try the next model
+      }
       if (res.ok) break;
       const body = await res.text();
       failure = `${model}: ${failDetail(res.status, body)}`;
@@ -85,7 +92,7 @@ If the photo shows no sellable item, return {"error":"no_item"}.`;
     }
     if (!res || !res.ok) {
       await reportStatus("gemini", false, failure);
-      return Response.json({ error: "ai_failed" }, { status: 502, headers: cors });
+      return Response.json({ error: "ai_failed", detail: failure }, { status: 502, headers: cors });
     }
     await reportStatus("gemini", true);
     const out = await res.json();
@@ -108,6 +115,7 @@ If the photo shows no sellable item, return {"error":"no_item"}.`;
     }, { headers: cors });
   } catch (e) {
     console.error(e);
-    return Response.json({ error: "server" }, { status: 500, headers: cors });
+    await reportStatus("ai_listing", false, String(e).slice(0, 200));
+    return Response.json({ error: "server", detail: String(e).slice(0, 200) }, { status: 500, headers: cors });
   }
 }));
