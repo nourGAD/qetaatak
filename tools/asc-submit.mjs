@@ -67,7 +67,7 @@ if(r.j.data){const id=r.j.data.id;const cur=r.j.data.attributes||{};
   // newer optional booleans: answer only if Apple exposes them on this declaration
   for(const k of ['datingAndRelationships','sharedLocation']) if(k in cur) a[k]=false;
   a.ageRatingOverrideV2='NONE';
-  const rr=await req('PATCH',`/ageRatingDeclarations/${id}`,{data:{type:'ageRatingDeclarations',id,attributes:a}});console.log('AGE',rr.s,JSON.stringify(rr.j).slice(0,800));}
+  const rr=await req('PATCH',`/ageRatingDeclarations/${id}`,{data:{type:'ageRatingDeclarations',id,attributes:a}});console.log('::notice::AGE',rr.s,JSON.stringify(rr.j).slice(0,1500).replaceAll('%','%25'));}
 // review detail
 r=await req('GET',`/appStoreVersions/${ver.id}/appStoreReviewDetail`);
 const rdAttrs={contactFirstName:'Nour',contactLastName:'Gad',contactPhone:'+201111200148',contactEmail:'nour0gad@gmail.com',demoAccountRequired:!!process.env.DEMO_EMAIL,notes:meta.review.notes,...(process.env.DEMO_EMAIL?{demoAccountName:process.env.DEMO_EMAIL,demoAccountPassword:process.env.DEMO_PASSWORD}:{})};
@@ -119,11 +119,11 @@ if(!sub){console.log('::notice::SUBMIT RESULT no reviewSubmission available');}
 else{
   let ir=await req('GET',`/reviewSubmissions/${sub.id}/items?limit=20`);
   const hasVersion=(ir.j.data||[]).some(it=>it.relationships?.appStoreVersion?.data?.id===ver.id);
-  console.log('ITEMS existing',(ir.j.data||[]).length,'hasVersion',hasVersion);
+  console.log('::notice::ITEMS existing',(ir.j.data||[]).length,'hasVersion',hasVersion,JSON.stringify(ir.j).slice(0,800).replaceAll('%','%25'));
   let itemOk=hasVersion;
   if(!hasVersion){
     ir=await req('POST','/reviewSubmissionItems',{data:{type:'reviewSubmissionItems',relationships:{reviewSubmission:{data:{type:'reviewSubmissions',id:sub.id}},appStoreVersion:{data:{type:'appStoreVersions',id:ver.id}}}}});
-    console.log('ITEM',ir.s,JSON.stringify(ir.j).slice(0,3000));
+    console.log('::notice::ITEM',ir.s,JSON.stringify(ir.j).slice(0,2500).replaceAll('%','%25'));
     itemOk=!!ir.j.data;
   }
   if(!itemOk){console.log('::notice::SUBMIT RESULT version item failed, not submitted');}
