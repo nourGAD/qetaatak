@@ -8,14 +8,14 @@ const unsigned=`${b64u({alg:'ES256',kid,typ:'JWT'})}.${b64u({iss,iat:now,exp:now
 const sig=crypto.sign('sha256',Buffer.from(unsigned),{key:p8,dsaEncoding:'ieee-p1363'}).toString('base64url');
 const H={Authorization:`Bearer ${unsigned}.${sig}`,'Content-Type':'application/json'};
 const API='https://api.appstoreconnect.apple.com/v1';
-async function req(m,path,body){const r=await fetch(API+path,{method:m,headers:H,body:body?JSON.stringify(body):undefined});const t=await r.text();let j;try{j=JSON.parse(t)}catch{j={raw:t}} if(!r.ok){console.log('ERR',m,path,r.status,JSON.stringify(j).slice(0,4000));} return {s:r.status,j};}
+async function req(m,path,body){const r=await fetch(API+path,{method:m,headers:H,body:body?JSON.stringify(body):undefined});const t=await r.text();let j;try{j=JSON.parse(t)}catch{j={raw:t}} if(!r.ok){console.log('ERR',m,path,r.status,JSON.stringify(j).slice(0,800));} return {s:r.status,j};}
 const meta=JSON.parse(fs.readFileSync('tools/metadata.json','utf8'));
-const PRIV='https://nourgad.github.io/sahtein-privacy/';
-let r=await req('GET',`/apps?filter[bundleId]=com.nourgad.sahtein`);
+const PRIV='https://qetaatak.com/privacy';
+let r=await req('GET',`/apps?filter[bundleId]=com.Qetaatak`);
 const app=r.j.data[0]; console.log('APP',app.id,app.attributes.name);
 r=await req('GET',`/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5&include=preReleaseVersion`);
 for(const b of r.j.data) console.log('BUILD',b.id,b.attributes.version,b.attributes.processingState,b.attributes.uploadedDate);
-const build=r.j.data.find(b=>b.attributes.version==='13'&&b.attributes.processingState==='VALID')||r.j.data.find(b=>b.attributes.processingState==='VALID')||r.j.data[0];
+const build=r.j.data.find(b=>false&&b.attributes.processingState==='VALID')||r.j.data.find(b=>b.attributes.processingState==='VALID')||r.j.data[0];
 const pre=(r.j.included||[]).find(x=>x.id===build.relationships.preReleaseVersion.data.id);
 const verStr=pre.attributes.version; console.log('LATEST BUILD',build.attributes.version,'VERSION',verStr);
 r=await req('GET',`/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=10`);
@@ -26,13 +26,12 @@ let ver=(r.j.data||[]).find(v=>v.attributes.versionString===verStr&&EDITABLE.inc
   ||(r.j.data||[]).find(v=>v.attributes.versionString===verStr);
 if(!ver){r=await req('POST','/appStoreVersions',{data:{type:'appStoreVersions',attributes:{platform:'IOS',versionString:verStr,releaseType:'MANUAL'},relationships:{app:{data:{type:'apps',id:app.id}}}}});ver=r.j.data;}
 if(!ver){console.log('::notice::SUBMIT RESULT no editable version found');process.exit(1);}
-if(ver.attributes.versionString!==verStr||ver.attributes.releaseType!=='MANUAL'){
-  const pr=await req('PATCH',`/appStoreVersions/${ver.id}`,{data:{type:'appStoreVersions',id:ver.id,attributes:{versionString:verStr,releaseType:'MANUAL'}}});
+if(ver.attributes.versionString!==verStr||ver.attributes.releaseType!=='MANUAL'||ver.attributes.copyright!==meta.app.copyright){
+  const pr=await req('PATCH',`/appStoreVersions/${ver.id}`,{data:{type:'appStoreVersions',id:ver.id,attributes:{versionString:verStr,releaseType:'MANUAL',copyright:meta.app.copyright}}});
   console.log('VERSION PATCH',pr.s);
   if(pr.j.data) ver=pr.j.data;
 }
 console.log('VERSION ID',ver.id,ver.attributes.versionString,ver.attributes.appStoreState);
-if(!ver.attributes.copyright){const cr=await req('PATCH',`/appStoreVersions/${ver.id}`,{data:{type:'appStoreVersions',id:ver.id,attributes:{copyright:'2026 Nour Gad'}}});console.log('COPYRIGHT PATCH',cr.s);}
 const br=await req('PATCH',`/appStoreVersions/${ver.id}/relationships/build`,{data:{type:'builds',id:build.id}});console.log('BUILD LINK',br.s,'build',build.attributes.version);
 // version localizations
 r=await req('GET',`/appStoreVersions/${ver.id}/appStoreVersionLocalizations?limit=20`);
@@ -47,7 +46,7 @@ for(const [locale,L] of Object.entries(meta.localizations)){
 r=await req('GET',`/apps/${app.id}/appInfos?limit=5`);
 const info=r.j.data.find(i=>['PREPARE_FOR_SUBMISSION','DEVELOPER_REJECTED','REJECTED'].includes(i.attributes.state))||r.j.data[0];
 console.log('APPINFO',info.id,info.attributes.state);
-await req('PATCH',`/appInfos/${info.id}`,{data:{type:'appInfos',id:info.id,relationships:{primaryCategory:{data:{type:'appCategories',id:'HEALTH_AND_FITNESS'}},secondaryCategory:{data:{type:'appCategories',id:'LIFESTYLE'}}}}});
+await req('PATCH',`/appInfos/${info.id}`,{data:{type:'appInfos',id:info.id,relationships:{primaryCategory:{data:{type:'appCategories',id:'SHOPPING'}},secondaryCategory:{data:{type:'appCategories',id:'LIFESTYLE'}}}}});
 r=await req('GET',`/appInfos/${info.id}/appInfoLocalizations?limit=20`);
 for(const [locale,L] of Object.entries(meta.localizations)){
   const attrs={name:L.name,subtitle:L.subtitle,privacyPolicyUrl:PRIV};
@@ -61,9 +60,9 @@ for(const [locale,L] of Object.entries(meta.localizations)){
 r=await req('GET',`/appInfos/${info.id}/ageRatingDeclaration`);
 if(r.j.data){const id=r.j.data.id;const cur=r.j.data.attributes||{};
   const freq=['alcoholTobaccoOrDrugUseOrReferences','contests','gamblingSimulated','gunsOrOtherWeapons','horrorOrFearThemes','matureOrSuggestiveThemes','medicalOrTreatmentInformation','profanityOrCrudeHumor','sexualContentGraphicAndNudity','sexualContentOrNudity','violenceCartoonOrFantasy','violenceRealistic','violenceRealisticProlongedGraphicOrSadistic'];
-  const bools={advertising:false,ageAssurance:false,gambling:false,healthOrWellnessTopics:true,lootBox:false,messagingAndChat:false,parentalControls:false,socialMedia:false,socialMediaAgeRestricted:false,unrestrictedWebAccess:false,userGeneratedContent:false};
+  const bools={advertising:true,ageAssurance:false,gambling:false,healthOrWellnessTopics:false,lootBox:false,messagingAndChat:true,parentalControls:false,socialMedia:true,socialMediaAgeRestricted:false,unrestrictedWebAccess:true,userGeneratedContent:true};
   const a={};
-  for(const k of freq) a[k]='NONE';
+  for(const k of freq) a[k]=(k==='contests')?'INFREQUENT':'NONE';
   Object.assign(a,bools);
   for(const k of ['datingAndRelationships','sharedLocation']) if(k in cur) a[k]=false;
   a.ageRatingOverrideV2='NONE';
@@ -86,7 +85,7 @@ if(r.j.data){const id=r.j.data.id;const cur=r.j.data.attributes||{};
 }
 // review detail
 r=await req('GET',`/appStoreVersions/${ver.id}/appStoreReviewDetail`);
-const rdAttrs={contactFirstName:'Nour',contactLastName:'Gad',contactPhone:'+201111200148',contactEmail:'nour0gad@gmail.com',demoAccountRequired:false,notes:meta.review.notes};
+const rdAttrs={contactFirstName:'Nour',contactLastName:'Gad',contactPhone:'+201111200148',contactEmail:'nour0gad@gmail.com',demoAccountRequired:!!process.env.DEMO_EMAIL,notes:meta.review.notes,...(process.env.DEMO_EMAIL?{demoAccountName:process.env.DEMO_EMAIL,demoAccountPassword:process.env.DEMO_PASSWORD}:{})};
 if(r.j.data) await req('PATCH',`/appStoreReviewDetails/${r.j.data.id}`,{data:{type:'appStoreReviewDetails',id:r.j.data.id,attributes:rdAttrs}});
 else await req('POST','/appStoreReviewDetails',{data:{type:'appStoreReviewDetails',attributes:rdAttrs,relationships:{appStoreVersion:{data:{type:'appStoreVersions',id:ver.id}}}}});
 console.log('REVIEW DETAIL done');
@@ -119,23 +118,20 @@ for(const [locale,dirs] of [['ar-SA',{APP_IPHONE_67:'ar',APP_IPAD_PRO_3GEN_129:'
     console.log('::notice::SET RESULT',locale,type,'count',(er.j.data||[]).length,(er.j.data||[]).map(s=>`${s.attributes.fileName}:${s.attributes.assetDeliveryState?.state}`).join(' '));
   }
 }
-// submit: reuse an existing draft submission if present, add version 0.8.0 as an item, then submit
-r=await req('GET',`/apps/${app.id}/reviewSubmissions?filter[platform]=IOS&include=appStoreVersionForReview,items&limit=20`);
-let sub=null;
-for(const x of (r.j.data||[])){console.log('EXISTING SUBMISSION',x.id,x.attributes.state,x.relationships?.appStoreVersionForReview?.data?.id||'-');}
-sub=(r.j.data||[]).find(x=>x.attributes.state==='READY_FOR_REVIEW'&&x.relationships?.appStoreVersionForReview?.data?.id===ver.id)
-  ||(r.j.data||[]).find(x=>x.attributes.state==='READY_FOR_REVIEW');
+// submit: reuse any open reviewSubmission, make sure it includes this version, then submit
+async function openSubmission(){
+  const gr=await req('GET',`/apps/${app.id}/reviewSubmissions?filter[platform]=IOS&limit=10`);
+  return (gr.j.data||[]).find(x=>x.attributes.state==='READY_FOR_REVIEW');
+}
+let sub=await openSubmission();
+if(sub) console.log('SUBMISSION REUSE',sub.id,sub.attributes.state);
 if(!sub){
   r=await req('POST','/reviewSubmissions',{data:{type:'reviewSubmissions',attributes:{platform:'IOS'},relationships:{app:{data:{type:'apps',id:app.id}}}}});
-  console.log('SUBMISSION CREATE',r.s,JSON.stringify(r.j).slice(0,1000));
-  sub=r.j.data;
-  if(!sub){ // a draft may already exist (409): re-fetch and reuse it
-    r=await req('GET',`/apps/${app.id}/reviewSubmissions?filter[platform]=IOS&include=appStoreVersionForReview,items&limit=20`);
-    sub=(r.j.data||[]).find(x=>x.attributes.state==='READY_FOR_REVIEW');
-    console.log('SUBMISSION REUSED AFTER 409',sub?.id);
-  }
+  console.log('SUBMISSION CREATE',r.s,JSON.stringify(r.j).slice(0,500));
+  sub=r.j.data||await openSubmission();
 }
-if(sub){
+if(!sub){console.log('::notice::SUBMIT RESULT no reviewSubmission available');}
+else{
   let ir=await req('GET',`/reviewSubmissions/${sub.id}/items?limit=20`);
   const hasVersion=(ir.j.data||[]).some(it=>it.relationships?.appStoreVersion?.data?.id===ver.id);
   console.log('::notice::ITEMS existing',(ir.j.data||[]).length,'hasVersion',hasVersion,JSON.stringify(ir.j).slice(0,800).replaceAll('%','%25'));
@@ -148,7 +144,7 @@ if(sub){
   if(!itemOk){console.log('::notice::SUBMIT RESULT version item failed, not submitted');}
   else{
     let sr2=await req('PATCH',`/reviewSubmissions/${sub.id}`,{data:{type:'reviewSubmissions',id:sub.id,attributes:{submitted:true}}});
-    console.log('::notice::SUBMIT RESULT',sr2.s,sr2.j.data?.attributes?.state||'',JSON.stringify(sr2.j).slice(0,3000));
+    console.log('::notice::SUBMIT RESULT',sr2.s,sr2.j.data?.attributes?.state||'',JSON.stringify(sr2.j).slice(0,3000).replaceAll('%','%25'));
   }
-} else console.log('::notice::SUBMIT RESULT no submission available');
+}
 console.log('DONE');
