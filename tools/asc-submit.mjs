@@ -66,21 +66,21 @@ if(r.j.data){const id=r.j.data.id;const cur=r.j.data.attributes||{};
   Object.assign(a,bools);
   for(const k of ['datingAndRelationships','sharedLocation']) if(k in cur) a[k]=false;
   a.ageRatingOverrideV2='NONE';
-  const rr=await req('PATCH',`/ageRatingDeclarations/${id}`,{data:{type:'ageRatingDeclarations',id,attributes:a}});console.log('::notice::AGE',rr.s,JSON.stringify(rr.j).slice(0,1500).replaceAll('%','%25'));}
+  const rr=await req('PATCH',`/ageRatingDeclarations/${id}`,{data:{type:'ageRatingDeclarations',id,attributes:a}});console.log('AGE',rr.s,JSON.stringify(rr.j).slice(0,1500).replaceAll('%','%25'));}
 // content rights + free pricing (both gate the version item)
 {
   const cr=await req('PATCH',`/apps/${app.id}`,{data:{type:'apps',id:app.id,attributes:{contentRightsDeclaration:'USES_THIRD_PARTY_CONTENT'}}});
-  console.log('::notice::CONTENT RIGHTS',cr.s,JSON.stringify(cr.j).slice(0,500).replaceAll('%','%25'));
+  console.log('CONTENT RIGHTS',cr.s,JSON.stringify(cr.j).slice(0,500).replaceAll('%','%25'));
   const ps=await req('GET',`/apps/${app.id}/appPriceSchedule?include=manualPrices`);
   const manualCount=(ps.j.included||[]).filter(x=>x.type==='appPrices').length;
-  console.log('::notice::PRICE SCHEDULE existing',ps.s,'manualPrices',manualCount,JSON.stringify(ps.j).slice(0,300).replaceAll('%','%25'));
+  console.log('PRICE SCHEDULE existing',ps.s,'manualPrices',manualCount,JSON.stringify(ps.j).slice(0,300).replaceAll('%','%25'));
   if(!ps.j.data||manualCount===0){
     const pp=await req('GET',`/apps/${app.id}/appPricePoints?filter[territory]=USA&limit=200`);
     const free=(pp.j.data||[]).find(x=>parseFloat(x.attributes.customerPrice)===0);
-    console.log('::notice::FREE PRICE POINT',free?.id||'none');
+    console.log('FREE PRICE POINT',free?.id||'none');
     if(free){
       const pr2=await req('POST','/appPriceSchedules',{data:{type:'appPriceSchedules',relationships:{app:{data:{type:'apps',id:app.id}},baseTerritory:{data:{type:'territories',id:'USA'}},manualPrices:{data:[{type:'appPrices',id:'${price-1}'}]}}},included:[{type:'appPrices',id:'${price-1}',attributes:{startDate:null,endDate:null},relationships:{appPricePoint:{data:{type:'appPricePoints',id:free.id}}}}]});
-      console.log('::notice::PRICE CREATE',pr2.s,JSON.stringify(pr2.j).slice(0,800).replaceAll('%','%25'));
+      console.log('PRICE CREATE',pr2.s,JSON.stringify(pr2.j).slice(0,800).replaceAll('%','%25'));
     }
   }
 }
@@ -116,7 +116,7 @@ for(const [locale,dirs] of [['ar-SA',{APP_IPHONE_67:'ar',APP_IPAD_PRO_3GEN_129:'
       await req('PATCH',`/appScreenshots/${shot.id}`,{data:{type:'appScreenshots',id:shot.id,attributes:{uploaded:true,sourceFileChecksum:md5}}});
     }
     er=await req('GET',`/appScreenshotSets/${set.id}/appScreenshots?limit=20`);
-    console.log('::notice::SET RESULT',locale,type,'count',(er.j.data||[]).length,(er.j.data||[]).map(s=>`${s.attributes.fileName}:${s.attributes.assetDeliveryState?.state}`).join(' '));
+    console.log('SET RESULT',locale,type,'count',(er.j.data||[]).length,(er.j.data||[]).map(s=>`${s.attributes.fileName}:${s.attributes.assetDeliveryState?.state}`).join(' '));
   }
 }
 // submit: reuse any open reviewSubmission, make sure it includes this version, then submit
