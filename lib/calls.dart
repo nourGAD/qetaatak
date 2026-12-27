@@ -50,7 +50,24 @@ class Calls {
   static Timer? _pollRing;
   static final _shown = <String>{};
 
-  static bool get _callkit => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get _callkit =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+  static bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// iPhone: save the Apple VoIP token so calls ring while the app is closed.
+  static Future<void> _registerVoip([String? token]) async {
+    if (!_ios || myId == null) return;
+    try {
+      var t = token ?? '${await FlutterCallkitIncoming.getDevicePushTokenVoIP() ?? ''}';
+      // Saved by the iOS side when PushKit gave the token before Flutter was ready.
+      if (t.length < 32) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.reload();
+        t = prefs.getString('voip_token') ?? '';
+      }
+      if (t.length >= 32) await Repo.registerVoip(t);
+    } catch (_) {}
+  }
 
   /// Call once at start-up (after Supabase is ready).
   static Future<void> init() async {
@@ -60,6 +77,10 @@ class Calls {
       FlutterCallkitIncoming.onEvent.listen((event) {
         if (event == null) return;
         final body = Map<String, dynamic>.from(event.body as Map? ?? const {});
+        if (event.event == Event.actionDidUpdateDevicePushTokenVoip) {
+          _registerVoip('${body['deviceTokenVoIP'] ?? ''}');
+          return;
+        }
         final id = '${body['id'] ?? ''}';
         if (id.isEmpty) return;
         switch (event.event) {
@@ -85,8 +106,12 @@ class Calls {
         }
       } catch (_) {}
     }
-    db.auth.onAuthStateChange.listen((_) => _listenWeb());
+    db.auth.onAuthStateChange.listen((e) {
+      _listenWeb();
+      if (e.event == AuthChangeEvent.signedIn) _registerVoip();
+    });
     _listenWeb();
+    _registerVoip();
     // Safety net while the app is open: if push AND realtime both miss a call (seen on real
     // phones with build 411), poll for a ringing call every few seconds and ring anyway.
     _pollRing?.cancel();
@@ -145,7 +170,10 @@ class Calls {
 
   static bool get _appOpen {
     try {
-      return WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed && navigatorKey.currentState != null;
+      // null = no lifecycle event yet (seen on iPhone right after start); the navigator check keeps
+      // background isolates (no screen) out.
+      final st = WidgetsBinding.instance.lifecycleState;
+      return (st == null || st == AppLifecycleState.resumed) && navigatorKey.currentState != null;
     } catch (_) {
       return false; // background isolate: no app on screen
     }

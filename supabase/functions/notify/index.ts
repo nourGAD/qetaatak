@@ -15,6 +15,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { deliverCouponPush, type CouponLang } from "./coupon_push.ts";
 import { channelCoupons, channelCouponBlocks, splitChannelBlocks } from "../_shared/channel_deals.ts";
 import { fetchRetry } from "../_shared/http.ts";
+import { apnsReady, sendVoip } from "../_shared/apns.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -779,40 +780,63 @@ async function updateAnnounce(b: Record<string, unknown>) {
   return { sent, users: users.length };
 }
 
-/** Incoming voice call: a data-only, high-priority push so the phone rings (CallKit screen) even when the app is closed. */
+/** Incoming voice call: a data-only, high-priority push so the phone rings (CallKit screen) even when the
+ *  app is closed — FCM for Android, an Apple VoIP push for iPhones. */
 async function pushCall(b: Record<string, unknown>) {
   const userId = String(b.user_id ?? ""), callId = String(b.call_id ?? "");
-  const sa = serviceAccount();
-  if (!sa || !userId || !callId) return { sent: 0 };
+  if (!userId || !callId) return { sent: 0 };
+  const name = String(b.name ?? "").slice(0, 60), avatar = String(b.avatar ?? "");
   const log = (stage: string, detail: string) =>
     supabase.from("call_events").insert({ call_id: callId, stage, detail: detail.slice(0, 300) }).then(() => {}, () => {});
-  const { data: devices } = await supabase.from("device_tokens").select("token").eq("user_id", userId);
-  if (!devices?.length) {
-    await log("push_failed", "no push token: the callee never opened the Android app with notifications");
-    return { sent: 0 };
-  }
-  const access = await fcmAccessToken(sa);
-  if (!access) {
-    await log("push_failed", "FCM access token");
-    return { sent: 0 };
-  }
   let sent = 0;
-  const errors: string[] = [];
-  for (const d of devices) {
-    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-      method: "POST",
-      signal: AbortSignal.timeout(8000),
-      headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
-      body: JSON.stringify({ message: {
-        token: d.token,
-        data: { type: "call", call_id: callId, name: String(b.name ?? "").slice(0, 60), avatar: String(b.avatar ?? "") },
-        android: { priority: "high", ttl: "40s" },
-      } }),
-    }).catch((e) => { errors.push(String(e).slice(0, 80)); return null; });
-    if (res?.ok) sent++;
-    else if (res) errors.push(`${res.status} ${(await res.text()).match(/"status"\s*:\s*"([A-Z_]+)/)?.[1] ?? ""}`.trim());
+  const notes: string[] = [];
+
+  // iPhones
+  const { data: voip } = await supabase.from("voip_tokens").select("token").eq("user_id", userId);
+  if (voip?.length) {
+    if (!apnsReady()) {
+      notes.push(`iphone: ${voip.length} device(s) but the APNs key isn't set`);
+    } else {
+      for (const v of voip) {
+        let r = await sendVoip(v.token, { type: "call", call_id: callId, name, avatar }).catch((e) => String(e).slice(0, 80));
+        // A development build's token only works on Apple's sandbox server.
+        if (r.includes("BadDeviceToken")) r = await sendVoip(v.token, { type: "call", call_id: callId, name, avatar }, true).catch((e) => String(e).slice(0, 80));
+        if (r === "ok") sent++;
+        else {
+          notes.push(`iphone ${r}`);
+          if (r.startsWith("410")) await supabase.from("voip_tokens").delete().eq("token", v.token);
+        }
+      }
+    }
   }
-  await log(sent > 0 ? "push_sent" : "push_failed", `${sent}/${devices.length} devices${errors.length ? "; " + errors.join(", ") : ""}`);
+
+  // Android
+  const sa = serviceAccount();
+  const { data: devices } = await supabase.from("device_tokens").select("token").eq("user_id", userId);
+  const access = sa && devices?.length ? await fcmAccessToken(sa) : null;
+  if (sa && access && devices) {
+    for (const d of devices) {
+      const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+        method: "POST",
+        signal: AbortSignal.timeout(8000),
+        headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
+        body: JSON.stringify({ message: {
+          token: d.token,
+          data: { type: "call", call_id: callId, name, avatar },
+          android: { priority: "high", ttl: "40s" },
+        } }),
+      }).catch((e) => { notes.push(String(e).slice(0, 80)); return null; });
+      if (res?.ok) sent++;
+      else if (res) notes.push(`${res.status} ${(await res.text()).match(/"status"\s*:\s*"([A-Z_]+)/)?.[1] ?? ""}`.trim());
+    }
+  }
+  const total = (voip?.length ?? 0) + (devices?.length ?? 0);
+  if (!total) {
+    await log("push_failed", "no push token: the callee hasn't opened the app with notifications on");
+    return { sent: 0 };
+  }
+  await log(sent > 0 ? "push_sent" : "push_failed",
+    `${sent}/${total} devices (${voip?.length ?? 0} iphone, ${devices?.length ?? 0} android)${notes.length ? "; " + notes.join(", ") : ""}`);
   return { sent };
 }
 

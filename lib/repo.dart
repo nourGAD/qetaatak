@@ -764,6 +764,9 @@ class Repo {
   static Future<void> registerDevice(String token) =>
       db.rpc('register_device', params: {'p_token': token, 'p_platform': 'android'});
 
+  /// iPhone: the Apple VoIP token that lets a call ring while the app is closed.
+  static Future<void> registerVoip(String token) => db.rpc('register_voip', params: {'p_token': token});
+
   static Future<void> unregisterDevice(String token) => db.rpc('unregister_device', params: {'p_token': token});
 
   // ---------- Admin (the database checks is_admin on every call) ----------

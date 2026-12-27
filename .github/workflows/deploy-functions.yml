@@ -40,6 +40,24 @@ jobs:
             rm fcm.env
           fi
 
+      - name: Apple push key for iPhone calls
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        env:
+          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          APNS_KEY_P8: ${{ secrets.APNS_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$APNS_KEY_P8" ] && [ -n "$APNS_KEY_ID" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            { printf 'APNS_KEY_ID=%s\n' "$APNS_KEY_ID"
+              printf 'APPLE_TEAM_ID=%s\n' "$APPLE_TEAM_ID"
+              printf 'APNS_KEY_P8_B64=%s\n' "$(printf '%s' "$APNS_KEY_P8" | base64 -w0)"; } > apns.env
+            npx -y supabase@2 secrets set --env-file apns.env --project-ref "$PROJECT_REF"
+            rm apns.env
+            echo "APNs key set"
+          else
+            echo "APNS_KEY_ID / APNS_KEY_P8 secrets are missing (iPhone calls ring only while the app is open)"
+          fi
+
       - name: Serper key for store search
         if: env.SUPABASE_ACCESS_TOKEN != ''
         env:
