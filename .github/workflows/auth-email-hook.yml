@@ -7,6 +7,9 @@ on:
       mode:
         description: "on = send login emails through auth-email; off = Supabase's own sender; check = only show settings"
         default: "on"
+      test_to:
+        description: "Optional: send a password-reset code to this address to test"
+        default: ""
 jobs:
   apply:
     runs-on: ubuntu-latest
@@ -63,3 +66,18 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" --data-urlencode "sql=$Q2" \
             --data-urlencode "iso_timestamp_start=$(date -u -d '-6 hours' +%Y-%m-%dT%H:%M:%SZ)" \
             | jq -c '.result[]? | {timestamp, m: (.event_message | .[0:250])}' | head -20 || true
+      - name: Test send + last result
+        env:
+          TEST_TO: ${{ inputs.test_to }}
+        run: |
+          URL="https://$REF.supabase.co"
+          SR=$(curl -sS "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+               | jq -r '[.[] | select(.name=="service_role" or .type=="secret")][0].api_key')
+          echo "::add-mask::$SR"
+          if [ -n "$TEST_TO" ]; then
+            jq -n --arg e "$TEST_TO" '{email:$e}' > r.json
+            curl -sS -X POST "$URL/auth/v1/recover" -H "apikey: $SR" -H "Content-Type: application/json" -d @r.json -w "\nrecover HTTP %{http_code}\n"
+            rm r.json
+            sleep 8
+          fi
+          curl -sS "$URL/rest/v1/app_status?key=eq.auth_email" -H "apikey: $SR" -H "Authorization: Bearer $SR"; echo
