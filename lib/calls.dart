@@ -87,7 +87,7 @@ class Calls {
           case Event.actionCallAccept:
             _openIncoming(id, '${body['nameCaller'] ?? ''}', body['avatar'] as String?, autoAnswer: true);
           case Event.actionCallDecline:
-            Repo.endCall(id, 'declined').catchError((_) {});
+            if (!_closedByUs.contains(id)) Repo.endCall(id, 'declined').catchError((_) {});
           default:
             break;
         }
@@ -322,8 +322,13 @@ class Calls {
     ));
   }
 
+  /// Calls whose phone ringing screen we closed ourselves (our own screen took over). On iPhone,
+  /// closing CallKit reports "declined" back; that must not end the call.
+  static final _closedByUs = <String>{};
+
   static Future<void> endRinging(String id) async {
     if (_callkit) {
+      _closedByUs.add(id);
       try {
         await FlutterCallkitIncoming.endCall(id);
       } catch (_) {}
