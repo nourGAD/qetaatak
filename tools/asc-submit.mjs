@@ -71,9 +71,10 @@ if(r.j.data){const id=r.j.data.id;const cur=r.j.data.attributes||{};
 {
   const cr=await req('PATCH',`/apps/${app.id}`,{data:{type:'apps',id:app.id,attributes:{contentRightsDeclaration:'USES_THIRD_PARTY_CONTENT'}}});
   console.log('::notice::CONTENT RIGHTS',cr.s,JSON.stringify(cr.j).slice(0,500).replaceAll('%','%25'));
-  const ps=await req('GET',`/apps/${app.id}/appPriceSchedule`);
-  console.log('::notice::PRICE SCHEDULE existing',ps.s,JSON.stringify(ps.j).slice(0,300).replaceAll('%','%25'));
-  if(!ps.j.data){
+  const ps=await req('GET',`/apps/${app.id}/appPriceSchedule?include=manualPrices`);
+  const manualCount=(ps.j.included||[]).filter(x=>x.type==='appPrices').length;
+  console.log('::notice::PRICE SCHEDULE existing',ps.s,'manualPrices',manualCount,JSON.stringify(ps.j).slice(0,300).replaceAll('%','%25'));
+  if(!ps.j.data||manualCount===0){
     const pp=await req('GET',`/apps/${app.id}/appPricePoints?filter[territory]=USA&limit=200`);
     const free=(pp.j.data||[]).find(x=>parseFloat(x.attributes.customerPrice)===0);
     console.log('::notice::FREE PRICE POINT',free?.id||'none');
