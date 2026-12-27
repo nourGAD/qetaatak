@@ -1,0 +1,73 @@
+{
+ "ageRating": {
+  "expected": "12+ to 17+ (unrestricted user-generated content / marketplace messaging; answer honestly: UGC yes, messaging yes)",
+  "note": "Privacy policy says app not intended for children under 18. Expect Apple to rate 17+ if UGC unrestricted; do not claim 4+."
+ },
+ "app": {
+  "appStoreConnectId": "6852179241",
+  "build": "9",
+  "bundleId": "com.Qetaatak",
+  "copyright": "© 2026 Nour Gad",
+  "marketingUrl": "https://qetaatak.com",
+  "name_ar": "قطعتك - Qetaatak",
+  "name_en": "Qetaatak - قطعتك",
+  "price": "Free",
+  "primaryCategory": "SHOPPING",
+  "privacyPolicyUrl": "https://qetaatak.com/privacy",
+  "release": "Manual release after approval",
+  "secondaryCategory": "LIFESTYLE",
+  "supportUrl": "https://qetaatak.com",
+  "version": "1.0.0"
+ },
+ "appPrivacy": {
+  "dataLinkedToUser": [
+   "Contact Info (email, name, phone optional)",
+   "User Content (listings, photos, messages)",
+   "Identifiers (user ID)",
+   "Usage Data (searches, views)"
+  ],
+  "dataNotLinked": [
+   "Diagnostics (crash data)",
+   "Identifiers (device token for notifications)"
+  ],
+  "note": "Grounded in https://qetaatak.com/privacy (updated 2026-12-20). Privacy page currently describes Qetaatak as Egypt marketplace; update to global wording before submission to match listing.",
+  "tracking": "Declare per actual iOS build: if AdMob/Meta SDK present in iOS build, declare Identifiers (Device ID) used for tracking + ATT prompt required. Verify iOS build SDKs before publishing answers."
+ },
+ "blockersBeforeSubmit": [
+  "Demo account credentials for App Review (create dedicated account)",
+  "Build 9 is in TestFlight external group but Build 8 is in Beta App Review; user decision was stay on Build 8 until production, then Build 9 — confirm which build goes to App Store review",
+  "Verify iOS build ad/tracking SDKs for App Privacy + ATT",
+  "Update privacy page global wording",
+  "EU Trader: user said leave EU included for PDF Toolkit; confirm same for Qetaatak"
+ ],
+ "localizations": {
+  "ar-SA": {
+   "description": "قطعتك Qetaatak تطبيق تسوق عالمي بيجمع لك الخصومات والكوبونات وعروض المتاجر في مكان واحد، وبيخليك تقارن الأسعار قبل ما تشتري عشان تختار أحسن سعر.\n\nعروض وكوبونات كل يوم\n• كوبونات خصم لمتاجر وتطبيقات كتير\n• عروض المتاجر بتتحدث باستمرار حسب بلدك\n• قارن سعر نفس المنتج بين المتاجر قبل الشراء\n\nبيع واشتري\n• انشر إعلانك وبيع جديد ومستعمل: موبايلات، عربيات وقطع غيار، عقارات، أجهزة وأثاث، موضة وخدمات\n• دور على اللي محتاجه حواليك واتفق مع البائع مباشرة من غير وسيط\n• مكالمات صوتية مجانية ورسائل فورية جوه التطبيق، من غير ما تدي رقمك لحد\n\nأكتر من تسوق\n• دور على شغل ووظائف حواليك وبره بلدك\n• حاسبة تكلفة البنا: حديد وأسمنت وطوب بأسعار النهارده\n• أخبار وأسعار مواد البنا والذهب والعملات\n\nقطعتك مجاني، والمستخدمين من بلاد كتير حوالين العالم. حمّل التطبيق وابدأ توفر من أول عملية شراء.",
+   "keywords": "خصومات,كوبونات,عروض,مقارنة أسعار,تسوق,بيع,شراء,مستعمل,وظائف,قطعتك",
+   "promotionalText": "عروض وكوبونات خصم كل يوم، قارن أسعار المتاجر قبل ما تشتري، وبيع واشتري جديد ومستعمل وكلم البائع مجانًا من جوه التطبيق.",
+   "subtitle": "خصومات وكوبونات ومقارنة أسعار",
+   "name": "قطعتك - Qetaatak"
+  },
+  "en-US": {
+   "description": "Qetaatak is a global shopping app that brings discounts, coupons and store offers together in one place, and lets you compare prices before you buy so you always pick the best deal.\n\nDAILY DEALS & COUPONS\n• Discount coupons for many stores and apps\n• Store offers updated continuously for your country\n• Compare the same product across stores before buying\n\nBUY & SELL\n• Post your listing and sell new and used items: phones, cars and spare parts, real estate, appliances and furniture, fashion and services\n• Find what you need near you and deal with the seller directly, no middleman\n• Free in-app voice calls and instant messages, without sharing your phone number\n\nMORE THAN SHOPPING\n• Search jobs near you and abroad\n• Building-cost calculator: steel, cement and bricks at today's prices\n• News and prices for building materials, gold and currencies\n\nQetaatak is free, with users from many countries around the world. Download it and start saving from your first purchase.",
+   "keywords": "deals,coupons,discounts,price comparison,shopping,buy,sell,used,jobs,qetaatak",
+   "promotionalText": "Daily deals and discount coupons, compare store prices before you buy, buy and sell new and used, and call sellers free inside the app.",
+   "subtitle": "Deals, coupons & price compare",
+   "name": "Qetaatak - قطعتك"
+  }
+ },
+ "review": {
+  "contact": {
+   "email": "nour0gad@gmail.com",
+   "firstName": "Nour",
+   "lastName": "Gad",
+   "phone": "+201111200148"
+  },
+  "demoAccountRequired": true,
+  "notes": "Browsing deals, coupons, price comparison, listings and jobs works without an account. Sign-in is required to post a listing, message or call a seller; a free account can be created in the app in under a minute with email and password (a confirmation code is sent by email). Voice calls are free in-app VoIP between Qetaatak users; to test, sign in, open any listing and tap the call button (a second account/device is needed to answer). Account deletion: Account > Delete account. User-generated content is moderated via in-app reporting and blocking."
+ },
+ "screenshots": {
+  "ipad_13": "ar-ipad/ and en-ipad/ 01-08, 2064x2752",
+  "iphone_6_9": "ar-iphone/ and en-iphone/ 01-08, 1320x2868, official navy logo, real site/app captures + feature cards (same set as Play, resized)"
+ }
+}
