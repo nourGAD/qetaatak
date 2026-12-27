@@ -47,19 +47,19 @@ jobs:
       - name: Recent auth email errors (last 24h)
         run: |
           Q="select timestamp, event_message from auth_logs where event_message ilike '%mail%' and (event_message ilike '%error%' or event_message ilike '%fail%') order by timestamp desc limit 15"
-          curl -sS -G "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs.all" \
+          curl -sS -G "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" --data-urlencode "sql=$Q" \
             --data-urlencode "iso_timestamp_start=$(date -u -d '-24 hours' +%Y-%m-%dT%H:%M:%SZ)" \
             | jq -c '.result[]? | {timestamp, msg: (.event_message | .[0:300])}' | head -20 || true
       - name: Recent calls to auth-email (last 6h)
         run: |
           Q="select timestamp, event_message from function_edge_logs where event_message ilike '%auth-email%' order by timestamp desc limit 15"
-          curl -sS -G "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs.all" \
+          curl -sS -G "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" --data-urlencode "sql=$Q" \
             --data-urlencode "iso_timestamp_start=$(date -u -d '-6 hours' +%Y-%m-%dT%H:%M:%SZ)" \
             | jq -c '.result[]? // .' | head -20 || true
           Q2="select timestamp, event_message from auth_logs order by timestamp desc limit 15"
-          curl -sS -G "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs.all" \
+          curl -sS -G "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" --data-urlencode "sql=$Q2" \
             --data-urlencode "iso_timestamp_start=$(date -u -d '-6 hours' +%Y-%m-%dT%H:%M:%SZ)" \
             | jq -c '.result[]? | {timestamp, m: (.event_message | .[0:250])}' | head -20 || true
