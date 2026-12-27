@@ -779,6 +779,46 @@ async function updateAnnounce(b: Record<string, unknown>) {
   return { sent, users: users.length };
 }
 
+
+/** iOS VoIP push (PushKit) straight to APNs. Needs Supabase secrets APNS_KEY_P8 (the .p8 text),
+ *  APNS_KEY_ID and APNS_TEAM_ID from the Apple Developer account. */
+let apnsJwt: { value: string; expires: number } | null = null;
+async function sendVoipPush(token: string, callId: string, name: string): Promise<{ ok: boolean; error?: string }> {
+  const keyP8 = Deno.env.get("APNS_KEY_P8") ?? "";
+  const keyId = Deno.env.get("APNS_KEY_ID") ?? "";
+  const teamId = Deno.env.get("APNS_TEAM_ID") ?? "";
+  if (!keyP8 || !keyId || !teamId) return { ok: false, error: "APNS secrets missing" };
+  try {
+    if (!apnsJwt || apnsJwt.expires < Date.now()) {
+      const pem = keyP8.replace(/-----[^-]+-----/g, "").replace(/\s/g, "");
+      const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+      const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+      const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      const unsigned = `${enc({ alg: "ES256", kid: keyId })}.${enc({ iss: teamId, iat: Math.floor(Date.now() / 1000) })}`;
+      const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned)));
+      const sigB64 = btoa(String.fromCharCode(...sig)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      apnsJwt = { value: `${unsigned}.${sigB64}`, expires: Date.now() + 50 * 60 * 1000 };
+    }
+    const res = await fetch(`https://api.push.apple.com/3/device/${token}`, {
+      method: "POST",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        authorization: `bearer ${apnsJwt.value}`,
+        "apns-topic": "com.Qetaatak.voip",
+        "apns-push-type": "voip",
+        "apns-priority": "10",
+        "apns-expiration": String(Math.floor(Date.now() / 1000) + 40),
+      },
+      body: JSON.stringify({ aps: {}, type: "call", call_id: callId, name }),
+    });
+    if (res.ok) return { ok: true };
+    const body = await res.text().catch(() => "");
+    return { ok: false, error: `${res.status} ${body.slice(0, 80)}` };
+  } catch (e) {
+    return { ok: false, error: String(e).slice(0, 80) };
+  }
+}
+
 /** Incoming voice call: a data-only, high-priority push so the phone rings (CallKit screen) even when the app is closed. */
 async function pushCall(b: Record<string, unknown>) {
   const userId = String(b.user_id ?? ""), callId = String(b.call_id ?? "");
@@ -786,9 +826,9 @@ async function pushCall(b: Record<string, unknown>) {
   if (!sa || !userId || !callId) return { sent: 0 };
   const log = (stage: string, detail: string) =>
     supabase.from("call_events").insert({ call_id: callId, stage, detail: detail.slice(0, 300) }).then(() => {}, () => {});
-  const { data: devices } = await supabase.from("device_tokens").select("token").eq("user_id", userId);
+  const { data: devices } = await supabase.from("device_tokens").select("token, platform").eq("user_id", userId);
   if (!devices?.length) {
-    await log("push_failed", "no push token: the callee never opened the Android app with notifications");
+    await log("push_failed", "no push token: the callee never opened the app with notifications");
     return { sent: 0 };
   }
   const access = await fcmAccessToken(sa);
@@ -799,6 +839,11 @@ async function pushCall(b: Record<string, unknown>) {
   let sent = 0;
   const errors: string[] = [];
   for (const d of devices) {
+    if (d.platform === "ios_voip") {
+      const r = await sendVoipPush(d.token, callId, String(b.name ?? "").slice(0, 60));
+      if (r.ok) sent++; else errors.push(`apns ${r.error}`);
+      continue;
+    }
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
       method: "POST",
       signal: AbortSignal.timeout(8000),

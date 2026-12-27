@@ -50,7 +50,7 @@ class Calls {
   static Timer? _pollRing;
   static final _shown = <String>{};
 
-  static bool get _callkit => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get _callkit => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
   /// Call once at start-up (after Supabase is ready).
   static Future<void> init() async {
@@ -60,6 +60,11 @@ class Calls {
       FlutterCallkitIncoming.onEvent.listen((event) {
         if (event == null) return;
         final body = Map<String, dynamic>.from(event.body as Map? ?? const {});
+        if (event.event == Event.actionDidUpdateDevicePushTokenVoip) {
+          final t = '${body['deviceTokenVoIP'] ?? ''}';
+          if (t.isNotEmpty && myId != null) Repo.registerDevice(t, platform: 'ios_voip').catchError((_) {});
+          return;
+        }
         final id = '${body['id'] ?? ''}';
         if (id.isEmpty) return;
         switch (event.event) {
@@ -84,6 +89,14 @@ class Calls {
           }
         }
       } catch (_) {}
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        try {
+          final t = await FlutterCallkitIncoming.getDevicePushTokenVoIP();
+          if (t != null && '$t'.isNotEmpty && myId != null) {
+            await Repo.registerDevice('$t', platform: 'ios_voip');
+          }
+        } catch (_) {}
+      }
     }
     db.auth.onAuthStateChange.listen((_) => _listenWeb());
     _listenWeb();
@@ -191,7 +204,7 @@ class Calls {
     final avatar = '${data['avatar'] ?? ''}';
     final open = _appOpen;
     var info = '$via, ${open ? 'app open' : 'app closed'}';
-    if (_callkit) {
+    if (_callkit && defaultTargetPlatform == TargetPlatform.android) {
       try {
         final fsi = await FlutterCallkitIncoming.canUseFullScreenIntent();
         if (fsi == false) info += ', full-screen not allowed';
@@ -268,6 +281,21 @@ class Calls {
         incomingCallNotificationChannelName: 'مكالمات قطعتك',
         isShowFullLockedScreen: true,
         isImportant: true,
+      ),
+      ios: IOSParams(
+        handleType: 'generic',
+        supportsVideo: false,
+        maximumCallGroups: 1,
+        maximumCallsPerCallGroup: 1,
+        audioSessionMode: 'voiceChat',
+        audioSessionActive: true,
+        audioSessionPreferredSampleRate: 44100.0,
+        audioSessionPreferredIOBufferDuration: 0.005,
+        supportsDTMF: false,
+        supportsHolding: false,
+        supportsGrouping: false,
+        supportsUngrouping: false,
+        ringtonePath: 'system_ringtone_default',
       ),
     ));
   }

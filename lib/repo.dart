@@ -761,8 +761,8 @@ class Repo {
       .update({'store_name': name.trim(), 'store_bio': bio.trim().isEmpty ? null : bio.trim()}).eq('id', myId!);
 
   // ---------- Push notifications ----------
-  static Future<void> registerDevice(String token) =>
-      db.rpc('register_device', params: {'p_token': token, 'p_platform': 'android'});
+  static Future<void> registerDevice(String token, {String platform = 'android'}) =>
+      db.rpc('register_device', params: {'p_token': token, 'p_platform': platform});
 
   static Future<void> unregisterDevice(String token) => db.rpc('unregister_device', params: {'p_token': token});
 
