@@ -33,6 +33,15 @@ Deno.serve(withCors(async (req) => {
     const body = await req.json();
     const image = String(body.image ?? ""); // base64 JPEG (already resized on the phone)
     if (!image || image.length > 2_500_000) return Response.json({ error: "bad_image" }, { status: 400, headers: cors });
+    // The real type from the first bytes: iPhones can send HEIC, some phones WebP / PNG.
+    const head = atob(image.slice(0, 24));
+    const mime = head.startsWith("\xFF\xD8") ? "image/jpeg"
+      : head.startsWith("\x89PNG") ? "image/png"
+      : head.startsWith("RIFF") && head.slice(8, 12) === "WEBP" ? "image/webp"
+      : /ftyp(heic|heix|hevc|mif1|msf1)/.test(head) ? "image/heic"
+      : /ftypheif/.test(head) ? "image/heif"
+      : "";
+    if (!mime) return Response.json({ error: "bad_image" }, { status: 400, headers: cors });
     const lang = body.lang === "en" ? "en" : "ar";
 
     // Leaf categories the model can choose from.
@@ -63,7 +72,7 @@ If the photo shows no sellable item, return {"error":"no_item"}.`;
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: image } }] }],
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: image } }] }],
           generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
         }),
       });

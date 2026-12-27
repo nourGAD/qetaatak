@@ -28,8 +28,10 @@ jobs:
           JWT=$(curl -sS -X POST "$URL/auth/v1/token?grant_type=password" -H "apikey: $ANON" -H "Content-Type: application/json" \
                 -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}" | jq -r .access_token)
           echo "::add-mask::$JWT"
-          # A real product photo (a pair of shoes, from Wikimedia Commons), made small like the app does.
-          curl -sSL -A "Mozilla/5.0" -o p.jpg "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/Nike_Air_Max_90.jpg/640px-Nike_Air_Max_90.jpg" || true
+          # A real product photo: the cover photo of a recent listing on the app.
+          PHOTO=$(curl -sS "$URL/rest/v1/listings?select=images&images=neq.%7B%7D&order=created_at.desc&limit=1" -H "apikey: $SR" -H "Authorization: Bearer $SR" | jq -r '.[0].images[0]')
+          echo "photo: $PHOTO"
+          curl -sSL -o p.jpg "$PHOTO" || true
           file p.jpg
           IMG=$(base64 -w0 p.jpg)
           printf '{"image":"%s","lang":"ar"}' "$IMG" > body.json
@@ -37,3 +39,11 @@ jobs:
                -H "Content-Type: application/json" -d @body.json -w "\nHTTP %{http_code}\n"
           # Clean up
           curl -sS -X DELETE "$URL/auth/v1/admin/users/$UID_" -H "apikey: $SR" -H "Authorization: Bearer $SR" -w "delete user HTTP %{http_code}\n"
+      - name: Gemini errors from the function logs (last hour)
+        run: |
+          sleep 20
+          Q="select timestamp, event_message from function_logs where event_message ilike '%gemini%' order by timestamp desc limit 10"
+          curl -sS -G "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs.all" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" --data-urlencode "sql=$Q" \
+            --data-urlencode "iso_timestamp_start=$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)" \
+            | jq -r '.result[]? | "\(.timestamp) \(.event_message | .[0:400])"' || true
