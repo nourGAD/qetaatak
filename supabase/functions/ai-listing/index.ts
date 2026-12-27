@@ -69,12 +69,18 @@ If the photo shows no sellable item, return {"error":"no_item"}.`;
     for (const model of await geminiModels(key)) {
       try {
         res = await fetchRetry(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
-        signal: AbortSignal.timeout(45000),
+        signal: AbortSignal.timeout(22000),
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: image } }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.3,
+            // A quick look is enough here; long "thinking" made answers take over a minute.
+            ...(/gemini-3/.test(model) ? { thinkingConfig: { thinkingLevel: "low" } }
+              : /gemini-2\.5/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+          },
         }),
         });
       } catch (e) {
