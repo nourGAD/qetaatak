@@ -29,9 +29,9 @@ jobs:
                 -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}" | jq -r .access_token)
           echo "::add-mask::$JWT"
           # A real product photo: the cover photo of a recent listing on the app.
-          R=$(curl -sS "$URL/rest/v1/listings?select=*&order=created_at.desc&limit=30" -H "apikey: $SR" -H "Authorization: Bearer $SR")
+          R=$(curl -sS "$URL/rest/v1/listing_images?select=url&order=id.desc&limit=5" -H "apikey: $SR" -H "Authorization: Bearer $SR")
           echo "listings reply: $(echo "$R" | head -c 200)"
-          PHOTO=$(echo "$R" | jq -r '[.[]? | .images? // empty | if type == "array" then .[] else . end | strings][0] // ""')
+          PHOTO=$(echo "$R" | jq -r '.[0].url // ""')
           case "$PHOTO" in http*) ;; "") ;; *) PHOTO="$URL/storage/v1/object/public/listing-images/$PHOTO" ;; esac
           echo "photo: $PHOTO"
           curl -sSL -o p.jpg "$PHOTO" || true
