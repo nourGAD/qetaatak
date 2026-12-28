@@ -94,7 +94,7 @@ class _Thread extends StatelessWidget {
                   ),
                 )
               else
-                SelectableText('${m['body']}', style: const TextStyle(height: 1.5)),
+                LinkText('${m['body']}', style: const TextStyle(height: 1.5)),
               const SizedBox(height: 2),
               Text(context.timeAgo(DateTime.parse('${m['created_at']}')),
                   style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),

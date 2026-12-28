@@ -422,8 +422,8 @@ class Repo {
   static Future<void> setWhatsappNumber(String number) => db.rpc('admin_set_whatsapp', params: {'p_number': number});
 
   /// A seller's phone for WhatsApp / call (logged in only, limited per day).
-  static Future<String?> sellerPhone(String userId) async {
-    final r = await db.rpc('seller_phone', params: {'p_user': userId});
+  static Future<String?> sellerPhone(String userId, {int? listingId}) async {
+    final r = await db.rpc('seller_phone', params: {'p_user': userId, if (listingId != null) 'p_listing': listingId});
     final s = r as String?;
     return (s == null || s.isEmpty) ? null : s;
   }

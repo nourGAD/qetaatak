@@ -138,7 +138,7 @@ class _ListingScreenState extends State<ListingScreen> {
   Future<String?> _phone() async {
     if (!await requireAuth(context) || !mounted) return null;
     try {
-      final p = await Repo.sellerPhone(_l!.sellerId);
+      final p = await Repo.sellerPhone(_l!.sellerId, listingId: _l!.id);
       if (p == null && mounted) showSnack(context, context.tr('noPhone'));
       return p;
     } catch (e) {
@@ -228,7 +228,7 @@ class _ListingScreenState extends State<ListingScreen> {
       (null, int b) => '$b',
       _ => '',
     };
-    final hasPhone = l.seller?.hasPhone ?? false;
+    final hasPhone = (l.seller?.hasPhone ?? false) && !l.hidePhone;
 
     return Scaffold(
       body: CustomScrollView(slivers: [
@@ -582,7 +582,8 @@ class _ListingScreenState extends State<ListingScreen> {
                       label: Text(context.tr('chatSeller')),
                     ),
                   ),
-                  // WhatsApp is always offered; without a number it says so.
+                  // WhatsApp is offered unless the seller wants contact through the app only.
+                  if (!l.hidePhone) ...[
                   const SizedBox(width: 8),
                   Expanded(
                     flex: 2,
@@ -594,6 +595,7 @@ class _ListingScreenState extends State<ListingScreen> {
                       label: Text(context.tr('whatsapp')),
                     ),
                   ),
+                  ],
                   const SizedBox(width: 8),
                   IconButton.outlined(
                     tooltip: context.tr('appCall'),

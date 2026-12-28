@@ -288,7 +288,7 @@ class _AccountScreenState extends State<AccountScreen> {
         if (!kIsWeb)
           ListTile(
             leading: const Icon(Icons.star_rate_rounded, color: Color(0xFFF59F00)),
-            title: Text(context.tr('rateAppPlay')),
+            title: Text(context.tr(defaultTargetPlatform == TargetPlatform.iOS ? 'rateAppStore' : 'rateAppPlay')),
             subtitle: Text(context.tr('rateAppSub')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => RateApp.ask(context, force: true),

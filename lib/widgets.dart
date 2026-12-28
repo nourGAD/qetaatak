@@ -1,7 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'category_widgets.dart';
 import 'details.dart';
@@ -624,5 +626,70 @@ class ChatInput extends StatelessWidget {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: cs.primary, width: 1.2)),
       ),
     );
+  }
+}
+
+
+/// Message text where links (https://…, www.…, qetaatak.com/…) can be tapped and the text selected.
+class LinkText extends StatefulWidget {
+  final String text;
+  final TextStyle? style;
+  final Color? linkColor;
+  final bool selectable;
+  const LinkText(this.text, {super.key, this.style, this.linkColor, this.selectable = true});
+
+  static final _url = RegExp(r'((https?://|www\.)[^\s<>"]+|\b[a-z0-9-]+\.(com|net|org|eg|sa|ae|io|app|me|co)(/[^\s<>"]*)?)', caseSensitive: false);
+
+  @override
+  State<LinkText> createState() => _LinkTextState();
+}
+
+class _LinkTextState extends State<LinkText> {
+  final _taps = <TapGestureRecognizer>[];
+
+  @override
+  void dispose() {
+    for (final t in _taps) {
+      t.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _open(String raw) async {
+    var link = raw.replaceAll(RegExp(r'[.,;:!?)\]»"]+$'), '');
+    if (!link.toLowerCase().startsWith('http')) link = 'https://$link';
+    final uri = Uri.tryParse(link);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    for (final t in _taps) {
+      t.dispose();
+    }
+    _taps.clear();
+    final text = widget.text;
+    final spans = <InlineSpan>[];
+    var last = 0;
+    for (final m in LinkText._url.allMatches(text)) {
+      if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
+      final raw = m.group(0)!;
+      final tap = TapGestureRecognizer()..onTap = () => _open(raw);
+      _taps.add(tap);
+      spans.add(TextSpan(
+        text: raw,
+        recognizer: tap,
+        style: TextStyle(
+          color: widget.linkColor ?? Theme.of(context).colorScheme.primary,
+          decoration: TextDecoration.underline,
+          decorationColor: widget.linkColor ?? Theme.of(context).colorScheme.primary,
+        ),
+      ));
+      last = m.end;
+    }
+    if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
+    final span = TextSpan(style: widget.style, children: spans);
+    return widget.selectable ? SelectableText.rich(span) : Text.rich(span);
   }
 }

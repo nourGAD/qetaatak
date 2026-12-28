@@ -1941,6 +1941,9 @@ const Map<String, Map<String, String>> _strings = {
   'continueApple': {'ar': 'الدخول بحساب Apple', 'en': 'Continue with Apple'},
   'appleFailed': {'ar': 'الدخول بـ Apple ماكملش، جرّب تاني أو ادخل بالإيميل', 'en': "Apple sign-in didn't finish. Try again or use email"},
   'sendVideo': {'ar': 'ابعت فيديو', 'en': 'Send video'},
+  'hidePhone': {'ar': 'اخفي رقمي – التواصل من التطبيق بس', 'en': 'Hide my number – contact through the app only'},
+  'hidePhoneHint': {'ar': 'الناس هتكلمك بالشات أو مكالمة التطبيق المجانية، من غير واتساب أو رقمك', 'en': 'People reach you by chat or the free in-app call, not WhatsApp or your number'},
+  'rateAppStore': {'ar': 'قيّم قطعتك على App Store ⭐', 'en': 'Rate Qetaatak on the App Store ⭐'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

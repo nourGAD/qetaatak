@@ -462,7 +462,10 @@ class _ChatScreenState extends State<ChatScreen> {
                         else if (m.offerPrice != null)
                           _offerBox(m, mine)
                         else
-                          Text(m.body, style: TextStyle(color: mine ? Colors.white : Theme.of(context).colorScheme.onSurface, height: 1.4)),
+                          LinkText(m.body,
+                              style: TextStyle(color: mine ? Colors.white : Theme.of(context).colorScheme.onSurface, height: 1.4),
+                              linkColor: mine ? Colors.white : null,
+                              selectable: false),
                         Row(mainAxisSize: MainAxisSize.min, children: [
                           Text(westernDigits(timeFmt.format(m.createdAt.toLocal())),
                               style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : Theme.of(context).colorScheme.onSurfaceVariant)),

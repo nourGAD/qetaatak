@@ -479,6 +479,7 @@ class _CallScreenState extends State<CallScreen> {
       if (_remote != null) _renderer.srcObject = _remote;
       if (mounted) setState(() {});
     }).catchError((_) {});
+    unawaited(_iceServers()); // fetch relay servers now, not when answering
     if (_incoming) {
       setState(() => _st = _St.ringingIn);
       _watch();
@@ -498,12 +499,26 @@ class _CallScreenState extends State<CallScreen> {
     super.dispose();
   }
 
-  Future<List<Map<String, dynamic>>> _iceServers() async {
+  // Relay (TURN) servers, fetched once and kept 10 minutes; asked for while the phone is still ringing
+  // so answering doesn't wait for them.
+  static Future<List<Map<String, dynamic>>>? _ice;
+  static DateTime _iceAt = DateTime(2000);
+
+  static Future<List<Map<String, dynamic>>> _iceServers() {
+    if (_ice == null || DateTime.now().difference(_iceAt) > const Duration(minutes: 10)) {
+      _iceAt = DateTime.now();
+      _ice = _fetchIce();
+    }
+    return _ice!;
+  }
+
+  static Future<List<Map<String, dynamic>>> _fetchIce() async {
     try {
-      final r = await db.functions.invoke('call-ice');
+      final r = await db.functions.invoke('call-ice').timeout(const Duration(seconds: 5));
       final list = (r.data as Map?)?['iceServers'] as List?;
       if (list != null && list.isNotEmpty) return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } catch (_) {}
+    _iceAt = DateTime(2000); // try again next time
     return [
       {'urls': ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302']},
     ];

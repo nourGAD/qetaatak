@@ -40,11 +40,12 @@ class RateApp {
     } catch (_) {}
   }
 
-  /// "Rate the app" button: opens the app's Google Play page.
+  /// "Rate the app" button: opens the app's Google Play / App Store page.
   static Future<void> ask(BuildContext context, {bool force = false}) async {
     try {
       if (!kIsWeb) {
-        await InAppReview.instance.openStoreListing();
+        // iPhone: the App Store page (Apple ID of the app in App Store Connect).
+        await InAppReview.instance.openStoreListing(appStoreId: '6852179241');
         return;
       }
     } catch (_) {}

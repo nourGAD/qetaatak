@@ -48,6 +48,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
   String _condition = 'used';
   String _status = 'active';
   bool _negotiable = false;
+  bool _hidePhone = false;
   // Auction: the price is the starting bid.
   bool _auction = false, _auctionLocked = false;
   int _auctionDays = 3;
@@ -88,6 +89,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
         _price.text = _num(l.price);
         _oldPrice.text = l.oldPrice == null ? '' : _num(l.oldPrice!);
         _negotiable = l.negotiable;
+        _hidePhone = l.hidePhone;
         _status = l.status == 'removed' ? 'active' : l.status;
         _yearFrom.text = l.yearFrom?.toString() ?? '';
         _yearTo.text = l.yearTo?.toString() ?? '';
@@ -375,6 +377,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
           'price': price,
           'old_price': (old != null && old > price) ? old : null,
           'negotiable': _negotiable,
+          'hide_phone': _hidePhone,
           'governorate': _governorate,
           'area': _area.text.trim().isEmpty ? null : _area.text.trim(),
           'attrs': attrs,
@@ -631,6 +634,14 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         title: Text(context.tr('negotiable')),
                         value: _negotiable,
                         onChanged: (v) => setState(() => _negotiable = v),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.phone_disabled_outlined),
+                        title: Text(context.tr('hidePhone')),
+                        subtitle: Text(context.tr('hidePhoneHint')),
+                        value: _hidePhone,
+                        onChanged: (v) => setState(() => _hidePhone = v),
                       ),
                       if (!Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId) && !Details.isLocalHelp(_categoryId)) ...[
                         SwitchListTile(
