@@ -234,7 +234,7 @@ class _WebDownloadBadgeState extends State<WebDownloadBadge> {
     super.dispose();
   }
   Future<void> _open() async {
-    final ok = await launchUrl(Uri.parse(Contacts.playLink), mode: LaunchMode.externalApplication);
+    final ok = await launchUrl(Uri.parse(Contacts.getLink), mode: LaunchMode.externalApplication);
     if (!ok && mounted) showSnack(context, context.tr('error'));
   }
   @override

@@ -14,6 +14,11 @@ class Contacts {
   static const support = '201099967350'; // +20 109 996 7350 — ads / admin / support
   static const developer = '201040056434'; // +20 104 005 6434 — the developer
   static const playLink = 'https://play.google.com/store/apps/details?id=com.Qetaatak';
+  static const appStoreLink = 'https://apps.apple.com/app/id6852179241';
+  /// One link for everyone: iPhone → App Store, Android → Google Play, computer → both.
+  static const getLink = 'https://qetaatak.com/get';
+  /// Same, straight to writing a review.
+  static const rateLink = 'https://qetaatak.com/rate';
   static const facebook = 'https://www.facebook.com/Qetaatak/';
   static const website = 'https://qetaatak.com';
   static const youtube = 'https://youtube.com/@qatatak';
@@ -107,7 +112,7 @@ class ContactScreen extends StatelessWidget {
             ListTile(
               leading: Icon(Icons.share_outlined, color: scheme.primary),
               title: Text(context.tr('inviteFriends')), trailing: const Icon(Icons.chevron_right),
-              onTap: () => shareLink(context, Contacts.playLink, context.tr('inviteText')),
+              onTap: () => shareLink(context, Contacts.getLink, context.tr('inviteText')),
             ),
             const Divider(height: 1),
             ListTile(

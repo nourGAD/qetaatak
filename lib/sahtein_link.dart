@@ -15,7 +15,7 @@ import 'widgets.dart';
 /// swap [_iosStoreLink] in once the App Store listing exists.
 const _playLink =
     'https://play.google.com/store/apps/details?id=com.nourgad.sahtein';
-const String? _iosStoreLink = null; // TODO: App Store link once published.
+const String? _iosStoreLink = 'https://apps.apple.com/app/id6852425774';
 
 /// Feature flag for the Sahtein cross-promotion (home card + food banner).
 ///
@@ -24,7 +24,7 @@ const String? _iosStoreLink = null; // TODO: App Store link once published.
 /// iOS version is done. To re-enable, flip this one line to true (and set
 /// [_iosStoreLink] above once the App Store listing exists). The deep-link
 /// code and translations stay in place on purpose.
-const bool kSahteinPromoEnabled = false;
+const bool kSahteinPromoEnabled = true; // on (Nour, 2026-12-29): Sahtein is on both stores
 
 /// Opens Sahtein at [route]: 'calories', 'workout' or 'plan'.
 Future<void> openSahtein(BuildContext context, String route) async {
@@ -47,7 +47,7 @@ Future<void> openSahtein(BuildContext context, String route) async {
     await launchUrl(Uri.parse(store), mode: LaunchMode.externalApplication);
     return;
   }
-  await launchUrl(Uri.parse(_playLink), mode: LaunchMode.externalApplication);
+  await launchUrl(Uri.parse(kIsWeb ? 'https://qetaatak.com/sahtein' : _playLink), mode: LaunchMode.externalApplication);
 }
 
 /// Home card: «صحتين والجيم 💪» with the three Sahtein shortcuts.

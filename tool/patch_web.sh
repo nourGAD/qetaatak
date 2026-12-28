@@ -17,6 +17,8 @@ cp branding/web/privacy.html web/privacy.html
 cp branding/web/terms.html web/terms.html
 cp branding/web/invite.html web/invite.html
 cp branding/web/invite.js web/invite.js
+cp branding/web/get.html web/get.html
+cp branding/web/get.js web/get.js
 cp branding/web/splash.js web/splash.js
 cp branding/web/app-ads.txt web/app-ads.txt
 cp branding/web/ads.txt web/ads.txt

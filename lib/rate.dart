@@ -49,6 +49,6 @@ class RateApp {
         return;
       }
     } catch (_) {}
-    await launchUrl(Uri.parse(Contacts.playLink), mode: LaunchMode.externalApplication);
+    await launchUrl(Uri.parse(Contacts.rateLink), mode: LaunchMode.externalApplication);
   }
 }

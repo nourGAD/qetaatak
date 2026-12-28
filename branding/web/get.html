@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نزّل التطبيق | Qetaatak</title>
+<meta name="description" content="قطعتك وتطبيقاتنا على iPhone و Android">
+<meta property="og:title" content="نزّل قطعتك على موبايلك 📲">
+<meta property="og:description" content="اشتري وبيع وقارن أسعار وشغل وخدمات… على iPhone و Android ببلاش.">
+<meta property="og:image" content="https://qetaatak.com/og.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.png">
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#F6F5F2;color:#222;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .card{background:#fff;max-width:440px;width:calc(100% - 32px);border-radius:22px;padding:28px 22px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+  .icon{width:96px;height:96px;border-radius:22px}
+  h1{font-size:24px;margin:14px 0 6px;color:#E8590C}
+  p{color:#555;line-height:1.7;margin:6px 0}
+  a.btn{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0;padding:14px;border-radius:14px;text-decoration:none;font-weight:800;font-size:17px}
+  .ios{background:#111;color:#fff}
+  .android{background:#E8590C;color:#fff}
+  .web{background:#FFF0E6;color:#E8590C}
+  .more{margin-top:22px;border-top:1px solid #eee;padding-top:14px;text-align:right}
+  .more a{display:flex;align-items:center;gap:10px;padding:8px 0;color:#222;text-decoration:none;font-weight:700}
+  .more small{display:block;color:#888;font-weight:400}
+  .hint{display:block;margin-top:14px;color:#888;font-size:13px}
+</style>
+</head>
+<body>
+<div class="card">
+  <img class="icon" id="icon" src="/icons/Icon-192.png" alt="">
+  <h1 id="title">نزّل قطعتك 📲</h1>
+  <p id="desc">اشتري وبيع وقارن أسعار، وظايف وخدمات وعروض… في تطبيق واحد ببلاش.</p>
+  <a class="btn ios" id="ios" href="#"> نزّل من App Store</a>
+  <a class="btn android" id="android" href="#">▶ نزّل من Google Play</a>
+  <a class="btn web" id="web" href="/">افتح قطعتك على الموقع</a>
+  <span class="hint" id="hint"></span>
+  <div class="more" id="more"></div>
+</div>
+<script src="/get.js"></script>
+</body>
+</html>

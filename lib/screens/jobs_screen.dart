@@ -4,6 +4,7 @@ import '../external_links.dart';
 
 import '../l10n/strings.dart';
 import '../models.dart';
+import '../our_apps.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -166,6 +167,8 @@ class _JobsScreenState extends State<JobsScreen> {
             RefreshIndicator(
               onRefresh: () => _search(live: false),
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
+                const CvMatchBanner(),
+                const SizedBox(height: 8),
                 _searchBox(() => _search(live: false)),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
@@ -191,6 +194,8 @@ class _JobsScreenState extends State<JobsScreen> {
             RefreshIndicator(
               onRefresh: _loadPosts,
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
+                const CvMatchBanner(),
+                const SizedBox(height: 8),
                 _searchBox(_loadPosts),
                 const SizedBox(height: 10),
                 if (_postsLoading)

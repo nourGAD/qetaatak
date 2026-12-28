@@ -12,6 +12,10 @@
         "destination": "/invite.html"
       },
       {
+        "regex": "^/(get|download|app|apps|rate|review|cv|cv-match|sahtein|diet|gym|pdf|pdf-toolkit)/?$",
+        "destination": "/get.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

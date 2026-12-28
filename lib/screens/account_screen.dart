@@ -11,6 +11,7 @@ import '../listing_actions.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../push.dart';
+import '../our_apps.dart';
 import '../repo.dart';
 import '../rate.dart';
 import '../theme.dart';
@@ -293,6 +294,7 @@ class _AccountScreenState extends State<AccountScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => RateApp.ask(context, force: true),
           ),
+        const OurAppsSection(),
         ListTile(
           leading: const AppAvatar(size: 28),
           title: Text(context.tr('talkToApp')),

@@ -51,6 +51,10 @@ class AppUpdate {
   }
 
   static Future<void> openStore() async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      await launchUrl(Uri.parse(Contacts.appStoreLink), mode: LaunchMode.externalApplication);
+      return;
+    }
     try {
       if (await launchUrl(Uri.parse('market://details?id=com.Qetaatak'), mode: LaunchMode.externalApplication)) {
         return;
