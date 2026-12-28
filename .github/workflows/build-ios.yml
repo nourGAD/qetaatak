@@ -129,7 +129,8 @@ jobs:
           # files or profiles need to live in GitHub.
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           BUILD=${{ github.run_number }}
-          flutter build ios --release --config-only --no-codesign --build-number=$BUILD
+          # Each upload gets a new version (1.1.<run>): once a version is approved, Apple takes only higher ones.
+          flutter build ios --release --config-only --no-codesign --build-name=1.1.$BUILD --build-number=$BUILD
           cd ios
           xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/Runner.xcarchive \
