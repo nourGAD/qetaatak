@@ -37,6 +37,48 @@ class OurApp {
     Repo.trackSearch('ourapp:$key', null);
     await launchUrl(Uri.parse(storeLink), mode: LaunchMode.externalApplication);
   }
+
+  /// Opens this job in CV Match (tailored CV + cover letter). If CV Match isn't installed,
+  /// its store page opens instead.
+  static Future<void> tailorCv({required String title, String? company, String? url, String? description}) async {
+    Repo.trackSearch('ourapp:cv-job', null);
+    final link = Uri(scheme: 'cvmatch', host: 'open-job', queryParameters: {
+      'title': title,
+      if (company != null && company.isNotEmpty) 'company': company,
+      if (url != null && url.isNotEmpty) 'url': url,
+      if (description != null && description.isNotEmpty)
+        'desc': description.length > 3000 ? description.substring(0, 3000) : description,
+      'from': 'qetaatak',
+    });
+    var opened = false;
+    if (!kIsWeb) {
+      try {
+        opened = await launchUrl(link, mode: LaunchMode.externalApplication);
+      } catch (_) {
+        opened = false;
+      }
+    }
+    if (!opened) await launchUrl(Uri.parse(cvMatch.storeLink), mode: LaunchMode.externalApplication);
+  }
+}
+
+/// Small «جهّز CV للوظيفة دي» button used on job cards.
+class TailorCvButton extends StatelessWidget {
+  final String title;
+  final String? company, url, description;
+  const TailorCvButton({super.key, required this.title, this.company, this.url, this.description});
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFF1971C2),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          visualDensity: VisualDensity.compact,
+        ),
+        onPressed: () => OurApp.tailorCv(title: title, company: company, url: url, description: description),
+        icon: const Icon(Icons.description_outlined, size: 18),
+        label: Text(context.tr('cvForJob'), style: const TextStyle(fontWeight: FontWeight.w800)),
+      );
 }
 
 /// «تطبيقاتنا»: CV Match, Sahtein and PDF Toolkit, each opening its store page.

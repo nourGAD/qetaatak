@@ -1958,6 +1958,7 @@ const Map<String, Map<String, String>> _strings = {
   'jobsHomeSub': {'ar': 'من مواقع الشغل ومن الناس على قطعتك، وقدّم بـ CV جاهز', 'en': 'From job sites and people on Qetaatak — apply with a ready CV'},
   'jobsHomeBrowse': {'ar': 'شوف الوظايف', 'en': 'Browse jobs'},
   'jobsHomeCv': {'ar': 'اعمل CV', 'en': 'Make a CV'},
+  'cvForJob': {'ar': 'جهّز CV للوظيفة دي', 'en': 'Tailor my CV'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

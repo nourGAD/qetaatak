@@ -271,6 +271,15 @@ class _PostCard extends StatelessWidget {
                   _Meta(Icons.payments_outlined, listingPrice(context, l.price)),
                   _Meta(Icons.history, context.timeAgo(l.createdAt)),
                 ]),
+                if (hiring)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TailorCvButton(
+                      title: l.title,
+                      company: l.attrs['company']?.toString(),
+                      description: l.description,
+                    ),
+                  ),
               ]),
             ),
           ]),
@@ -319,9 +328,13 @@ class _JobCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(children: [
                     if (j.via != null)
-                      Text('${context.tr('via')} ${j.via}',
-                          style: const TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w700)),
+                      Flexible(
+                        child: Text('${context.tr('via')} ${j.via}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w700)),
+                      ),
                     const Spacer(),
+                    TailorCvButton(title: j.title, company: j.company, url: j.url),
                     Text(context.tr('applyNow'),
                         style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800)),
                     const SizedBox(width: 4),
