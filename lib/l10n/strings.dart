@@ -1954,6 +1954,10 @@ const Map<String, Map<String, String>> _strings = {
   'cvBannerTitle': {'ar': 'اعمل CV احترافي في دقيقة 📄', 'en': 'Make a pro CV in a minute 📄'},
   'cvBannerSub': {'ar': 'CV Match: قالب جاهز، فحص ATS، ورسالة تقديم لكل وظيفة', 'en': 'CV Match: ready templates, ATS check and a cover letter for each job'},
   'cvBannerBtn': {'ar': 'جرّبه', 'en': 'Try it'},
+  'jobsHomeTitle': {'ar': 'وظايف جديدة كل يوم 💼', 'en': 'New jobs every day 💼'},
+  'jobsHomeSub': {'ar': 'من مواقع الشغل ومن الناس على قطعتك، وقدّم بـ CV جاهز', 'en': 'From job sites and people on Qetaatak — apply with a ready CV'},
+  'jobsHomeBrowse': {'ar': 'شوف الوظايف', 'en': 'Browse jobs'},
+  'jobsHomeCv': {'ar': 'اعمل CV', 'en': 'Make a CV'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

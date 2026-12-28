@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'l10n/strings.dart';
 import 'repo.dart';
+import 'screens/jobs_screen.dart';
 
 /// Our apps on both stores. On a phone the right store opens; on the web the qetaatak.com smart link
 /// (iPhone → App Store, Android → Google Play, computer → both buttons).
@@ -92,6 +93,66 @@ class CvMatchBanner extends StatelessWidget {
               child: Text(context.tr('cvBannerBtn')),
             ),
           ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Home: «وظايف جديدة كل يوم» — opens the jobs page, with the CV Match shortcut next to it.
+class JobsHomeCard extends StatelessWidget {
+  const JobsHomeCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const c = Color(0xFF1971C2);
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Card(
+        elevation: 0,
+        color: c.withValues(alpha: 0.07),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: c.withValues(alpha: 0.22))),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const JobsScreen())),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const CircleAvatar(radius: 22, backgroundColor: c, child: Icon(Icons.work_outline, color: Colors.white)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(context.tr('jobsHomeTitle'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    const SizedBox(height: 2),
+                    Text(context.tr('jobsHomeSub'), style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+                  ]),
+                ),
+                const Icon(Icons.chevron_left),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: c, minimumSize: const Size(0, 40)),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const JobsScreen())),
+                    icon: const Icon(Icons.search, size: 18),
+                    label: Text(context.tr('jobsHomeBrowse')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: c, minimumSize: const Size(0, 40)),
+                    onPressed: OurApp.cvMatch.open,
+                    icon: const Icon(Icons.description_outlined, size: 18),
+                    label: Text(context.tr('jobsHomeCv')),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
         ),
       ),
     );

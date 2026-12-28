@@ -22,6 +22,7 @@ import 'development_services_screen.dart';
 import 'garage_screen.dart';
 import 'jobs_screen.dart';
 import '../growth.dart';
+import '../our_apps.dart';
 import '../sahtein_link.dart';
 import 'community_screen.dart';
 import 'guide_screen.dart';
@@ -659,6 +660,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         slivers: [
           section(Padding(padding: const EdgeInsets.only(top: 12), child: _hero(wide))),
           section(const LaunchBanner()),
+          section(const JobsHomeCard()),
           section(const NewsHomeCard()),
           section(const CommunityHomeCard()),
           section(const GuideHomeCard()),
