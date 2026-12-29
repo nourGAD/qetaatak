@@ -256,6 +256,7 @@ class Listing {
   final num? oldPrice; // price before a discount
   final bool negotiable;
   final bool hidePhone; // contact only through the app (no WhatsApp / phone call)
+  final String? videoUrl; // short clip (cars, real estate, phones)
   final int views;
   final String? removedReason;
   final String? governorate, area;
@@ -287,6 +288,7 @@ class Listing {
     this.oldPrice,
     this.negotiable = false,
     this.hidePhone = false,
+    this.videoUrl,
     this.views = 0,
     this.removedReason,
     this.governorate,
@@ -339,6 +341,7 @@ class Listing {
       oldPrice: m['old_price'] as num?,
       negotiable: (m['negotiable'] as bool?) ?? false,
       hidePhone: (m['hide_phone'] as bool?) ?? false,
+      videoUrl: m['video_url'] as String?,
       views: (m['views'] as int?) ?? 0,
       removedReason: m['removed_reason'] as String?,
       governorate: m['governorate'] as String?,

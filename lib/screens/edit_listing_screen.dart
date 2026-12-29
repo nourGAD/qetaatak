@@ -17,6 +17,8 @@ import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'bulk_upload_screen.dart';
+import '../post_help.dart';
+import '../video_length.dart';
 import 'shell.dart';
 
 /// Create a new listing, or edit an existing one when [listingId] is given.
@@ -51,6 +53,12 @@ class _EditListingScreenState extends State<EditListingScreen> {
   String _status = 'active';
   bool _negotiable = false;
   bool _hidePhone = false;
+  // Short video (cars, real estate, phones): new bytes, or the saved link.
+  Uint8List? _video;
+  String _videoExt = 'mp4';
+  String? _videoUrl;
+  bool _videoBusy = false;
+  static const _maxVideoSeconds = 15;
   // Auction: the price is the starting bid.
   bool _auction = false, _auctionLocked = false;
   int _auctionDays = 3;
@@ -92,6 +100,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
         _oldPrice.text = l.oldPrice == null ? '' : _num(l.oldPrice!);
         _negotiable = l.negotiable;
         _hidePhone = l.hidePhone;
+        _videoUrl = l.videoUrl;
         _status = l.status == 'removed' ? 'active' : l.status;
         _yearFrom.text = l.yearFrom?.toString() ?? '';
         _yearTo.text = l.yearTo?.toString() ?? '';
@@ -226,6 +235,83 @@ class _EditListingScreenState extends State<EditListingScreen> {
   }
 
   /// AI: suggests title, category, condition, description and a price range from the first new photo.
+  Future<void> _pickVideo(ImageSource source) async {
+    final f = await ImagePicker().pickVideo(source: source, maxDuration: const Duration(seconds: _maxVideoSeconds));
+    if (f == null) return;
+    setState(() => _videoBusy = true);
+    try {
+      final secs = await videoSeconds(f.path);
+      if (secs != null && secs > _maxVideoSeconds + 1) {
+        if (mounted) showSnack(context, context.tr('videoTooLong'));
+        return;
+      }
+      final bytes = await f.readAsBytes();
+      if (bytes.length > 30 * 1024 * 1024) {
+        if (mounted) showSnack(context, context.tr('adVideoTooBig'));
+        return;
+      }
+      final name = f.name.toLowerCase();
+      _videoExt = name.endsWith('.mov') ? 'mov' : name.endsWith('.webm') ? 'webm' : name.endsWith('.3gp') ? '3gp' : 'mp4';
+      if (mounted) setState(() => _video = bytes);
+    } finally {
+      if (mounted) setState(() => _videoBusy = false);
+    }
+  }
+
+  Future<void> _chooseVideo() async {
+    final src = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.videocam_outlined), title: Text(ctx.tr('videoRecord')), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+          ListTile(leading: const Icon(Icons.video_library_outlined), title: Text(ctx.tr('videoGallery')), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+        ]),
+      ),
+    );
+    if (src != null) await _pickVideo(src);
+  }
+
+  Widget _videoBox() {
+    final has = _video != null || _videoUrl != null;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+      ),
+      child: Row(children: [
+        Icon(has ? Icons.check_circle : Icons.movie_creation_outlined, color: has ? const Color(0xFF2B8A3E) : AppColors.primary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(context.tr(has ? 'videoAdded' : 'videoAdd'), style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(context.tr('videoAddSub'), style: const TextStyle(fontSize: 12)),
+          ]),
+        ),
+        if (_videoBusy)
+          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+        else if (has)
+          IconButton(
+            tooltip: context.tr('delete'),
+            onPressed: () => setState(() {
+              _video = null;
+              _videoUrl = null;
+            }),
+            icon: const Icon(Icons.delete_outline, color: Colors.red),
+          )
+        else
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 38)),
+            onPressed: _chooseVideo,
+            child: Text(context.tr('videoChoose')),
+          ),
+      ]),
+    );
+  }
+
   bool _importing = false;
 
   /// "Move your ad here": from a link (OLX/dubizzle, OpenSooq, Haraj…) or a screenshot.
@@ -511,6 +597,9 @@ class _EditListingScreenState extends State<EditListingScreen> {
         await Repo.setMyPhone(phone);
         _savedPhone = phone;
       }
+      String? videoUrl = _videoUrl;
+      if (_video != null) videoUrl = await Repo.uploadListingVideo(_video!, _videoExt);
+      if (!Details.allowsVideo(_categoryId)) videoUrl = null;
       final id = await Repo.saveListing(
         id: widget.listingId,
         data: {
@@ -526,6 +615,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
           'old_price': (old != null && old > price) ? old : null,
           'negotiable': _negotiable,
           'hide_phone': _hidePhone,
+          'video_url': videoUrl,
           'governorate': _governorate,
           'area': _area.text.trim().isEmpty ? null : _area.text.trim(),
           'attrs': attrs,
@@ -604,6 +694,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   if (!_isEdit) _Tips(kind: _kind, root: Details.rootSlug(_categoryId ?? widget.sectionId)),
 
                   // ---- Move an ad from another site (new ads only) ----
+                  if (!_isEdit) const PostHelpCard(),
                   if (!_isEdit) _importCard(),
                   // ---- 1. Photos ----
                   _Section(
@@ -681,6 +772,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         value: _categoryId == null ? null : categoryPathLabel(context, _categoryId),
                         onTap: _pickCategory,
                       ),
+                      if (Details.allowsVideo(_categoryId)) _videoBox(),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _title,

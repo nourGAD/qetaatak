@@ -86,6 +86,10 @@ class Details {
   static const jobTypes = ['full_time', 'part_time', 'remote', 'freelance', 'internship'];
   static const experiences = ['exp_0', 'exp_1_3', 'exp_3_5', 'exp_5'];
 
+  /// Ads that can carry a short video: cars, real estate and mobile phones.
+  static bool allowsVideo(int? categoryId) =>
+      isCar(categoryId) || isRealEstate(categoryId) || Repo.pathOf(categoryId).any((c) => c.nameEn == 'Mobile Phones');
+
   static bool isCar(int? categoryId) => Repo.pathOf(categoryId)
       .any((c) => const {'Cars for Sale', 'Cars for Rent', 'Motorcycles', 'Trucks & Trailers'}.contains(c.nameEn));
 

@@ -10,6 +10,7 @@ import '../listing_actions.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../price_insight.dart';
+import 'community_screen.dart' show VideoBox;
 import '../repo.dart';
 import '../auction.dart';
 import '../calls.dart';
@@ -371,6 +372,16 @@ class _ListingScreenState extends State<ListingScreen> {
               if (isAuction(l)) AuctionBox(listing: l),
               if (!isAuction(l) && l.price > 0 && Details.kindOf(l.categoryId) == null && !l.isSold)
                 PriceInsightBar(listingId: l.id),
+              if (l.videoUrl != null) ...[
+                const SizedBox(height: 12),
+                Row(children: [
+                  const Icon(Icons.movie_outlined, size: 18),
+                  const SizedBox(width: 6),
+                  Text(context.tr('videoOfAd'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 6),
+                ClipRRect(borderRadius: BorderRadius.circular(14), child: VideoBox(url: l.videoUrl!)),
+              ],
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 if (Details.kindOf(l.categoryId) == null || Details.kindOf(l.categoryId) == 'service') ConditionBadge(l.condition),

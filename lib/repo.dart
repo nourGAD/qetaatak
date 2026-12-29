@@ -262,6 +262,14 @@ class Repo {
   static Future<void> requestFeature(int listingId, int days) =>
       db.from('feature_requests').insert({'listing_id': listingId, 'days': days});
 
+  /// Short ad video → public link in listing-videos/<user>/.
+  static Future<String> uploadListingVideo(Uint8List bytes, String ext) async {
+    final type = switch (ext) { 'mov' => 'video/quicktime', 'webm' => 'video/webm', '3gp' => 'video/3gpp', _ => 'video/mp4' };
+    final path = '${myId!}/${DateTime.now().microsecondsSinceEpoch}.$ext';
+    await db.storage.from('listing-videos').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type));
+    return db.storage.from('listing-videos').getPublicUrl(path);
+  }
+
   static Future<Map<String, dynamic>?> priceInsight(int listingId) async {
     try {
       final r = await db.rpc('price_insight', params: {'p_listing': listingId});
