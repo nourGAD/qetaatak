@@ -5,11 +5,28 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/strings.dart';
+import '../our_apps.dart';
 import '../widgets.dart';
 import 'contact_screen.dart';
 
 const _portfolio = 'https://nourgad.github.io/';
 const _navy = Color(0xFF172638);
+
+/// A project that is live on the stores opens its app page (App Store on iPhone, Google Play on Android,
+/// the smart link on the web); the rest open the portfolio.
+OurApp? _liveApp(String titleKey) => switch (titleKey) {
+      'appName' => OurApp.qetaatak,
+      'devServicesCv' => OurApp.cvMatch,
+      'devServicesSahtein' => OurApp.sahtein,
+      'devServicesPdf' => OurApp.pdf,
+      _ => null,
+    };
+
+Future<void> _openProject(String titleKey) async {
+  final app = _liveApp(titleKey);
+  if (app != null) return app.open();
+  await launchUrl(Uri.parse(_portfolio), mode: LaunchMode.externalApplication);
+}
 
 class DevelopmentServicesBanner extends StatefulWidget {
   final bool animated;
@@ -62,7 +79,10 @@ class _DevelopmentServicesBannerState extends State<DevelopmentServicesBanner> {
   Widget build(BuildContext context) {
     final (title, body, icon, picture) = _slides[_index];
     final accent = const Color(0xFFFFB477);
-    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevelopmentServicesScreen()));
+    // The intro slide opens the services page; a project slide opens that app (or the portfolio).
+    void open() => picture == null
+        ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevelopmentServicesScreen()))
+        : _openProject(title);
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 740;
       final visualWidth = wide ? (constraints.maxWidth * .34).clamp(240.0, 420.0).toDouble() : 80.0;
@@ -281,7 +301,9 @@ class _ProjectCardState extends State<_ProjectCard> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
+        InkWell(
+          onTap: () => _openProject(p.title),
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
           child: Row(children: [
             Container(
@@ -297,7 +319,9 @@ class _ProjectCardState extends State<_ProjectCard> {
                 Text(context.tr(p.sub), style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ]),
             ),
+            Icon(_liveApp(p.title) != null ? Icons.download_rounded : Icons.open_in_new, color: const Color(0xFFE8590C)),
           ]),
+        ),
         ),
         Container(
           height: height,
@@ -317,7 +341,7 @@ class _ProjectCardState extends State<_ProjectCard> {
               controller: _pages,
               itemCount: _images.length,
               onPageChanged: (i) => setState(() => _index = i),
-              itemBuilder: (_, i) => _screen(_images[i]),
+              itemBuilder: (_, i) => GestureDetector(onTap: () => _openProject(p.title), child: _screen(_images[i])),
             ),
           ),
         ),

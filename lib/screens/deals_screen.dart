@@ -376,7 +376,7 @@ class CouponCard extends StatelessWidget {
                   Text(context.tr('validUntil', args: {'d': MaterialLocalizations.of(context).formatMediumDate(c.expiresAt!.toLocal())}),
                       style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 if (!compact)
-                  Text(c.verifiedAt == null ? context.tr('couponNotVerified') :
+                  Text(c.verifiedAt == null ? context.tr('couponTerms') :
                     context.tr('couponCheckedAt', args: {'d': MaterialLocalizations.of(context).formatMediumDate(c.verifiedAt!.toLocal())}),
                     style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 8),

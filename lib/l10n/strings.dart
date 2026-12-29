@@ -2054,6 +2054,7 @@ const Map<String, Map<String, String>> _strings = {
   'help6': {'ar': 'عندك إعلان على موقع تاني؟', 'en': "Have an ad on another site?"},
   'help6b': {'ar': 'فوق في الصفحة دوس «لينك الإعلان» والزق لينكه من OLX أو أي موقع، أو «صورة شاشة» — وكل حاجة تتملى لوحدها.', 'en': "At the top tap “Ad link” and paste its link from OLX or any site, or use “Screenshot” — everything fills in by itself."},
   'helpStart': {'ar': 'يلا ننزل الإعلان', 'en': "Let’s post"},
+  'couponTerms': {'ar': 'راجع شروط المتجر', 'en': 'Review the store terms'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

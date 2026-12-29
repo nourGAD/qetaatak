@@ -696,9 +696,10 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           section(_strip(context.tr('recentlyViewed'), widget.recent)),
           section(_strip(context.tr('partsForYourCar'), widget.myParts, more: () => _open(const GarageScreen()))),
           section(_strip(context.tr('latestOffers'), widget.latest, more: () => Shell.of(context)?.openSearch())),
-          section(const Padding(padding: EdgeInsets.only(top: 20), child: DevelopmentServicesBanner(animated: true))),
           section(_strip(context.tr('featuredListings'), widget.featured)),
           section(_strip(context.tr('forYou'), widget.forYou)),
+          // Our development services and work: last thing on the page, right above "Contact us".
+          section(const Padding(padding: EdgeInsets.only(top: 20), child: DevelopmentServicesBanner(animated: true))),
           section(Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: TextButton.icon(
             onPressed: () => _open(const ContactScreen()), icon: const Icon(Icons.support_agent), label: Text(context.tr('contactUs')))))),
         ],
