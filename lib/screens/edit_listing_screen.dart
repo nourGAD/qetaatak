@@ -1,5 +1,6 @@
 import '../web_page_frame.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -224,6 +225,137 @@ class _EditListingScreenState extends State<EditListingScreen> {
   }
 
   /// AI: suggests title, category, condition, description and a price range from the first new photo.
+  bool _importing = false;
+
+  /// "Move your ad here": from a link (OLX/dubizzle, OpenSooq, Haraj…) or a screenshot.
+  Widget _importCard() => Card(
+        elevation: 0,
+        color: const Color(0xFF7048E8).withValues(alpha: 0.07),
+        margin: const EdgeInsets.only(bottom: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: const Color(0xFF7048E8).withValues(alpha: 0.25)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const Icon(Icons.move_down, color: Color(0xFF7048E8)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(context.tr('importTitle'), style: const TextStyle(fontWeight: FontWeight.w800))),
+            ]),
+            const SizedBox(height: 4),
+            Text(context.tr('importSub'), style: const TextStyle(fontSize: 12.5)),
+            const SizedBox(height: 10),
+            if (_importing)
+              Row(children: [
+                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 10),
+                Expanded(child: Text(context.tr('importWorking'))),
+              ])
+            else
+              Row(children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7048E8), minimumSize: const Size(0, 42)),
+                    onPressed: _importLink,
+                    icon: const Icon(Icons.link, size: 18),
+                    label: Text(context.tr('importLink')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF7048E8), minimumSize: const Size(0, 42)),
+                    onPressed: _importShot,
+                    icon: const Icon(Icons.screenshot_outlined, size: 18),
+                    label: Text(context.tr('importShot')),
+                  ),
+                ),
+              ]),
+          ]),
+        ),
+      );
+
+  Future<void> _importLink() async {
+    final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
+    if (!mounted) return;
+    final ctrl = TextEditingController(text: clip.startsWith('http') ? clip : '');
+    final link = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('importLink')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(ctx.tr('importLinkHint'), style: const TextStyle(fontSize: 12.5)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.url,
+            textDirection: TextDirection.ltr,
+            decoration: const InputDecoration(hintText: 'https://…', prefixIcon: Icon(Icons.link)),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('cancel'))),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: Text(ctx.tr('importGo')),
+          ),
+        ],
+      ),
+    );
+    if (link == null || link.isEmpty) return;
+    final m = RegExp(r'https?://\S+').firstMatch(link);
+    if (m == null) {
+      if (mounted) showSnack(context, context.tr('importBadLink'));
+      return;
+    }
+    await _runImport({'url': m.group(0)!});
+  }
+
+  Future<void> _importShot() async {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+    if (f == null) return;
+    await _runImport({'image': base64Encode(await f.readAsBytes())});
+  }
+
+  Future<void> _runImport(Map<String, dynamic> body) async {
+    setState(() => _importing = true);
+    try {
+      final r = await Repo.importListing(body);
+      if (!mounted) return;
+      setState(() {
+        final t = '${r['title'] ?? ''}'.trim();
+        if (t.isNotEmpty) _title.text = t.length > 120 ? t.substring(0, 120).trim() : t;
+        final d = '${r['description'] ?? ''}'.trim();
+        if (d.isNotEmpty) _desc.text = d;
+        final price = r['price'];
+        if (price is num && price > 0 && !looksLikePhone('${price.round()}')) _price.text = '${price.round()}';
+        for (final u in ((r['images'] as List?) ?? const []).cast<String>()) {
+          if (_photos.length >= AppConfig.maxImages) break;
+          if (!_photos.contains(u)) _photos.add(u);
+        }
+      });
+      _scheduleHint();
+      showSnack(context, context.tr('importDone'));
+    } catch (e) {
+      if (!mounted) return;
+      final code = '$e';
+      showSnack(context, context.tr(switch (code) {
+        'limit' => 'importLimit',
+        'page_blocked' => 'importBlocked',
+        'not_an_ad' => 'importNotAd',
+        'bad_link' => 'importBadLink',
+        'login' => 'loginRequired',
+        _ => 'importFailed',
+      }));
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
   Future<void> _ai() async {
     final photo = _photos.whereType<Uint8List>().firstOrNull;
     if (photo == null) return;
@@ -461,6 +593,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
                 children: [
                   if (!_isEdit) _Tips(kind: _kind, root: Details.rootSlug(_categoryId ?? widget.sectionId)),
 
+                  // ---- Move an ad from another site (new ads only) ----
+                  if (!_isEdit) _importCard(),
                   // ---- 1. Photos ----
                   _Section(
                     step: 1,

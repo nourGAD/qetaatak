@@ -2,6 +2,10 @@
 name: Check AI helper
 on:
   workflow_dispatch:
+    inputs:
+      links:
+        description: 'Ad links to test the import with (space separated)'
+        default: ''
   push:
     branches: [main]
     paths: ['.github/check-ai.trigger']
@@ -40,6 +44,17 @@ jobs:
           printf '{"image":"%s","lang":"ar"}' "$IMG" > body.json
           curl -sS -m 90 -X POST "$URL/functions/v1/ai-listing" -H "apikey: $ANON" -H "Authorization: Bearer $JWT" \
                -H "Content-Type: application/json" -d @body.json -w "\nHTTP %{http_code}\n"
+          # "Move your ad here": real ad links from other sites, then the screenshot path with the same photo.
+          for L in ${{ inputs.links || 'https://www.dubizzle.com.eg/en/ad/apple-iphone-15-ID208638994.html https://www.dubizzle.com.eg/en/ad/apple-iphone-11-ID208625231.html' }}; do
+            jq -n --arg u "$L" '{url:$u}' > imp.json
+            echo "== import $L"
+            curl -sS -m 90 -X POST "$URL/functions/v1/import-listing" -H "apikey: $ANON" -H "Authorization: Bearer $JWT" \
+                 -H "Content-Type: application/json" -d @imp.json -w "\nHTTP %{http_code}\n" | head -c 900; echo
+          done
+          printf '{"image":"%s"}' "$IMG" > imp.json
+          echo "== import screenshot"
+          curl -sS -m 90 -X POST "$URL/functions/v1/import-listing" -H "apikey: $ANON" -H "Authorization: Bearer $JWT" \
+               -H "Content-Type: application/json" -d @imp.json -w "\nHTTP %{http_code}\n" | head -c 600; echo
           # Clean up
           curl -sS -X DELETE "$URL/auth/v1/admin/users/$UID_" -H "apikey: $SR" -H "Authorization: Bearer $SR" -w "delete user HTTP %{http_code}\n"
       - name: Gemini errors from the function logs (last hour)
