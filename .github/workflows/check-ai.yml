@@ -55,6 +55,11 @@ jobs:
           echo "== import screenshot"
           curl -sS -m 90 -X POST "$URL/functions/v1/import-listing" -H "apikey: $ANON" -H "Authorization: Bearer $JWT" \
                -H "Content-Type: application/json" -d @imp.json -w "\nHTTP %{http_code}\n" | head -c 600; echo
+          echo "== Excel template + check (dry run, nothing posted)"
+          curl -sS -m 60 "$URL/functions/v1/bulk-listings?template=1" -o tpl.xlsx -w "template HTTP %{http_code} size %{size_download}\n"
+          printf '{"dry_run":true,"file":"%s"}' "$(base64 -w0 tpl.xlsx)" > bulk.json
+          curl -sS -m 90 -X POST "$URL/functions/v1/bulk-listings" -H "apikey: $ANON" -H "Authorization: Bearer $JWT" \
+               -H "Content-Type: application/json" -d @bulk.json -w "\nHTTP %{http_code}\n" | head -c 900; echo
           # Clean up
           curl -sS -X DELETE "$URL/auth/v1/admin/users/$UID_" -H "apikey: $SR" -H "Authorization: Bearer $SR" -w "delete user HTTP %{http_code}\n"
       - name: Gemini errors from the function logs (last hour)
