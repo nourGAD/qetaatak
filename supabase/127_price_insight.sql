@@ -47,7 +47,7 @@ begin
   select id, category_id, price, title, condition into l from public.listings where id = p_listing;
   if l.id is null or coalesce(l.price, 0) <= 0 or l.category_id is null then return null; end if;
 
-  with similar as (
+  with sim as (
     select coalesce(case when x.status = 'sold' then x.sold_price end, x.price) as p,
            (x.status = 'sold' and x.sold_price is not null) as sold
       from public.listings x
@@ -65,7 +65,7 @@ begin
          percentile_cont(0.5)  within group (order by p),
          percentile_cont(0.75) within group (order by p)
     into n, sold_n, lo, mid, hi
-    from similar;
+    from sim;
 
   if n < 4 then return null; end if;
   verdict := case
