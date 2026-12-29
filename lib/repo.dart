@@ -262,6 +262,17 @@ class Repo {
   static Future<void> requestFeature(int listingId, int days) =>
       db.from('feature_requests').insert({'listing_id': listingId, 'days': days});
 
+  static Future<Map<String, dynamic>?> priceInsight(int listingId) async {
+    try {
+      final r = await db.rpc('price_insight', params: {'p_listing': listingId});
+      return r is Map ? r.cast<String, dynamic>() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setSoldPrice(int id, num? price) => db.rpc('set_sold_price', params: {'p_listing': id, 'p_price': price});
+
   static Future<void> setStatus(int id, String status) =>
       db.from('listings').update({'status': status}).eq('id', id);
 

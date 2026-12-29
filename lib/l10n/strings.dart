@@ -2022,6 +2022,13 @@ const Map<String, Map<String, String>> _strings = {
   'bulkBadCategory': {'ar': 'القسم مش معروف (شوف شيت الأقسام)', 'en': "unknown section (see the sections sheet)"},
   'bulkBadPrice': {'ar': 'السعر لازم يكون رقم', 'en': "price must be a number"},
   'bulkBadSave': {'ar': 'ماتحفظش', 'en': "not saved"},
+  'pi_low': {'ar': 'سعر لقطة 👌 أقل من الإعلانات المشابهة', 'en': "Great deal 👌 below similar ads"},
+  'pi_fair': {'ar': 'سعر مناسب ✅ في حدود السوق', 'en': "Fair price ✅ within the market range"},
+  'pi_high': {'ar': 'السعر أعلى من المعتاد — فاصل براحتك', 'en': "Above the usual price — feel free to negotiate"},
+  'pi_range': {'ar': 'الإعلانات المشابهة بين {low} و {high} (من {n} إعلان)', 'en': "Similar ads: {low} – {high} (from {n} ads)"},
+  'soldPriceTitle': {'ar': 'مبروك البيعة 🎉 بعته بكام؟', 'en': "Congrats on the sale 🎉 What did it sell for?"},
+  'soldPriceHint': {'ar': 'اختياري ومش بيظهر باسمك — بيساعد الناس تعرف السعر الحقيقي.', 'en': "Optional and never shown with your name — it helps people know real prices."},
+  'soldPriceThanks': {'ar': 'شكرًا! ده هيساعد ناس كتير 🙏', 'en': "Thanks! This helps a lot of people 🙏"},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

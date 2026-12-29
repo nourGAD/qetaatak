@@ -228,10 +228,47 @@ class ListingActions {
     if (status == null || status == l.status) return false;
     try {
       await Repo.setStatus(l.id, status);
+      if (status == 'sold' && context.mounted) await _askSoldPrice(context, l);
       return true;
     } catch (e) {
       if (context.mounted) showSnack(context, context.tr(Repo.errorKey(e)));
       return false;
+    }
+  }
+
+  /// Optional: the final price — it helps everyone see what things really sell for ("Is this price good?").
+  static Future<void> _askSoldPrice(BuildContext context, Listing l) async {
+    final ctrl = TextEditingController(text: l.price > 0 ? '${l.price.round()}' : '');
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('soldPriceTitle')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(ctx.tr('soldPriceHint'), style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: ctrl,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(suffixText: ctx.tr('currency')),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('skip'))),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: Text(ctx.tr('save')),
+          ),
+        ],
+      ),
+    );
+    final p = num.tryParse(westernDigits(v ?? '').replaceAll(RegExp(r'[^0-9.]'), ''));
+    if (p == null) return;
+    try {
+      await Repo.setSoldPrice(l.id, p);
+      if (context.mounted) showSnack(context, context.tr('soldPriceThanks'));
+    } catch (e) {
+      if (context.mounted) showSnack(context, context.tr(Repo.errorKey(e)));
     }
   }
 
