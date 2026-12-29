@@ -6,4 +6,8 @@ class FirebaseConfig {
   static const appId = '1:88027637431:android:25fd0c3b7b4773b345cf32';
   static const messagingSenderId = '88027637431';
   static const projectId = 'qatatak';
+  // iPhone app in the same Firebase project: filled in by the iOS build from the
+  // IOS_GOOGLE_SERVICE_PLIST secret (empty → no push on iPhone).
+  static const iosAppId = String.fromEnvironment('IOS_FIREBASE_APP_ID');
+  static const iosApiKey = String.fromEnvironment('IOS_FIREBASE_API_KEY');
 }

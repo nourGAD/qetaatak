@@ -91,18 +91,30 @@ class Push {
     ));
   }
 
-  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android && FirebaseConfig.enabled;
+  static bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  static bool get supported =>
+      !kIsWeb &&
+      FirebaseConfig.enabled &&
+      (defaultTargetPlatform == TargetPlatform.android || (_ios && FirebaseConfig.iosAppId.isNotEmpty));
 
   static Future<void> init() async {
     if (!supported || _ready) return;
     try {
       await Firebase.initializeApp(
-        options: const FirebaseOptions(
-          apiKey: FirebaseConfig.apiKey,
-          appId: FirebaseConfig.appId,
-          messagingSenderId: FirebaseConfig.messagingSenderId,
-          projectId: FirebaseConfig.projectId,
-        ),
+        options: _ios
+            ? FirebaseOptions(
+                apiKey: FirebaseConfig.iosApiKey.isEmpty ? FirebaseConfig.apiKey : FirebaseConfig.iosApiKey,
+                appId: FirebaseConfig.iosAppId,
+                messagingSenderId: FirebaseConfig.messagingSenderId,
+                projectId: FirebaseConfig.projectId,
+                iosBundleId: 'com.Qetaatak',
+              )
+            : const FirebaseOptions(
+                apiKey: FirebaseConfig.apiKey,
+                appId: FirebaseConfig.appId,
+                messagingSenderId: FirebaseConfig.messagingSenderId,
+                projectId: FirebaseConfig.projectId,
+              ),
       );
       _ready = true;
       final fm = FirebaseMessaging.instance;

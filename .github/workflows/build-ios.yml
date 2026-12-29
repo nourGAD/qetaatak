@@ -26,6 +26,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      IOS_GOOGLE_SERVICE_PLIST: ${{ secrets.IOS_GOOGLE_SERVICE_PLIST }}
     steps:
       - uses: actions/checkout@v4
 
@@ -105,6 +106,23 @@ jobs:
           $B -c "Add :CFBundleLocalizations:1 string en" $PL
           plutil -lint $PL
 
+      # Push notifications on iPhone: the Firebase iOS app's ID / key from GoogleService-Info.plist.
+      - name: Firebase iPhone settings
+        run: |
+          DEFS=""
+          if [ -n "$IOS_GOOGLE_SERVICE_PLIST" ]; then
+            printf '%s' "$IOS_GOOGLE_SERVICE_PLIST" > "$RUNNER_TEMP/gs.plist"
+            APP_ID=$(plutil -extract GOOGLE_APP_ID raw "$RUNNER_TEMP/gs.plist" 2>/dev/null || true)
+            API_KEY=$(plutil -extract API_KEY raw "$RUNNER_TEMP/gs.plist" 2>/dev/null || true)
+            BID=$(plutil -extract BUNDLE_ID raw "$RUNNER_TEMP/gs.plist" 2>/dev/null || true)
+            rm -f "$RUNNER_TEMP/gs.plist"
+            echo "Firebase iOS app: ${APP_ID:-missing} (bundle ${BID:-?})"
+            [ -n "$APP_ID" ] && DEFS="--dart-define=IOS_FIREBASE_APP_ID=$APP_ID --dart-define=IOS_FIREBASE_API_KEY=$API_KEY"
+          else
+            echo "IOS_GOOGLE_SERVICE_PLIST secret missing: no push notifications on iPhone"
+          fi
+          echo "FIREBASE_DEFS=$DEFS" >> $GITHUB_ENV
+
       - name: App icon
         run: |
           perl -0pi -e 's/^  ios: false/  ios: true\n  remove_alpha_ios: true/m' pubspec.yaml
@@ -115,7 +133,7 @@ jobs:
       - name: Compile check (no signing)
         if: env.ASC_KEY_P8 == '' || env.APPLE_TEAM_ID == ''
         run: |
-          flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+          flutter build ios --release --no-codesign --build-number=${{ github.run_number }} $FIREBASE_DEFS
           echo "### iPhone build compiled ✅ (not signed: Apple secrets missing)" >> $GITHUB_STEP_SUMMARY
 
       - name: Archive, sign and upload to App Store Connect
@@ -130,7 +148,7 @@ jobs:
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           BUILD=${{ github.run_number }}
           # Each upload gets a new version (1.1.<run>): once a version is approved, Apple takes only higher ones.
-          flutter build ios --release --config-only --no-codesign --build-name=1.1.$BUILD --build-number=$BUILD
+          flutter build ios --release --config-only --no-codesign --build-name=1.1.$BUILD --build-number=$BUILD $FIREBASE_DEFS
           cd ios
           xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/Runner.xcarchive \

@@ -348,6 +348,7 @@ async function sendPush(userId: string, title: string, body: string, data: Recor
             notification: { title, body },
             data,
             android: { priority: "high", notification: { sound: "default", channel_id: "qetaatak_default", visibility: "PRIVATE" } },
+            apns: { payload: { aps: { sound: "default" } } },
           },
         }),
       });
@@ -812,7 +813,7 @@ async function pushCall(b: Record<string, unknown>) {
 
   // Android
   const sa = serviceAccount();
-  const { data: devices } = await supabase.from("device_tokens").select("token").eq("user_id", userId);
+  const { data: devices } = await supabase.from("device_tokens").select("token").eq("user_id", userId).neq("platform", "ios");
   const access = sa && devices?.length ? await fcmAccessToken(sa) : null;
   if (sa && access && devices) {
     for (const d of devices) {

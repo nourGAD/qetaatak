@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -761,8 +762,10 @@ class Repo {
       .update({'store_name': name.trim(), 'store_bio': bio.trim().isEmpty ? null : bio.trim()}).eq('id', myId!);
 
   // ---------- Push notifications ----------
-  static Future<void> registerDevice(String token) =>
-      db.rpc('register_device', params: {'p_token': token, 'p_platform': 'android'});
+  static Future<void> registerDevice(String token) => db.rpc('register_device', params: {
+        'p_token': token,
+        'p_platform': !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+      });
 
   /// iPhone: the Apple VoIP token that lets a call ring while the app is closed.
   static Future<void> registerVoip(String token) => db.rpc('register_voip', params: {'p_token': token});
