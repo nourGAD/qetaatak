@@ -177,8 +177,9 @@ Deno.serve(withCors(async (req) => {
       const u = safeUrl(String(body.url));
       if (!u) return json({ error: "bad_link" }, 400);
       source = u.hostname.replace(/^www\./, "");
-      let html = "";
-      try {
+      // The app reads the page itself when it can (sites like dubizzle block servers but not phones).
+      let html = typeof body.html === "string" ? body.html.slice(0, 2_000_000) : "";
+      if (!html) try {
         const res = await fetch(u.href, {
           headers: { "user-agent": UA, "accept-language": "ar,en;q=0.8", accept: "text/html" },
           redirect: "follow",

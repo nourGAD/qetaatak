@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -851,6 +852,22 @@ class Repo {
 
   /// "Move your ad here": {url} or {image: base64}. Throws the server's error code (limit, page_blocked…).
   static Future<Map<String, dynamic>> importListing(Map<String, dynamic> body) async {
+    // Phones read the ad page themselves (many sites block servers, not phones); the web can't (CORS).
+    final url = body['url'];
+    if (!kIsWeb && url is String && body['html'] == null) {
+      try {
+        final res = await http.get(Uri.parse(url), headers: {
+          'user-agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+          'accept-language': 'ar,en;q=0.8',
+          'accept': 'text/html',
+        }).timeout(const Duration(seconds: 12));
+        if (res.statusCode == 200 && res.body.length > 500) {
+          body = {...body, 'html': res.body.length > 1500000 ? res.body.substring(0, 1500000) : res.body};
+        }
+      } catch (_) {
+        // The server tries the link itself.
+      }
+    }
     try {
       final r = await db.functions.invoke('import-listing', body: body).timeout(const Duration(seconds: 90));
       return ((r.data as Map?) ?? const {}).cast<String, dynamic>();
