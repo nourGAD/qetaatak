@@ -662,6 +662,7 @@ class Repo {
     if (t.contains('group_full')) return 'groupFull';
     if (t.contains('phone_limit')) return 'phoneLimit';
     if (t.contains('phone_required')) return 'phoneRequired';
+    if (t.contains('price_phone')) return 'pricePhone';
     if (t.contains('voice_limit')) return 'voiceLimit';
     if (t.contains('rate_limited')) return 'rateLimited';
     if (t.contains('listings_title_check')) return 'titleLength';

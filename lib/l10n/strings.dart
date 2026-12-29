@@ -1959,6 +1959,7 @@ const Map<String, Map<String, String>> _strings = {
   'jobsHomeBrowse': {'ar': 'شوف الوظايف', 'en': 'Browse jobs'},
   'jobsHomeCv': {'ar': 'اعمل CV', 'en': 'Make a CV'},
   'cvForJob': {'ar': 'جهّز CV للوظيفة دي', 'en': 'Tailor my CV'},
+  'pricePhone': {'ar': 'ده شكله رقم موبايل مش سعر 📱 اكتب السعر هنا، ورقمك بيبان لوحده للي يكلمك', 'en': "That looks like a phone number, not a price 📱 Type the price here — your number is shown to buyers on its own"},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

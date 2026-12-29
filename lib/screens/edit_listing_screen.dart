@@ -120,6 +120,12 @@ class _EditListingScreenState extends State<EditListingScreen> {
 
   static String _num(num n) => n == n.roundToDouble() ? n.round().toString() : n.toString();
 
+  /// A phone number typed in the price box by mistake (01158663833, 0551234567, +20…, +966…).
+  static bool looksLikePhone(String v) {
+    final d = v.replaceAll(RegExp(r'[^0-9]'), '');
+    return RegExp(r'^(0?1[0125]\d{8}|201[0125]\d{8}|0?5\d{8}|9665\d{8})$').hasMatch(d);
+  }
+
   @override
   void dispose() {
     _hintTimer?.cancel();
@@ -583,7 +589,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                                   : 'priceZeroHint'),
                           suffixText: context.tr('currency'),
                         ),
-                        validator: _required,
+                        validator: (v) => _required(v) ?? (looksLikePhone(v ?? '') ? context.tr('pricePhone') : null),
                       ),
                       if (_hint != null || _aiLow != null) ...[
                         const SizedBox(height: 8),
