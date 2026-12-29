@@ -1062,6 +1062,16 @@ class _UserCard extends StatelessWidget {
           const SizedBox(height: 6),
           Wrap(spacing: 4, children: [
             TextButton.icon(
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                builder: (_) => _UserOverview(id, '${u['name'] ?? u['email'] ?? ''}'),
+              ),
+              icon: const Icon(Icons.insights_outlined, size: 18),
+              label: Text(context.tr('userDetails')),
+            ),
+            TextButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => AdminSupportScreen(
                       userId: id,
@@ -1100,6 +1110,162 @@ class _UserCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One person at a glance: ads, chats, calls, devices, reports — and their daily limits, which the admin can raise.
+class _UserOverview extends StatefulWidget {
+  final String id, name;
+  const _UserOverview(this.id, this.name);
+  @override
+  State<_UserOverview> createState() => _UserOverviewState();
+}
+
+class _UserOverviewState extends State<_UserOverview> {
+  late Future<Map<String, dynamic>> _f = Repo.adminUserOverview(widget.id);
+  static const _keys = {
+    'phone': ('phone_per_day', 'limitPhone'),
+    'voice': ('voice_per_day', 'limitVoice'),
+    'searches': ('searches_per_day', 'limitSearches'),
+    'imports': ('imports_per_day', 'limitImports'),
+    'bulk': ('bulk_rows', 'limitBulk'),
+  };
+
+  Future<void> _editLimits(Map<String, dynamic> d) async {
+    final limits = ((d['limits'] as Map?) ?? const {}).cast<String, dynamic>();
+    final defaults = ((d['defaults'] as Map?) ?? const {}).cast<String, dynamic>();
+    final ctrls = {
+      for (final e in _keys.entries) e.key: TextEditingController(text: limits[e.value.$1]?.toString() ?? ''),
+    };
+    final note = TextEditingController(text: '${limits['note'] ?? ''}');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('userLimits')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(ctx.tr('userLimitsHint'), style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 8),
+            for (final e in _keys.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextField(
+                  controller: ctrls[e.key],
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: ctx.tr(e.value.$2),
+                    hintText: '${ctx.tr('limitDefault')}: ${defaults[e.key] ?? '—'}',
+                    isDense: true,
+                  ),
+                ),
+              ),
+            TextField(controller: note, decoration: InputDecoration(labelText: ctx.tr('limitNote'), isDense: true)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('cancel'))),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tr('save')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    int? v(String k) => int.tryParse(ctrls[k]!.text.trim());
+    try {
+      await Repo.adminSetLimits(widget.id,
+          phone: v('phone'), voice: v('voice'), searches: v('searches'), imports: v('imports'), bulk: v('bulk'), note: note.text);
+      if (mounted) {
+        showSnack(context, context.tr('saved'));
+        setState(() => _f = Repo.adminUserOverview(widget.id));
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        builder: (context, scroll) => FutureBuilder<Map<String, dynamic>>(
+          future: _f,
+          builder: (context, snap) {
+            if (snap.hasError) return Center(child: Text(context.tr(Repo.errorKey(snap.error!))));
+            final d = snap.data;
+            if (d == null) return const Center(child: CircularProgressIndicator());
+            final limits = ((d['limits'] as Map?) ?? const {}).cast<String, dynamic>();
+            final defaults = ((d['defaults'] as Map?) ?? const {}).cast<String, dynamic>();
+            Widget stat(String key, Object? v) => SizedBox(
+                  width: 104,
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                      child: Column(children: [
+                        Text('${v ?? 0}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                        Text(context.tr(key), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11)),
+                      ]),
+                    ),
+                  ),
+                );
+            return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+              Text(widget.name, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 10),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                stat('uoActive', d['listings_active']),
+                stat('uoSold', d['listings_sold']),
+                stat('uoAll', d['listings_all']),
+                stat('uoViews', d['views']),
+                stat('uoChats', d['chats']),
+                stat('uoMessages', d['messages_7d']),
+                stat('uoCalls', d['calls']),
+                stat('uoReports', d['reports_against']),
+                stat('uoPhones', d['phone_reveals_today']),
+                stat('uoPush', d['push']),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: Text(context.tr('userLimits'), style: const TextStyle(fontWeight: FontWeight.w800))),
+                TextButton.icon(onPressed: () => _editLimits(d), icon: const Icon(Icons.tune, size: 18), label: Text(context.tr('edit'))),
+              ]),
+              for (final e in _keys.entries)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(context.tr(e.value.$2)),
+                  trailing: Text(
+                    limits[e.value.$1] != null ? '${limits[e.value.$1]} ✏️' : '${defaults[e.key] ?? '—'}',
+                    style: TextStyle(fontWeight: limits[e.value.$1] != null ? FontWeight.w800 : FontWeight.normal),
+                  ),
+                ),
+              if ((limits['note'] ?? '').toString().isNotEmpty) Text('📝 ${limits['note']}'),
+              const Divider(height: 24),
+              Text(context.tr('uoDevices'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              for (final dv in ((d['devices'] as List?) ?? const []).cast<Map>())
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(dv['platform'] == 'ios' ? Icons.phone_iphone : dv['platform'] == 'web' ? Icons.language : Icons.phone_android),
+                  title: Text('${dv['platform'] ?? '—'} · ${dv['country'] ?? '—'}'),
+                  subtitle: dv['last_seen'] == null ? null : Text(context.timeAgo(DateTime.parse('${dv['last_seen']}').toLocal())),
+                ),
+              const Divider(height: 24),
+              Text(context.tr('uoRecent'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              for (final l in ((d['recent'] as List?) ?? const []).cast<Map>())
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${l['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('${l['status']} · ${l['price']} · 👀 ${l['views']}'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: (l['id'] as num).toInt()))),
+                ),
+            ]);
+          },
+        ),
+      );
 }
 
 // ---------------------------------------------------------------------------

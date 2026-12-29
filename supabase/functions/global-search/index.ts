@@ -1330,8 +1330,11 @@ const GUEST_IP_LIMIT = Number(Deno.env.get("GUEST_IP_LIMIT") ?? "20");
 async function userMaySearch(req: Request, body: Record<string, unknown>): Promise<boolean> {
   const user = await accountId(req);
   if (user) {
-    lastLimit = USER_DAILY_LIMIT;
-    return USER_DAILY_LIMIT <= 0 || await take(`u:${user}`, USER_DAILY_LIMIT);
+    // The admin can give one person more (or fewer) searches a day: public.user_limits.searches_per_day.
+    const { data: own } = await supabase.from("user_limits").select("searches_per_day").eq("user_id", user).maybeSingle();
+    const limit = typeof own?.searches_per_day === "number" ? own.searches_per_day : USER_DAILY_LIMIT;
+    lastLimit = limit;
+    return limit <= 0 && own?.searches_per_day == null ? true : limit > 0 && await take(`u:${user}`, limit);
   }
   lastLimit = GUEST_DAILY_LIMIT;
   if (GUEST_DAILY_LIMIT <= 0) return true;

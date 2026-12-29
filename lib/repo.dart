@@ -829,6 +829,16 @@ class Repo {
   static Future<void> adminDeleteListing(int listingId) =>
       db.rpc('admin_delete_listing', params: {'p_listing_id': listingId});
 
+  static Future<Map<String, dynamic>> adminUserOverview(String userId) async =>
+      ((await db.rpc('admin_user_overview', params: {'p_user': userId})) as Map).cast<String, dynamic>();
+
+  static Future<void> adminSetLimits(String userId,
+          {int? phone, int? voice, int? searches, int? imports, int? bulk, String? note}) =>
+      db.rpc('admin_set_limits', params: {
+        'p_user': userId, 'p_phone': phone, 'p_voice': voice, 'p_searches': searches,
+        'p_imports': imports, 'p_bulk': bulk, 'p_note': note,
+      });
+
   static Future<List<Map<String, dynamic>>> adminFindUsers(String query) async =>
       ((await db.rpc('admin_find_users', params: {'p_query': query.trim()})) as List).cast<Map<String, dynamic>>();
 
