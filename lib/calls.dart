@@ -88,6 +88,9 @@ class Calls {
             _openIncoming(id, '${body['nameCaller'] ?? ''}', body['avatar'] as String?, autoAnswer: true);
           case Event.actionCallDecline:
             if (!_closedByUs.contains(id)) Repo.endCall(id, 'declined').catchError((_) {});
+          case Event.actionCallEnded:
+            // Hung up from the phone's own call screen (iPhone lock screen / green bar).
+            if (!_closedByUs.contains(id)) Repo.endCall(id, 'ended').catchError((_) {});
           default:
             break;
         }
@@ -564,6 +567,7 @@ class _CallScreenState extends State<CallScreen> {
       if (s == RTCPeerConnectionState.RTCPeerConnectionStateConnected && _st != _St.connected) {
         setState(() => _st = _St.connected);
         if (_id != null) Repo.callConnected(_id!).catchError((_) {});
+        if (Calls._ios && _id != null) FlutterCallkitIncoming.setCallConnected(_id!).catchError((_) => null);
         _clock ??= Timer.periodic(const Duration(seconds: 1), (_) {
           if (mounted) setState(() => _seconds++);
         });
@@ -643,7 +647,9 @@ class _CallScreenState extends State<CallScreen> {
     if (id == null || _st != _St.ringingIn) return;
     _stopRinging();
     setState(() => _st = _St.connecting);
-    await Calls.endRinging(id);
+    // iPhone, answered from the phone's call screen: that CallKit call IS the call now (audio, lock
+    // screen, green bar) — closing it would hang up. It's closed when the call ends.
+    if (!(Calls._ios && widget.autoAnswer)) await Calls.endRinging(id);
     try {
       final row = await Repo.callRow(id);
       if (row == null || row['status'] != 'ringing' || row['offer'] == null) {

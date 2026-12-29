@@ -99,6 +99,7 @@ jobs:
           $B -c "Delete :UIBackgroundModes" $PL 2>/dev/null || true
           $B -c "Add :UIBackgroundModes array" $PL
           i=0; for m in voip audio remote-notification; do $B -c "Add :UIBackgroundModes:$i string $m" $PL; i=$((i+1)); done
+          $B -c "Delete :UIApplicationSceneManifest" $PL 2>/dev/null || true
           python3 tool/ios_pushkit.py > /dev/null && grep -c PKPushRegistryDelegate ios/Runner/AppDelegate.swift
           $B -c "Delete :CFBundleLocalizations" $PL 2>/dev/null || true
           $B -c "Add :CFBundleLocalizations array" $PL

@@ -14,6 +14,17 @@ if "PKPushRegistryDelegate" in s:
 
 s = s.replace("import UIKit", "import UIKit\nimport PushKit\nimport CallKit\nimport flutter_callkit_incoming", 1)
 
+# Classic app-delegate lifecycle instead of UIScene (the build also drops UIApplicationSceneManifest):
+# a VoIP push can start the app in the background, and only this way Flutter and its plugins are
+# running then, so answering on the lock screen reaches the app and the call connects.
+if "FlutterImplicitEngineDelegate" in s:
+    s = s.replace(", FlutterImplicitEngineDelegate", "")
+    s = re.sub(r"\n\s*func didInitializeImplicitFlutterEngine\([^)]*\)\s*\{[^}]*\}\n", "\n", s)
+if "GeneratedPluginRegistrant.register(with: self)" not in s:
+    k = s.find("return super.application(")
+    ls = s.rfind("\n", 0, k) + 1
+    s = s[:ls] + "    GeneratedPluginRegistrant.register(with: self)\n" + s[ls:]
+
 # class AppDelegate: FlutterAppDelegate[, ...] {
 m = re.search(r"class AppDelegate\s*:\s*([^{]+)\{", s)
 if not m:
