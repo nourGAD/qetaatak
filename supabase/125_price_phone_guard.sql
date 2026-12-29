@@ -24,10 +24,9 @@ create trigger listing_price_guard before insert or update of price on public.li
 do $$
 declare r record;
 begin
+  -- The guard only blocks a phone-number price, so setting 0 passes it.
   for r in select id, seller_id, title from public.listings where private.price_is_phone(price) loop
-    alter table public.listings disable trigger listing_price_guard;
     update public.listings set price = 0, old_price = null where id = r.id;
-    alter table public.listings enable trigger listing_price_guard;
     perform private.auto_message(r.seller_id, 'price_fix',
       'أهلاً 👋 في إعلانك «' || r.title || '» كان مكتوب رقم موبايل في خانة السعر، فخلّينا السعر «بالاتفاق» مؤقتاً. '
       || 'ادخل على الإعلان ← تعديل واكتب السعر الحقيقي. رقمك بيظهر للمشتري لوحده من زرار الاتصال، مش محتاج تكتبه. فريق قطعتك');
