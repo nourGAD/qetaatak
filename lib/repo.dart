@@ -843,6 +843,21 @@ class Repo {
     }
   }
 
+  /// Excel bulk upload. dryRun → what would be posted + row problems; otherwise posts the good rows.
+  static Future<Map<String, dynamic>> bulkListings(String fileBase64, {bool dryRun = false}) async {
+    try {
+      final r = await db.functions
+          .invoke('bulk-listings', body: {'file': fileBase64, 'dry_run': dryRun})
+          .timeout(const Duration(seconds: 150));
+      return ((r.data as Map?) ?? const {}).cast<String, dynamic>();
+    } on FunctionException catch (e) {
+      final d = e.details;
+      throw (d is Map ? '${d['error'] ?? 'server'}' : 'server');
+    } on TimeoutException {
+      throw 'timeout';
+    }
+  }
+
   static Future<Map<String, dynamic>> adminUserOverview(String userId) async =>
       ((await db.rpc('admin_user_overview', params: {'p_user': userId})) as Map).cast<String, dynamic>();
 

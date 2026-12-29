@@ -16,6 +16,7 @@ import '../rate.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'bulk_upload_screen.dart';
 import 'shell.dart';
 
 /// Create a new listing, or edit an existing one when [listingId] is given.
@@ -273,6 +274,15 @@ class _EditListingScreenState extends State<EditListingScreen> {
                   ),
                 ),
               ]),
+            const SizedBox(height: 6),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BulkUploadScreen())),
+                icon: const Icon(Icons.table_view_outlined, size: 18),
+                label: Text(context.tr('bulkEntry')),
+              ),
+            ),
           ]),
         ),
       );

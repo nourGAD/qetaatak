@@ -23,6 +23,7 @@ import 'alerts_screen.dart';
 import 'community_screen.dart';
 import 'guide_screen.dart';
 import 'edit_listing_screen.dart';
+import 'bulk_upload_screen.dart';
 import 'listing_screen.dart';
 import 'seller_screen.dart';
 import 'shell.dart';
@@ -444,7 +445,16 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(context.tr('myListings'))),
+        appBar: AppBar(title: Text(context.tr('myListings')), actions: [
+          IconButton(
+            tooltip: context.tr('bulkTitle'),
+            icon: const Icon(Icons.table_view_outlined),
+            onPressed: () async {
+              final r = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const BulkUploadScreen()));
+              if (r == true) _refresh();
+            },
+          ),
+        ]),
         body: FutureBuilder<List<Listing>>(
           future: _future,
           builder: (context, snap) {
