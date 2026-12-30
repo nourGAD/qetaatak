@@ -681,6 +681,7 @@ class Repo {
     if (t.contains('listing_limit')) return 'listingLimit';
     if (t.contains('banned')) return 'bannedMsg';
     if (t.contains('listing_removed')) return 'removedCantEdit';
+    if (t.contains('ad_links')) return 'adLinks';
     if (t.contains('bad_words')) return 'badWords';
     if (t.contains('duplicate_listing')) return 'duplicateListing';
     if (t.contains('bump_wait')) return 'bumpWait';

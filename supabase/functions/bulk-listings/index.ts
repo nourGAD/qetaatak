@@ -234,7 +234,7 @@ Deno.serve(async (req) => {
   for (const it of ok) {
     const { data: row, error } = await asUser.from("listings").insert({ ...it.data, seller_id: uid }).select("id").single();
     if (error || !row) {
-      problems.push({ row: it.row, title: String(it.data.title), reason: /price_phone/.test(error?.message ?? "") ? "price_phone" : "save" });
+      problems.push({ row: it.row, title: String(it.data.title), reason: /price_phone/.test(error?.message ?? "") ? "price_phone" : /ad_links/.test(error?.message ?? "") ? "ad_links" : "save" });
       continue;
     }
     const id = row.id as number;

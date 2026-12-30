@@ -132,6 +132,15 @@ class _EditListingScreenState extends State<EditListingScreen> {
   static String _num(num n) => n == n.roundToDouble() ? n.round().toString() : n.toString();
 
   /// A phone number typed in the price box by mistake (01158663833, 0551234567, +20…, +966…).
+  /// Links, web addresses or other marketplaces/apps in an ad are not allowed (same rule as the server).
+  static final _outside = RegExp(
+      r'https?://|www\.|\b[a-z0-9-]{2,}\.(com|net|org|info|biz|io|co|me|app|ly|link|store|shop|online|site|xyz|eg|sa|ae|tv|page|top|club)\b'
+      r'|wa\.me|t\.me/|bit\.ly|linktr\.ee|chat\.whatsapp'
+      r'|\b(olx|dubizzle|opensooq|haraj|cezma|hatla2ee|contactcars|aqarmap|propertyfinder)\b'
+      r'|دوبيزل|اوليكس|أوليكس|السوق المفتوح|سيزما|كيزما',
+      caseSensitive: false);
+  static bool hasOutsideLink(String v) => _outside.hasMatch(v);
+
   static bool looksLikePhone(String v) {
     final d = v.replaceAll(RegExp(r'[^0-9]'), '');
     return RegExp(r'^(0?1[0125]\d{8}|201[0125]\d{8}|0?5\d{8}|9665\d{8})$').hasMatch(d);
@@ -425,7 +434,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
       setState(() {
         final t = '${r['title'] ?? ''}'.trim();
         if (t.isNotEmpty) _title.text = t.length > 120 ? t.substring(0, 120).trim() : t;
-        final d = '${r['description'] ?? ''}'.trim();
+        final d = '${r['description'] ?? ''}'.replaceAll(RegExp(r'https?://\S+|www\.\S+'), '').trim();
         if (d.isNotEmpty) _desc.text = d;
         final price = r['price'];
         if (price is num && price > 0 && !looksLikePhone('${price.round()}')) _price.text = '${price.round()}';
@@ -782,7 +791,9 @@ class _EditListingScreenState extends State<EditListingScreen> {
                           hintText: _t('titleHint', _kind),
                         ),
                         // Rides get a title from their route when left empty.
-                        validator: (v) => (!Details.isRide(_categoryId) && (v == null || v.trim().length < 3)) ? context.tr('required') : null,
+                        validator: (v) => (!Details.isRide(_categoryId) && (v == null || v.trim().length < 3))
+                            ? context.tr('required')
+                            : hasOutsideLink(v ?? '') ? context.tr('adLinks') : null,
                       ),
                       if (!Details.isJob(_categoryId) && !Details.isEducation(_categoryId) && !Details.isRide(_categoryId) && !Details.isLocalHelp(_categoryId) && !Details.hidesCondition(_categoryId ?? widget.sectionId)) ...[
                         Text(context.tr('condition'), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -1030,6 +1041,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         controller: _desc,
                         maxLines: 6,
                         maxLength: 3000,
+                        validator: (v) => hasOutsideLink(v ?? '') ? context.tr('adLinks') : null,
                         decoration: InputDecoration(
                           labelText: '${context.tr('description')} (${context.tr('optional')})',
                           hintText: _t('descHint', _kind),

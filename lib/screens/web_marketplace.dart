@@ -387,12 +387,20 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     onSubmitted: (_) => _search(),
     decoration: InputDecoration(hintText: context.tr('searchHint'), prefixIcon: const Icon(Icons.search)),
   );
+  // Picking a section opens that section; "All" + typed text searches everything.
+  int _catPick = 0;
   Widget _categoryFilter() => DropdownButtonFormField<int?>(
-    initialValue: _category, isExpanded: true,
+    key: ValueKey('cat$_catPick'),
+    initialValue: null, isExpanded: true,
     decoration: InputDecoration(labelText: context.tr('categories'), prefixIcon: const Icon(Icons.category_outlined)),
     items: [DropdownMenuItem<int?>(value: null, child: Text(context.tr('all'))),
       for (final c in Repo.topCategories) DropdownMenuItem<int?>(value: c.id, child: Text(context.isAr ? c.nameAr : c.nameEn, overflow: TextOverflow.ellipsis))],
-    onChanged: (v) => setState(() => _category = v),
+    onChanged: (v) {
+      if (v == null) return;
+      final c = Repo.topCategories.where((x) => x.id == v).firstOrNull;
+      setState(() { _category = null; _catPick++; }); // back to "All" when they come back
+      if (c != null) _categoryPage(c);
+    },
   );
   Widget _regionFilter() => DropdownButtonFormField<String?>(
     initialValue: _governorate, isExpanded: true,
