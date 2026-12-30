@@ -274,6 +274,29 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// Price, status and (for the seller) accept / decline buttons under an offer.
+  /// Long-press on my message: delete it for both sides (its photo / video / voice file is removed too).
+  Future<void> _deleteMessage(Message m) async {
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.delete_outline, color: Colors.red),
+          title: Text(ctx.tr('deleteMessage'), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w700)),
+          subtitle: Text(ctx.tr('deleteMessageSub')),
+          onTap: () => Navigator.pop(ctx, true),
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Repo.deleteMessage(m.id);
+      if (mounted) showSnack(context, context.tr('messageDeleted'));
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    }
+  }
+
   Widget _offerBox(Message m, bool mine) {
     final status = m.offerStatus ?? 'pending';
     final (icon, color, label) = switch (status) {
@@ -432,6 +455,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   final mine = m.senderId == myId;
                   return Align(
                     alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                    child: GestureDetector(
+                    onLongPress: mine ? () => _deleteMessage(m) : null,
                     child: Container(
                       constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
                       margin: const EdgeInsets.symmetric(vertical: 3),
@@ -476,6 +501,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           ],
                         ]),
                       ]),
+                    ),
                     ),
                   );
                 },

@@ -1298,6 +1298,34 @@ async function milestone(userId: string, kind: string) {
   return { pushed, emailed };
 }
 
+// ---------------------------------------------------------------- storage cleanup
+
+/** Removes files of deleted messages, ads and accounts (queued by database triggers), via the Storage API. */
+async function mediaCleanup() {
+  let removed = 0;
+  for (let round = 0; round < 6; round++) {
+    const { data, error } = await supabase.rpc("media_trash_take", { p_limit: 500 });
+    if (error) throw error;
+    const rows = (data ?? []) as { id: number; bucket: string; path: string }[];
+    if (!rows.length) break;
+    const byBucket = new Map<string, { id: number; path: string }[]>();
+    for (const r of rows) byBucket.set(r.bucket, [...(byBucket.get(r.bucket) ?? []), r]);
+    const done: number[] = [];
+    for (const [bucket, items] of byBucket) {
+      for (let i = 0; i < items.length; i += 100) {
+        const part = items.slice(i, i + 100);
+        const { error: e } = await supabase.storage.from(bucket).remove(part.map((x) => x.path));
+        if (!e) { done.push(...part.map((x) => x.id)); removed += part.length; }
+      }
+    }
+    if (!done.length) break;
+    const { error: e2 } = await supabase.rpc("media_trash_done", { p_ids: done });
+    if (e2) throw e2;
+    if (rows.length < 500) break;
+  }
+  return { removed };
+}
+
 // ---------------------------------------------------------------- entry
 
 Deno.serve(async (req) => {
@@ -1316,6 +1344,9 @@ Deno.serve(async (req) => {
         break;
       case "inactive":
         result = await inactive();
+        break;
+      case "media_cleanup":
+        result = await mediaCleanup();
         break;
       case "new_message":
         result = await newMessage(Number(body.message_id));

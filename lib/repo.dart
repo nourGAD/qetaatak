@@ -550,6 +550,8 @@ class Repo {
   }
 
   /// Live stream of messages (Supabase Realtime).
+  static Future<void> deleteMessage(int id) => db.rpc('delete_message', params: {'p_id': id});
+
   static Stream<List<Message>> messages(int conversationId) => db
       .from('messages')
       .stream(primaryKey: ['id'])
@@ -628,7 +630,7 @@ class Repo {
 
   /// Signed links for private chat files (cached ~50 minutes). Full https links (old messages) pass through.
   static final _signed = <String, (String, DateTime)>{};
-  static Future<String?> chatMediaUrl(String? value) async {
+  static Future<String?> chatMediaUrl(String? value, {bool refresh = false}) async {
     final v = (value ?? '').trim();
     if (v.isEmpty) return null;
     var path = v;
@@ -639,10 +641,11 @@ class Repo {
       path = v.substring(i + pub.length);
     }
     final hit = _signed[path];
-    if (hit != null && hit.$2.isAfter(DateTime.now())) return hit.$1;
+    if (!refresh && hit != null && hit.$2.isAfter(DateTime.now())) return hit.$1;
     try {
-      final url = await db.storage.from('chat-media').createSignedUrl(path, 3600);
-      _signed[path] = (url, DateTime.now().add(const Duration(minutes: 50)));
+      // A day-long link (kept 23 h) so long chat sessions don't end up with dead photos / voice notes.
+      final url = await db.storage.from('chat-media').createSignedUrl(path, 86400);
+      _signed[path] = (url, DateTime.now().add(const Duration(hours: 23)));
       return url;
     } catch (_) {
       return null;

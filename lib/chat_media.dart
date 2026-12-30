@@ -171,7 +171,14 @@ class _VoiceBubbleState extends State<VoiceBubble> {
         setState(() => _loading = true);
         final url = await Repo.chatMediaUrl(widget.url);
         if (url == null) throw 'no url';
-        await p.setUrl(url);
+        try {
+          await p.setUrl(url);
+        } catch (_) {
+          // The link may have expired in a long session: get a fresh one and try once more.
+          final fresh = await Repo.chatMediaUrl(widget.url, refresh: true);
+          if (fresh == null) rethrow;
+          await p.setUrl(fresh);
+        }
         if (mounted) setState(() => _loading = false);
       }
       if (p.processingState == ProcessingState.completed) await p.seek(Duration.zero);

@@ -2055,6 +2055,9 @@ const Map<String, Map<String, String>> _strings = {
   'help6b': {'ar': 'فوق في الصفحة دوس «لينك الإعلان» والزق لينكه من OLX أو أي موقع، أو «صورة شاشة» — وكل حاجة تتملى لوحدها.', 'en': "At the top tap “Ad link” and paste its link from OLX or any site, or use “Screenshot” — everything fills in by itself."},
   'helpStart': {'ar': 'يلا ننزل الإعلان', 'en': "Let’s post"},
   'couponTerms': {'ar': 'راجع شروط المتجر', 'en': 'Review the store terms'},
+  'deleteMessage': {'ar': 'امسح الرسالة', 'en': "Delete message"},
+  'deleteMessageSub': {'ar': 'هتتمسح عندك وعند الطرف التاني، ومعاها الصورة أو الفيديو أو الفويس', 'en': "It’s removed for both of you, with its photo, video or voice note"},
+  'messageDeleted': {'ar': 'الرسالة اتمسحت', 'en': "Message deleted"},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},
