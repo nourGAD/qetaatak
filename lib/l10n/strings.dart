@@ -2058,6 +2058,10 @@ const Map<String, Map<String, String>> _strings = {
   'deleteMessage': {'ar': 'امسح الرسالة', 'en': "Delete message"},
   'deleteMessageSub': {'ar': 'هتتمسح عندك وعند الطرف التاني، ومعاها الصورة أو الفيديو أو الفويس', 'en': "It’s removed for both of you, with its photo, video or voice note"},
   'messageDeleted': {'ar': 'الرسالة اتمسحت', 'en': "Message deleted"},
+  'deleteChat': {'ar': 'امسح الشات', 'en': "Delete chat"},
+  'deleteChatSub': {'ar': 'الشات كله هيتمسح عندك وعند الطرف التاني، بالصور والفيديوهات والفويسات. مش هينفع ترجّعه.', 'en': "The whole chat is deleted for both of you, with its photos, videos and voice notes. This can’t be undone."},
+  'chatDeleted': {'ar': 'الشات اتمسح', 'en': "Chat deleted"},
+  'chatExpiry': {'ar': 'الرسايل بتتمسح تلقائي بعد شهر', 'en': "Messages are deleted automatically after a month"},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

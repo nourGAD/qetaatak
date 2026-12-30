@@ -2,6 +2,7 @@
 --      (2) the sender can delete his chat message (photo / video / voice) for both sides.
 --      (3) files of deleted messages, ads and accounts are really removed from storage: deletes queue the file
 --          paths, and the notify function empties the queue every hour through the Storage API.
+--      (4) chats last a month: anything older than 30 days is deleted daily; either side can delete a whole chat.
 -- Safe to run twice.
 
 -- ---------- (1) seller numbers ----------
@@ -143,6 +144,45 @@ select 'chat-media', o.name
    and not exists (select 1 from public.support_messages m where o.name in (m.image_url, m.audio_url))
 on conflict do nothing;
 
+-- Either side can delete the whole chat (for both); its files go too.
+create or replace function public.delete_conversation(p_id bigint)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.conversations where id = p_id and auth.uid() in (buyer_id, seller_id);
+  if not found then raise exception 'not_allowed'; end if;
+end $$;
+revoke all on function public.delete_conversation(bigint) from public, anon;
+grant execute on function public.delete_conversation(bigint) to authenticated;
+
+-- Everything in chats lasts a month: messages (text, photos, videos, voice) older than 30 days are deleted,
+-- then chats left empty. Support-chat files older than 30 days are removed too (their text stays for support).
+create or replace function private.expire_chats()
+returns jsonb language plpgsql security definer set search_path = public, private as $$
+declare m int; c int; s int;
+begin
+  delete from public.messages where created_at < now() - interval '30 days';
+  get diagnostics m = row_count;
+  delete from public.conversations cv
+   where cv.last_message_at < now() - interval '30 days'
+     and not exists (select 1 from public.messages x where x.conversation_id = cv.id);
+  get diagnostics c = row_count;
+  with old as (
+    select id, image_url, audio_url from public.support_messages
+     where created_at < now() - interval '30 days' and (image_url is not null or audio_url is not null)
+  ), q as (
+    select private.trash_media('chat-media', image_url), private.trash_media('chat-media', audio_url) from old
+  )
+  select count(*) into s from q;
+  update public.support_messages set image_url = null, audio_url = null
+   where created_at < now() - interval '30 days' and (image_url is not null or audio_url is not null);
+  return jsonb_build_object('messages', m, 'chats', c, 'support_files', s);
+end $$;
+
+do $$ begin
+  perform cron.unschedule('expire-chats') where exists (select 1 from cron.job where jobname = 'expire-chats');
+  perform cron.schedule('expire-chats', '7 1 * * *', $c$ select private.expire_chats() $c$);  -- 03:07 Cairo daily
+end $$;
+
 -- ---------- hourly cleanup ----------
 do $$ begin
   perform cron.unschedule('media-cleanup') where exists (select 1 from cron.job where jobname = 'media-cleanup');
@@ -152,4 +192,5 @@ end $$;
 select json_build_object(
   'trash_table', (select count(*) from information_schema.tables where table_schema = 'private' and table_name = 'media_trash'),
   'cron', (select count(*) from cron.job where jobname = 'media-cleanup'),
+  'expired', private.expire_chats(),
   'queued', (select count(*) from private.media_trash));

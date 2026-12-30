@@ -552,6 +552,8 @@ class Repo {
   /// Live stream of messages (Supabase Realtime).
   static Future<void> deleteMessage(int id) => db.rpc('delete_message', params: {'p_id': id});
 
+  static Future<void> deleteConversation(int id) => db.rpc('delete_conversation', params: {'p_id': id});
+
   static Stream<List<Message>> messages(int conversationId) => db
       .from('messages')
       .stream(primaryKey: ['id'])

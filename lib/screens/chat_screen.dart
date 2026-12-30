@@ -274,6 +274,33 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// Price, status and (for the seller) accept / decline buttons under an offer.
+  Future<void> _deleteChat() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('deleteChat')),
+        content: Text(ctx.tr('deleteChatSub')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('cancel'))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red, minimumSize: const Size(0, 40)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tr('delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Repo.deleteConversation(widget.conversationId);
+      if (!mounted) return;
+      showSnack(context, context.tr('chatDeleted'));
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) showSnack(context, context.tr('error'));
+    }
+  }
+
   /// Long-press on my message: delete it for both sides (its photo / video / voice file is removed too).
   Future<void> _deleteMessage(Message m) async {
     final ok = await showModalBottomSheet<bool>(
@@ -396,6 +423,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     _toggleBlock();
                   case 'report':
                     _reportUser();
+                  case 'delete':
+                    _deleteChat();
                 }
               },
               itemBuilder: (_) => [
@@ -403,6 +432,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 if (_conv!.buyerId == myId) PopupMenuItem(value: 'rate', child: Text('⭐ ${context.tr('rateSeller')}')),
                 PopupMenuItem(value: 'block', child: Text(context.tr(_blocked ? 'unblockUser' : 'blockUser'))),
                 PopupMenuItem(value: 'report', child: Text(context.tr('reportUser'))),
+                PopupMenuItem(value: 'delete', child: Text(context.tr('deleteChat'), style: const TextStyle(color: Colors.red))),
               ],
             ),
         ],
@@ -613,7 +643,7 @@ class _SafetyNote extends StatelessWidget {
           child: Row(children: [
             const Icon(Icons.shield_outlined, color: Color(0xFF1C7ED6)),
             const SizedBox(width: 8),
-            Expanded(child: Text(context.tr('chatSafety'), style: const TextStyle(fontSize: 13, height: 1.5))),
+            Expanded(child: Text('${context.tr('chatSafety')}\n${context.tr('chatExpiry')}', style: const TextStyle(fontSize: 13, height: 1.5))),
           ]),
         ),
       );
