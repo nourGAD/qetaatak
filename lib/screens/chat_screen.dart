@@ -643,7 +643,7 @@ class _SafetyNote extends StatelessWidget {
           child: Row(children: [
             const Icon(Icons.shield_outlined, color: Color(0xFF1C7ED6)),
             const SizedBox(width: 8),
-            Expanded(child: Text('${context.tr('chatSafety')}\n${context.tr('chatExpiry')}', style: const TextStyle(fontSize: 13, height: 1.5))),
+            Expanded(child: Text(context.tr('chatSafety'), style: const TextStyle(fontSize: 13, height: 1.5))),
           ]),
         ),
       );

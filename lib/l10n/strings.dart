@@ -2061,7 +2061,6 @@ const Map<String, Map<String, String>> _strings = {
   'deleteChat': {'ar': 'امسح الشات', 'en': "Delete chat"},
   'deleteChatSub': {'ar': 'الشات كله هيتمسح عندك وعند الطرف التاني، بالصور والفيديوهات والفويسات. مش هينفع ترجّعه.', 'en': "The whole chat is deleted for both of you, with its photos, videos and voice notes. This can’t be undone."},
   'chatDeleted': {'ar': 'الشات اتمسح', 'en': "Chat deleted"},
-  'chatExpiry': {'ar': 'الرسايل بتتمسح تلقائي بعد شهر', 'en': "Messages are deleted automatically after a month"},
   'adLinks': {'ar': 'شيل اللينكات — ممنوع روابط أو مواقع أو تطبيقات تانية في الإعلان. الناس هتكلمك من جوه التطبيق', 'en': 'Remove the links — no links, other sites or apps in ads. People reach you inside the app'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
