@@ -1,6 +1,7 @@
 import '../web_page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../category_widgets.dart';
 import '../l10n/strings.dart';
@@ -123,6 +124,25 @@ class _SellerScreenState extends State<SellerScreen> {
       _load();
     }
   }
+
+  // In-store search and section filter.
+  String _q = '';
+  int? _cat;
+  /// The top sections this store sells in.
+  List<Category> get _storeCats {
+    final ids = <int>{};
+    for (final l in _listings) {
+      final top = Repo.pathOf(l.categoryId).firstOrNull;
+      if (top != null) ids.add(top.id);
+    }
+    return Repo.topCategories.where((c) => ids.contains(c.id)).toList();
+  }
+
+  List<Listing> get _shown => _listings.where((l) {
+        if (_cat != null && Repo.pathOf(l.categoryId).firstOrNull?.id != _cat) return false;
+        if (_q.isNotEmpty && !'${l.title} ${l.description ?? ''}'.toLowerCase().contains(_q)) return false;
+        return true;
+      }).toList();
 
   // Order basket: a buyer picks several products from one store and sends them as one order in chat.
   final Map<int, int> _cart = {};
@@ -253,6 +273,33 @@ class _SellerScreenState extends State<SellerScreen> {
                   const SizedBox(height: 12),
                   Text(p.storeBio!, style: const TextStyle(height: 1.5)),
                 ],
+                if (p.isStore && p.storeLinks.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final e in p.storeLinks.entries)
+                      ActionChip(
+                        avatar: Icon(storeLinkIcon(e.key), size: 18),
+                        label: Text(context.tr('sl_${e.key}')),
+                        onPressed: () => launchUrl(Uri.parse(e.value), mode: LaunchMode.externalApplication),
+                      ),
+                  ]),
+                ],
+                if (p.isStore && ((p.storeAddress ?? '').isNotEmpty || p.storeLat != null)) ...[
+                  const SizedBox(height: 10),
+                  InkWell(
+                    onTap: p.storeLat == null
+                        ? null
+                        : () => launchUrl(
+                            Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${p.storeLat},${p.storeLng}'}),
+                            mode: LaunchMode.externalApplication),
+                    child: Row(children: [
+                      const Icon(Icons.place, color: Color(0xFFC92A2A), size: 20),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(p.storeAddress ?? context.tr('storeOnMap'))),
+                      if (p.storeLat != null) Text(context.tr('storeOpenMap'), style: const TextStyle(color: Color(0xFF1971C2), fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Wrap(spacing: 14, runSpacing: 6, children: [
                   if (p.city != null) _Meta(Icons.place_outlined, governorateName(context, p.city)),
@@ -353,6 +400,47 @@ class _SellerScreenState extends State<SellerScreen> {
               ),
           ],
           _Header(context.tr('listings')),
+          if (p.isStore && _listings.length > 6)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  TextField(
+                    onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
+                    decoration: InputDecoration(
+                      hintText: context.tr('storeSearch'),
+                      prefixIcon: const Icon(Icons.search),
+                      isDense: true,
+                    ),
+                  ),
+                  if (_storeCats.length > 1) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 38,
+                      child: ListView(scrollDirection: Axis.horizontal, children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 6),
+                          child: ChoiceChip(
+                            label: Text(context.tr('all')),
+                            selected: _cat == null,
+                            onSelected: (_) => setState(() => _cat = null),
+                          ),
+                        ),
+                        for (final c in _storeCats)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 6),
+                            child: ChoiceChip(
+                              label: Text(context.isAr ? c.nameAr : c.nameEn),
+                              selected: _cat == c.id,
+                              onSelected: (_) => setState(() => _cat = _cat == c.id ? null : c.id),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ],
+                ]),
+              ),
+            ),
           if (_listings.isEmpty)
             SliverToBoxAdapter(
               child: Padding(
@@ -365,9 +453,9 @@ class _SellerScreenState extends State<SellerScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
               sliver: SliverGrid.builder(
                 gridDelegate: listingGridDelegate,
-                itemCount: _listings.length,
+                itemCount: _shown.length,
                 itemBuilder: (_, i) {
-                  final l = _listings[i];
+                  final l = _shown[i];
                   final card = ListingCard(
                     listing: l,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: l.id))),

@@ -25,8 +25,90 @@ class _StoreScreenState extends State<StoreScreen> {
   bool _busy = false;
   late Future<Map<String, dynamic>> _metrics = Repo.myStoreMetrics();
 
+  // Store page: social links, address and map spot.
+  static const linkKinds = ['facebook', 'instagram', 'tiktok', 'telegram', 'youtube', 'website'];
+  late final Map<String, TextEditingController> _links = {
+    for (final k in linkKinds) k: TextEditingController(text: widget.profile.storeLinks[k] ?? ''),
+  };
+  late final _address = TextEditingController(text: widget.profile.storeAddress ?? '');
+  late final _map = TextEditingController(
+      text: widget.profile.storeLat == null ? '' : '${widget.profile.storeLat},${widget.profile.storeLng}');
+
+  /// "30.04,31.23" or a Google Maps link (…@30.04,31.23… / ?q=30.04,31.23) → (lat, lng).
+  static (double, double)? parseSpot(String v) {
+    final m = RegExp(r'(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)').firstMatch(v);
+    if (m == null) return null;
+    final lat = double.tryParse(m.group(1)!), lng = double.tryParse(m.group(2)!);
+    return lat == null || lng == null ? null : (lat, lng);
+  }
+
+  Future<void> _savePage() async {
+    final spot = _map.text.trim().isEmpty ? null : parseSpot(_map.text);
+    if (_map.text.trim().isNotEmpty && spot == null) {
+      showSnack(context, context.tr('storeMapBad'));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await Repo.updateStorePage({for (final e in _links.entries) e.key: e.value.text.trim()}, _address.text, spot?.$1, spot?.$2);
+      if (mounted) showSnack(context, context.tr('saved'));
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr('$e'.contains('bad_link') ? 'storeLinkBad' : 'error'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _pageCard() => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(context.tr('storePageTitle'), style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(context.tr('storePageSub'), style: const TextStyle(fontSize: 12.5)),
+            const SizedBox(height: 10),
+            for (final k in linkKinds)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextField(
+                  controller: _links[k],
+                  keyboardType: TextInputType.url,
+                  textDirection: TextDirection.ltr,
+                  decoration: InputDecoration(labelText: context.tr('sl_$k'), prefixIcon: Icon(storeLinkIcon(k))),
+                ),
+              ),
+            TextField(
+              controller: _address,
+              maxLength: 200,
+              decoration: InputDecoration(labelText: context.tr('storeShopAddress'), prefixIcon: const Icon(Icons.place_outlined)),
+            ),
+            TextField(
+              controller: _map,
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(
+                labelText: context.tr('storeMap'),
+                helperText: context.tr('storeMapHint'),
+                helperMaxLines: 2,
+                prefixIcon: const Icon(Icons.map_outlined),
+              ),
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: _busy ? null : _savePage,
+              child: Text(context.tr('save')),
+            ),
+          ]),
+        ),
+      );
+
   @override
   void dispose() {
+    for (final c in _links.values) {
+      c.dispose();
+    }
+    _address.dispose();
+    _map.dispose();
     _name.dispose();
     _bio.dispose();
     super.dispose();
@@ -205,6 +287,8 @@ class _StoreScreenState extends State<StoreScreen> {
         // Launch period: everything is free — no packages to pay for.
         if (active) ...[
           _qrCard(p),
+          const SizedBox(height: 8),
+          _pageCard(),
           const SizedBox(height: 8),
           FutureBuilder<int>(
             future: Repo.storeBoostsLeft(),

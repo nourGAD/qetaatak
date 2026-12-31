@@ -23,6 +23,16 @@ int? postIdFromUri(Uri uri) {
 }
 String sellerLink(String id) => '$siteUrl/s/$id';
 
+/// Icon for a store's social link kind.
+IconData storeLinkIcon(String kind) => switch (kind) {
+      'facebook' => Icons.facebook,
+      'instagram' => Icons.camera_alt_outlined,
+      'tiktok' => Icons.music_note,
+      'telegram' => Icons.send,
+      'youtube' => Icons.ondemand_video,
+      _ => Icons.language,
+    };
+
 /// A store's own address, when it picked one.
 String storeLink(String slug) => '$siteUrl/store/$slug';
 

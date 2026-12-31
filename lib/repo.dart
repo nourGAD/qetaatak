@@ -21,7 +21,8 @@ const _listingSelect = '*, listing_images(url, sort_order), '
 
 /// Public profile columns (visitors can read these; the phone needs a login).
 const _publicProfile = 'id, name, city, avatar_url, verified, created_at, rating_avg, rating_count, '
-    'is_store, store_name, store_bio, store_until, followers, phone_verified, store_slug';
+    'is_store, store_name, store_bio, store_until, followers, phone_verified, store_slug, '
+    'store_links, store_address, store_lat, store_lng';
 
 /// All data access lives here so screens stay simple.
 class Repo {
@@ -801,6 +802,9 @@ class Repo {
   static Future<void> updateStoreInfo(String name, String bio) => db
       .from('profiles')
       .update({'store_name': name.trim(), 'store_bio': bio.trim().isEmpty ? null : bio.trim()}).eq('id', myId!);
+
+  static Future<void> updateStorePage(Map<String, String> links, String address, double? lat, double? lng) =>
+      db.rpc('update_store_page', params: {'p_links': links, 'p_address': address, 'p_lat': lat, 'p_lng': lng});
 
   // ---------- Push notifications ----------
   static Future<void> registerDevice(String token) => db.rpc('register_device', params: {

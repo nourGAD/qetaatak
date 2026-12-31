@@ -234,6 +234,13 @@ class ListingCard extends StatelessWidget {
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
                     ),
                   ),
+                if (l.status == 'archived')
+                  Container(
+                    color: Colors.black38,
+                    alignment: Alignment.center,
+                    child: Text(context.tr('st_archived'),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                  ),
                 if (l.isSold)
                   Container(
                     color: Colors.black45,

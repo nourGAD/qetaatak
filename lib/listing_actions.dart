@@ -239,10 +239,17 @@ class ListingActions {
             ('active', Icons.check_circle_outline, Color(0xFF2B8A3E)),
             ('reserved', Icons.schedule, Color(0xFFE67700)),
             ('sold', Icons.sell_outlined, Colors.grey),
+            ('archived', Icons.inventory_2_outlined, Colors.blueGrey),
           ])
             ListTile(
               leading: Icon(icon, color: color),
-              title: Text(context.tr(s == 'active' ? 'st_available' : s == 'reserved' ? 'st_reserved' : 'sold')),
+              title: Text(context.tr(switch (s) {
+                'active' => 'st_available',
+                'reserved' => 'st_reserved',
+                'archived' => 'st_archived',
+                _ => 'sold',
+              })),
+              subtitle: s == 'archived' ? Text(context.tr('st_archivedSub')) : null,
               trailing: l.status == s ? const Icon(Icons.check, color: AppColors.primary) : null,
               onTap: () => Navigator.pop(ctx, s),
             ),

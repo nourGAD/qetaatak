@@ -122,6 +122,9 @@ class Profile {
   final bool isAdmin;
   final bool isStoreFlag;
   final String? storeName, storeBio, storeSlug;
+  final Map<String, String> storeLinks; // facebook / instagram / tiktok / telegram / youtube / website
+  final String? storeAddress;
+  final double? storeLat, storeLng;
   final DateTime? storeUntil, createdAt;
   final num? ratingAvg;
   final int ratingCount;
@@ -145,6 +148,10 @@ class Profile {
     this.storeName,
     this.storeBio,
     this.storeSlug,
+    this.storeLinks = const {},
+    this.storeAddress,
+    this.storeLat,
+    this.storeLng,
     this.storeUntil,
     this.createdAt,
     this.ratingAvg,
@@ -174,6 +181,10 @@ class Profile {
         storeName: m['store_name'] as String?,
         storeBio: m['store_bio'] as String?,
         storeSlug: m['store_slug'] as String?,
+        storeLinks: ((m['store_links'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', '$v')),
+        storeAddress: m['store_address'] as String?,
+        storeLat: (m['store_lat'] as num?)?.toDouble(),
+        storeLng: (m['store_lng'] as num?)?.toDouble(),
         storeUntil: m['store_until'] == null ? null : DateTime.parse(m['store_until'] as String),
         createdAt: m['created_at'] == null ? null : DateTime.parse(m['created_at'] as String),
         ratingAvg: m['rating_avg'] as num?,
