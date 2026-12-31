@@ -735,6 +735,22 @@ async function favoriteAdded(listingId: number) {
   return { sent };
 }
 
+/** CV Match: someone applied to a hiring ad. Tapping opens the ad, where the owner sees the applicants. */
+async function jobApplication(b: Record<string, unknown>) {
+  const listingId = Number(b.listing_id);
+  const { data: l } = await supabase.from("listings").select("id, title, seller_id").eq("id", listingId).single();
+  if (!l) return { sent: 0 };
+  const en = (await localeOf(l.seller_id)) === "en";
+  const t = String(l.title).slice(0, 60);
+  const who = String(b.name ?? "").slice(0, 40);
+  const score = Number(b.score);
+  const fit = Number.isFinite(score) && score > 0 ? (en ? ` (${score}% match)` : ` (مناسب ${score}%)`) : "";
+  const sent = await sendPush(l.seller_id, en ? "📄 New applicant for your job ad" : "📄 متقدم جديد لإعلان الوظيفة",
+    en ? `${who} applied to "${t}"${fit}. Open the ad to see the CV.` : `${who} قدّم على "${t}"${fit}. افتح الإعلان وشوف الـ CV.`,
+    { type: "listing", listing_id: String(l.id), group: `apply:${l.id}` });
+  return { sent };
+}
+
 /** Auctions: the seller hears about each new bid, the previous leader that they were outbid. */
 async function bidNotify(b: Record<string, unknown>) {
   const listingId = String(b.listing_id ?? ""), amount = Number(b.amount ?? 0);
@@ -1433,6 +1449,9 @@ Deno.serve(async (req) => {
         break;
       case "social":
         result = await socialNotify(body);
+        break;
+      case "job_application":
+        result = await jobApplication(body);
         break;
       case "favorite_added":
         result = await favoriteAdded(Number(body.listing_id));

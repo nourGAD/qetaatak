@@ -40,7 +40,7 @@ class OurApp {
 
   /// Opens this job in CV Match (tailored CV + cover letter). If CV Match isn't installed,
   /// its store page opens instead.
-  static Future<void> tailorCv({required String title, String? company, String? url, String? description}) async {
+  static Future<void> tailorCv({required String title, String? company, String? url, String? description, int? listingId}) async {
     Repo.trackSearch('ourapp:cv-job', null);
     final link = Uri(scheme: 'cvmatch', host: 'open-job', queryParameters: {
       'title': title,
@@ -49,6 +49,8 @@ class OurApp {
       if (description != null && description.isNotEmpty)
         'desc': description.length > 3000 ? description.substring(0, 3000) : description,
       'from': 'qetaatak',
+      // A hiring ad on Qetaatak: CV Match can send the CV straight to the ad owner
+      if (listingId != null) 'lid': '$listingId',
     });
     var opened = false;
     if (!kIsWeb) {
@@ -66,7 +68,8 @@ class OurApp {
 class TailorCvButton extends StatelessWidget {
   final String title;
   final String? company, url, description;
-  const TailorCvButton({super.key, required this.title, this.company, this.url, this.description});
+  final int? listingId;
+  const TailorCvButton({super.key, required this.title, this.company, this.url, this.description, this.listingId});
 
   @override
   Widget build(BuildContext context) => TextButton.icon(
@@ -75,9 +78,9 @@ class TailorCvButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           visualDensity: VisualDensity.compact,
         ),
-        onPressed: () => OurApp.tailorCv(title: title, company: company, url: url, description: description),
+        onPressed: () => OurApp.tailorCv(title: title, company: company, url: url, description: description, listingId: listingId),
         icon: const Icon(Icons.description_outlined, size: 18),
-        label: Text(context.tr('cvForJob'), style: const TextStyle(fontWeight: FontWeight.w800)),
+        label: Text(context.tr(listingId != null ? 'applyCvMatch' : 'cvForJob'), style: const TextStyle(fontWeight: FontWeight.w800)),
       );
 }
 

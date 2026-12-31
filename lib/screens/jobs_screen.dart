@@ -278,6 +278,7 @@ class _PostCard extends StatelessWidget {
                       title: l.title,
                       company: l.attrs['company']?.toString(),
                       description: l.description,
+                      listingId: l.id,
                     ),
                   ),
               ]),

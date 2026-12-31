@@ -9,6 +9,7 @@ import '../ride_apps.dart';
 import '../listing_actions.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
+import '../our_apps.dart';
 import '../price_insight.dart';
 import 'community_screen.dart' show VideoBox;
 import '../repo.dart';
@@ -18,6 +19,7 @@ import '../share.dart';
 import '../share_card.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'applicants_screen.dart';
 import 'chat_screen.dart';
 import 'edit_listing_screen.dart';
 import 'points_screen.dart';
@@ -481,6 +483,20 @@ class _ListingScreenState extends State<ListingScreen> {
                   ),
               ],
               GroupPanel(listing: l, mine: mine, onJoined: _chat),
+              // Hiring ad: the owner sees the CVs sent from CV Match
+              if (mine && Repo.pathOf(l.categoryId).any((c) => c.nameEn == 'Hiring')) ApplicantsButton(listingId: l.id, title: l.title),
+              if (!mine && Details.isJob(l.categoryId) && Repo.pathOf(l.categoryId).any((c) => c.nameEn == 'Hiring'))
+                Card(
+                  margin: const EdgeInsets.only(top: 12),
+                  color: const Color(0xFFEFF6FF),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(context.tr('applyCvMatchHint'), style: const TextStyle(fontSize: 13, height: 1.5)),
+                      TailorCvButton(title: l.title, company: l.attrs['company']?.toString(), description: l.description, listingId: l.id),
+                    ]),
+                  ),
+                ),
               if ((l.description ?? '').isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(context.tr('description'), style: const TextStyle(fontWeight: FontWeight.w800)),
