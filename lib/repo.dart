@@ -550,6 +550,18 @@ class Repo {
   }
 
   /// Live stream of messages (Supabase Realtime).
+  /// Free store (launch): opens at once for 30 days; free for life at 30 products or 15 followers.
+  static Future<Map<String, dynamic>> openFreeStore(String name) async =>
+      ((await db.rpc('open_free_store', params: {'p_name': name})) as Map).cast<String, dynamic>();
+
+  /// Stores: feature one product 3 days (2 a month). Returns how many are left this month.
+  static Future<int> storeFeature(int listingId) async {
+    final r = await db.rpc('store_feature', params: {'p_listing': listingId});
+    return ((r as Map)['left'] as num?)?.toInt() ?? 0;
+  }
+
+  static Future<int> storeBoostsLeft() async => ((await db.rpc('store_boosts_left')) as num?)?.toInt() ?? 0;
+
   static Future<void> deleteMessage(int id) => db.rpc('delete_message', params: {'p_id': id});
 
   static Future<void> deleteConversation(int id) => db.rpc('delete_conversation', params: {'p_id': id});

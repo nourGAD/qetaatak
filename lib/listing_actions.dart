@@ -120,7 +120,30 @@ class ListingActions {
                 leading: const Icon(Icons.star_rounded, color: Color(0xFFF59F00)),
                 title: Text(ctx.tr('featuredUntilDate', args: {'d': date(featuredUntil)})),
               )
-            else
+            else ...[
+              // Stores: 2 free "feature 3 days" a month.
+              Card(
+                color: const Color(0xFFFFF9DB),
+                child: ListTile(
+                  leading: const Icon(Icons.star_rounded, color: Color(0xFFF59F00)),
+                  title: Text(ctx.tr('storeFeatureNow'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text(ctx.tr('storeFeatureSub')),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      final left = await Repo.storeFeature(l.id);
+                      if (context.mounted) showSnack(context, context.tr('storeFeatured', args: {'n': '$left'}));
+                    } catch (e) {
+                      final m = '$e';
+                      if (context.mounted) {
+                        showSnack(context, context.tr(m.contains('not_store')
+                            ? 'storeFeatureNeedStore'
+                            : m.contains('boost_limit') ? 'storeFeatureLimit' : 'error'));
+                      }
+                    }
+                  },
+                ),
+              ),
               Card(
                 color: const Color(0xFFFFF4E6),
                 child: ListTile(
@@ -133,6 +156,7 @@ class ListingActions {
                   },
                 ),
               ),
+            ],
             Card(
               child: ListTile(
                 leading: const Icon(Icons.arrow_upward_rounded, color: Color(0xFF1971C2)),

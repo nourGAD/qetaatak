@@ -6,10 +6,9 @@ import '../config.dart';
 import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
-import '../theme.dart';
 import '../widgets.dart';
-import 'contact_screen.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import '../share.dart';
 
 /// Store packages: request a subscription, or edit the store's name and bio when active.
 class StoreScreen extends StatefulWidget {
@@ -23,18 +22,8 @@ class _StoreScreenState extends State<StoreScreen> {
   late final _name = TextEditingController(text: widget.profile.storeName ?? widget.profile.name ?? '');
   late final _bio = TextEditingController(text: widget.profile.storeBio ?? '');
   late final _slug = TextEditingController(text: widget.profile.storeSlug ?? '');
-  int _months = AppConfig.storePrices.keys.first;
   bool _busy = false;
-  bool _pending = false;
   late Future<Map<String, dynamic>> _metrics = Repo.myStoreMetrics();
-
-  @override
-  void initState() {
-    super.initState();
-    Repo.pendingStoreRequest().then((s) {
-      if (mounted && s != null) setState(() => _pending = true);
-    }).catchError((_) {});
-  }
 
   @override
   void dispose() {
@@ -43,39 +32,59 @@ class _StoreScreenState extends State<StoreScreen> {
     super.dispose();
   }
 
-  Future<void> _request() async {
+  // Launch period: the store opens at once, free.
+  Future<void> _openFree() async {
     if (_name.text.trim().length < 2) {
       showSnack(context, context.tr('storeNameRequired'));
       return;
     }
-    // A few easy questions first; the answers go with the request and to the coordinator on WhatsApp.
-    final answers = await showModalBottomSheet<Map<String, String>>(
-      context: context, isScrollControlled: true, showDragHandle: true,
-      builder: (_) => _StoreQuestions(storeName: _name.text.trim(), months: _months));
-    if (answers == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      await Repo.requestStore(_name.text, _months, phone: answers['phone'], answers: answers);
+      await Repo.openFreeStore(_name.text.trim());
+      final p = await Repo.myProfile();
       if (!mounted) return;
-      setState(() => _pending = true);
-      showSnack(context, context.tr('storeRequested'));
-      final msg = [
-        context.tr('storeWaIntro'),
-        '${context.tr('storeName')}: ${_name.text.trim()}',
-        '${context.tr('storeQPhone')}: ${answers['phone']}',
-        '${context.tr('storeQType')}: ${answers['type']}',
-        '${context.tr('storeQSells')}: ${answers['sells']}',
-        '${context.tr('storeQCity')}: ${answers['city']}',
-        '${context.tr('storeQCount')}: ${answers['count']}',
-        if ((answers['link'] ?? '').isNotEmpty) '${context.tr('storeQLink')}: ${answers['link']}',
-        '${context.tr('storeQMonths')}: $_months',
-      ].join('\n');
-      await launchUrl(Uri.https('wa.me', '/${Contacts.developer}', {'text': msg}), mode: LaunchMode.externalApplication);
-    } catch (_) {
-      if (mounted) showSnack(context, context.tr('error'));
+      showSnack(context, context.tr('storeOpenedFree'));
+      if (p != null) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => StoreScreen(profile: p)));
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr('$e'.contains('store_trial_used') ? 'storeTrialUsed' : 'error'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Widget _qrCard(Profile p) {
+    final link = p.storeSlug != null ? storeLink(p.storeSlug!) : sellerLink(p.id);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            color: Colors.white,
+            child: QrImageView(data: link, size: 110, padding: EdgeInsets.zero, backgroundColor: Colors.white),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(context.tr('storeQrTitle'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(context.tr('storeQrSub'), style: const TextStyle(fontSize: 12.5)),
+              const SizedBox(height: 4),
+              SelectableText(link, style: const TextStyle(fontSize: 12), textDirection: TextDirection.ltr),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 38)),
+                onPressed: () => shareLink(context, link, _name.text.trim().isEmpty ? context.tr('myStore') : _name.text.trim()),
+                icon: const Icon(Icons.share, size: 18),
+                label: Text(context.tr('storeShare')),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
   }
 
   Future<void> _saveInfo() async {
@@ -193,107 +202,37 @@ class _StoreScreenState extends State<StoreScreen> {
           FilledButton(onPressed: _busy ? null : _saveInfo, child: Text(context.tr('saveChanges'))),
           const SizedBox(height: 24),
         ],
-        Text(context.tr(active ? 'renewStore' : 'choosePackage'), style: const TextStyle(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        for (final e in AppConfig.storePrices.entries)
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: _months == e.key ? AppColors.primary : Colors.transparent, width: 2),
-            ),
-            child: ListTile(
-              onTap: () => setState(() => _months = e.key),
-              leading: Icon(_months == e.key ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                  color: AppColors.primary),
-              title: Text(context.tr('storeMonths', args: {'n': '${e.key}'}),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              trailing: Text(formatPrice(context, e.value),
-                  style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+        // Launch period: everything is free — no packages to pay for.
+        if (active) ...[
+          _qrCard(p),
+          const SizedBox(height: 8),
+          FutureBuilder<int>(
+            future: Repo.storeBoostsLeft(),
+            builder: (_, snap) => Card(
+              child: ListTile(
+                leading: const Icon(Icons.star, color: Color(0xFFF59F00)),
+                title: Text(context.tr('storeBoostsTitle', args: {'n': '${snap.data ?? 2}'})),
+                subtitle: Text(context.tr('storeBoostsSub')),
+              ),
             ),
           ),
-        const SizedBox(height: 8),
-        Text(context.tr('storePayNote'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5)),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: _busy || _pending ? null : _request,
-          icon: Icon(_pending ? Icons.hourglass_top : Icons.send),
-          label: Text(context.tr(_pending ? 'storePending' : 'sendRequest')),
-        ),
+          const SizedBox(height: 8),
+          if (p.storeUntil != null) Text(context.tr('storeLifetimeHint'), style: const TextStyle(fontSize: 12.5)),
+        ] else ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: const Color(0xFFFFF4E6), borderRadius: BorderRadius.circular(14)),
+            child: Text(context.tr('storeFreeLaunch'), style: const TextStyle(height: 1.5)),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: _busy ? null : _openFree,
+            icon: const Icon(Icons.storefront),
+            label: Text(context.tr('storeOpenFree')),
+          ),
+        ],
       ]),
     ).webFrame(maxWidth: 1160);
-  }
-}
-
-/// The questions asked before a store request; returns the answers (or null if closed).
-class _StoreQuestions extends StatefulWidget {
-  final String storeName;
-  final int months;
-  const _StoreQuestions({required this.storeName, required this.months});
-  @override
-  State<_StoreQuestions> createState() => _StoreQuestionsState();
-}
-
-class _StoreQuestionsState extends State<_StoreQuestions> {
-  final _phone = TextEditingController(), _sells = TextEditingController(),
-      _city = TextEditingController(), _link = TextEditingController();
-  String? _type, _count;
-  String? _error;
-
-  @override
-  void dispose() {
-    for (final c in [_phone, _sells, _city, _link]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  void _send() {
-    final digits = westernDigits(_phone.text).replaceAll(RegExp(r'[^0-9+]'), '');
-    if (digits.replaceAll('+', '').length < 10) return setState(() => _error = context.tr('storeQPhoneBad'));
-    if (_type == null || _sells.text.trim().length < 2 || _city.text.trim().length < 2 || _count == null) {
-      return setState(() => _error = context.tr('storeQFillAll'));
-    }
-    Navigator.pop(context, {
-      'phone': digits, 'type': context.tr(_type!), 'sells': _sells.text.trim(),
-      'city': _city.text.trim(), 'count': context.tr(_count!), 'link': _link.text.trim(),
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    Widget chips(List<String> keys, String? value, ValueChanged<String> pick) => Wrap(spacing: 8, runSpacing: 6, children: [
-      for (final k in keys) ChoiceChip(label: Text(context.tr(k)), selected: value == k, onSelected: (_) => setState(() => pick(k))),
-    ]);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(context.tr('storeQTitle'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-        Text(context.tr('storeQSub'), style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 12),
-        TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr,
-          decoration: InputDecoration(labelText: context.tr('storeQPhone'), hintText: '01xxxxxxxxx', prefixIcon: const Icon(Icons.phone))),
-        const SizedBox(height: 12),
-        Text(context.tr('storeQType'), style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 4),
-        chips(['storeTypeShop', 'storeTypeCompany', 'storeTypeOnline', 'storeTypeService', 'storeTypeOther'], _type, (k) => _type = k),
-        const SizedBox(height: 12),
-        TextField(controller: _sells, decoration: InputDecoration(labelText: context.tr('storeQSells'), hintText: context.tr('storeQSellsHint'))),
-        const SizedBox(height: 12),
-        TextField(controller: _city, decoration: InputDecoration(labelText: context.tr('storeQCity'))),
-        const SizedBox(height: 12),
-        Text(context.tr('storeQCount'), style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 4),
-        chips(['storeCountFew', 'storeCountSome', 'storeCountMany'], _count, (k) => _count = k),
-        const SizedBox(height: 12),
-        TextField(controller: _link, keyboardType: TextInputType.url, textDirection: TextDirection.ltr,
-          decoration: InputDecoration(labelText: context.tr('storeQLink'), hintText: 'facebook.com/…')),
-        if (_error != null) Padding(padding: const EdgeInsets.only(top: 10),
-          child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600))),
-        const SizedBox(height: 14),
-        FilledButton.icon(onPressed: _send, icon: const Icon(Icons.send), label: Text(context.tr('storeQSend'))),
-        const SizedBox(height: 6),
-        Text(context.tr('storeQWaNote'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-      ])),
-    );
   }
 }

@@ -12,6 +12,7 @@ import '../social.dart';
 import 'community_screen.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'chat_screen.dart';
 import 'listing_screen.dart';
 import 'points_screen.dart';
 import 'shell.dart';
@@ -123,6 +124,50 @@ class _SellerScreenState extends State<SellerScreen> {
     }
   }
 
+  // Order basket: a buyer picks several products from one store and sends them as one order in chat.
+  final Map<int, int> _cart = {};
+  bool get _isMine => widget.sellerId == myId;
+
+  void _toggleCart(Listing l) => setState(() => _cart.containsKey(l.id) ? _cart.remove(l.id) : _cart[l.id] = 1);
+
+  Future<void> _sendOrder() async {
+    if (_cart.isEmpty || !await requireAuth(context) || !mounted) return;
+    final items = _listings.where((l) => _cart.containsKey(l.id)).toList();
+    if (items.isEmpty) return;
+    num total = 0;
+    final lines = <String>[context.tr('orderIntro')];
+    for (final l in items) {
+      final q = _cart[l.id] ?? 1;
+      total += l.price * q;
+      lines.add('• ${l.title} × $q — ${formatPrice(context, l.price * q)}');
+    }
+    lines.add('${context.tr('orderTotal')}: ${formatPrice(context, total)}');
+    try {
+      final id = await Repo.openConversation(items.first);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(conversationId: id, draft: lines.join('\n'))));
+      if (mounted) setState(_cart.clear);
+    } catch (e) {
+      if (mounted) showSnack(context, context.tr(Repo.errorKey(e)));
+    }
+  }
+
+  Widget _orderBar() {
+    final items = _listings.where((l) => _cart.containsKey(l.id));
+    final total = items.fold<num>(0, (a, l) => a + l.price * (_cart[l.id] ?? 1));
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 50), backgroundColor: const Color(0xFF2B8A3E)),
+          onPressed: _sendOrder,
+          icon: const Icon(Icons.shopping_basket_outlined),
+          label: Text(context.tr('orderSend', args: {'n': '${_cart.length}', 'total': formatPrice(context, total)})),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _p;
@@ -141,6 +186,7 @@ class _SellerScreenState extends State<SellerScreen> {
     final since = p.createdAt == null ? null : westernDigits(DateFormat.yMMMM(context.isAr ? 'ar' : 'en').format(p.createdAt!));
 
     return Scaffold(
+      bottomNavigationBar: _cart.isEmpty ? null : _orderBar(),
       appBar: AppBar(
         title: Text(p.displayName),
         actions: [
@@ -320,11 +366,34 @@ class _SellerScreenState extends State<SellerScreen> {
               sliver: SliverGrid.builder(
                 gridDelegate: listingGridDelegate,
                 itemCount: _listings.length,
-                itemBuilder: (_, i) => ListingCard(
-                  listing: _listings[i],
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: _listings[i].id))),
-                ),
+                itemBuilder: (_, i) {
+                  final l = _listings[i];
+                  final card = ListingCard(
+                    listing: l,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ListingScreen(listingId: l.id))),
+                  );
+                  if (_isMine || l.isSold || l.price <= 0) return card;
+                  final inCart = _cart.containsKey(l.id);
+                  return Stack(children: [
+                    Positioned.fill(child: card),
+                    PositionedDirectional(
+                      top: 6,
+                      start: 6,
+                      child: Material(
+                        color: inCart ? const Color(0xFF2B8A3E) : Colors.white,
+                        shape: const CircleBorder(),
+                        elevation: 2,
+                        child: IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: context.tr(inCart ? 'orderRemove' : 'orderAdd'),
+                          onPressed: () => _toggleCart(l),
+                          icon: Icon(inCart ? Icons.check : Icons.add_shopping_cart, size: 18,
+                              color: inCart ? Colors.white : const Color(0xFF2B8A3E)),
+                        ),
+                      ),
+                    ),
+                  ]);
+                },
               ),
             ),
           if (_posts.isNotEmpty) ...[
