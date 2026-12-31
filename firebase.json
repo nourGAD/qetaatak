@@ -95,12 +95,12 @@
     "redirects": [
       {
         "source": "/facebook",
-        "destination": "https://www.facebook.com/Qetaatak/",
+        "destination": "https://www.tiktok.com/@qetaatak",
         "type": 302
       },
       {
         "source": "/instagram",
-        "destination": "https://www.instagram.com/qetaatak/",
+        "destination": "https://www.tiktok.com/@qetaatak",
         "type": 302
       },
       {
