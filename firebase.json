@@ -91,6 +91,38 @@
         ]
       }
     ],
-    "cleanUrls": true
+    "cleanUrls": true,
+    "redirects": [
+      {
+        "source": "/facebook",
+        "destination": "https://www.facebook.com/Qetaatak/",
+        "type": 302
+      },
+      {
+        "source": "/instagram",
+        "destination": "https://www.instagram.com/qetaatak/",
+        "type": 302
+      },
+      {
+        "source": "/tiktok",
+        "destination": "https://www.tiktok.com/@qetaatak",
+        "type": 302
+      },
+      {
+        "source": "/youtube",
+        "destination": "https://youtube.com/@qatatak",
+        "type": 302
+      },
+      {
+        "source": "/whatsapp-channel",
+        "destination": "https://whatsapp.com/channel/0029VbES0mr2P59rgX8GKE1o",
+        "type": 302
+      },
+      {
+        "source": "/telegram",
+        "destination": "https://t.me/qetaatak",
+        "type": 302
+      }
+    ]
   }
 }

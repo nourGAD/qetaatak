@@ -19,14 +19,15 @@ class Contacts {
   static const getLink = 'https://qetaatak.com/get';
   /// Same, straight to writing a review.
   static const rateLink = 'https://qetaatak.com/rate';
-  static const facebook = 'https://www.facebook.com/Qetaatak/';
+  // Social links go through qetaatak.com so they can be changed anytime without an app update (firebase.json redirects).
+  static const facebook = 'https://qetaatak.com/facebook';
   static const website = 'https://qetaatak.com';
-  static const youtube = 'https://youtube.com/@qatatak';
-  static const tiktok = 'https://www.tiktok.com/@qetaatak';
-  static const instagram = 'https://www.instagram.com/qetaatak/';
+  static const youtube = 'https://qetaatak.com/youtube';
+  static const tiktok = 'https://qetaatak.com/tiktok';
+  static const instagram = 'https://qetaatak.com/instagram';
   // Daily deals channels.
-  static const whatsappChannel = 'https://whatsapp.com/channel/0029VbES0mr2P59rgX8GKE1o';
-  static const telegram = 'https://t.me/qetaatak';
+  static const whatsappChannel = 'https://qetaatak.com/whatsapp-channel';
+  static const telegram = 'https://qetaatak.com/telegram';
 
   static Future<void> whatsapp(String number, [String text = '']) => launchUrl(
         Uri.parse('https://wa.me/$number${text.isEmpty ? '' : '?text=${Uri.encodeComponent(text)}'}'),
