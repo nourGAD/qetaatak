@@ -2098,6 +2098,7 @@ const Map<String, Map<String, String>> _strings = {
   'applicantWaHello': {'ar': 'أهلاً، بخصوص تقديمك على إعلان', 'en': 'Hi, about your application for'},
   'applicantDelete': {'ar': 'امسح المتقدم ده', 'en': 'Delete this applicant'},
   'applicantDeleteQ': {'ar': 'تمسح المتقدم ده والـ CV بتاعه؟', 'en': 'Delete this applicant and their CV?'},
+  'reservedName': {'ar': 'الاسم ده خاص بالحساب الرسمي لقطعتك — اختار اسم تاني', 'en': 'That name belongs to the official Qetaatak account — pick another'},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

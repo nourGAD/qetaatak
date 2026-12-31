@@ -148,11 +148,33 @@ class Push {
         if (myId != null) Repo.registerDevice(t).catchError((_) {});
       });
       // Everybody (also without an account) gets the daily news notification.
-      await fm.requestPermission();
+      await fm.requestPermission(alert: true, badge: true, sound: true);
+      // iPhone: Firebase can only give a token / join topics after Apple's push token has arrived.
+      await _waitForApns();
       await syncTopics();
       await register();
+      // If Apple's token was slow, try again a bit later (topics + linking this phone to the account).
+      if (_ios && _token == null) {
+        unawaited(Future<void>.delayed(const Duration(seconds: 20), () async {
+          await _waitForApns();
+          _subscribed = null;
+          await syncTopics();
+          await register();
+        }));
+      }
     } catch (e) {
       debugPrint('push init failed: $e');
+    }
+  }
+
+  /// iPhone only: waits (up to ~10 s) for the APNs token that FCM needs for getToken / topics.
+  static Future<void> _waitForApns() async {
+    if (!_ios) return;
+    for (var i = 0; i < 20; i++) {
+      try {
+        if (await FirebaseMessaging.instance.getAPNSToken() != null) return;
+      } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 500));
     }
   }
 
@@ -188,6 +210,10 @@ class Push {
       if (_subscribed == want) return;
       _subscribed = want;
       final fm = FirebaseMessaging.instance;
+      if (_ios && await fm.getAPNSToken() == null) {
+        _subscribed = null; // not ready yet — the retry in init() joins the topics
+        return;
+      }
       final other = lang == 'ar' ? 'en' : 'ar';
       await fm.subscribeToTopic('news_$lang');
       await fm.unsubscribeFromTopic('news_$other');
@@ -213,6 +239,7 @@ class Push {
   static Future<void> register() async {
     if (!_ready || myId == null) return;
     try {
+      await _waitForApns();
       _token ??= await FirebaseMessaging.instance.getToken();
       if (_token != null) await Repo.registerDevice(_token!);
     } catch (e) {
