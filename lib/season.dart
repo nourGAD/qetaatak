@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'l10n/strings.dart';
@@ -71,7 +72,7 @@ class SeasonBanner extends StatelessWidget {
           final color = s.color ?? Theme.of(context).colorScheme.primary;
           final text = context.isAr ? (s.ar.isEmpty ? s.en : s.ar) : (s.en.isEmpty ? s.ar : s.en);
           return Container(
-            margin: const EdgeInsets.only(bottom: 12),
+            margin: const EdgeInsets.only(top: 12, bottom: 12),
             height: 92,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
@@ -79,7 +80,9 @@ class SeasonBanner extends StatelessWidget {
               gradient: LinearGradient(colors: [color, Color.lerp(color, Colors.black, 0.35)!]),
             ),
             child: Stack(children: [
-              if (s.decor == 'snow' || s.decor == 'confetti') Positioned.fill(child: _Falling(confetti: s.decor == 'confetti')),
+              // Repaints stay inside the banner; no animation when the phone asks for less motion.
+              if ((s.decor == 'snow' || s.decor == 'confetti') && !MediaQuery.of(context).disableAnimations)
+                Positioned.fill(child: RepaintBoundary(child: _Falling(confetti: s.decor == 'confetti'))),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Row(children: [
@@ -109,7 +112,7 @@ class _Falling extends StatefulWidget {
 class _FallingState extends State<_Falling> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   final _rnd = Random(7);
-  late final _bits = List.generate(26, (_) => (_rnd.nextDouble(), _rnd.nextDouble(), 0.5 + _rnd.nextDouble(), _rnd.nextInt(5)));
+  late final _bits = List.generate(kIsWeb ? 12 : 18, (_) => (_rnd.nextDouble(), _rnd.nextDouble(), 0.5 + _rnd.nextDouble(), _rnd.nextInt(5)));
 
   @override
   void dispose() {
