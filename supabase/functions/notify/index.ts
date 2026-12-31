@@ -1468,6 +1468,13 @@ Deno.serve(async (req) => {
       case "daily_push":
         result = await dailyPush();
         break;
+      case "season_push": // one message to everybody (guests too), e.g. Happy New Year
+        result = await pushBoth({
+          id: 0, action: String(body.action ?? "home"),
+          title_ar: String(body.title_ar ?? "قطعتك"), body_ar: String(body.body_ar ?? ""),
+          title_en: body.title_en ? String(body.title_en) : null, body_en: body.body_en ? String(body.body_en) : null,
+        }, "'news_{lang}' in topics");
+        break;
       case "daily_tips":
         result = await dailyTips();
         break;

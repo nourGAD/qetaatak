@@ -22,6 +22,7 @@ import 'screens/listing_screen.dart';
 import 'screens/seller_screen.dart';
 import 'screens/shell.dart';
 import 'share.dart';
+import 'season.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -49,6 +50,7 @@ Future<void> main() async {
   await controller.load();
   await ErrorReports.init();
   runApp(AppState(controller: controller, child: const QetaatakApp()));
+  Season.load(); // Christmas / New Year / Ramadan look, set from the server
   Analytics.init(); // counts app opens / installs for the dashboard
   Push.init(); // Android only; does nothing on the website
   Calls.init(); // in-app voice calls (ringing screen)
@@ -152,7 +154,9 @@ class QetaatakApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppState.of(context);
     final locale = app.locale;
-    return MaterialApp(
+    return ValueListenableBuilder<SeasonData?>(
+      valueListenable: Season.current,
+      builder: (context, season, _) => MaterialApp(
       title: 'قطعتك',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
@@ -164,10 +168,11 @@ class QetaatakApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: buildTheme(locale),
-      darkTheme: buildTheme(locale, dark: true),
+      theme: buildTheme(locale, seasonColor: season?.color),
+      darkTheme: buildTheme(locale, dark: true, seasonColor: season?.color),
       themeMode: app.themeMode,
       home: const Shell(),
+      ),
     );
   }
 }

@@ -9,14 +9,17 @@ class AppColors {
   static const fresh = Color(0xFF2B8A3E);
 }
 
-ThemeData buildTheme(Locale locale, {bool dark = false}) {
+ThemeData buildTheme(Locale locale, {bool dark = false, Color? seasonColor}) {
   final surface = dark ? const Color(0xFF121820) : const Color(0xFFF5F6F8);
   final panel = dark ? const Color(0xFF202A35) : Colors.white;
   final ink = dark ? const Color(0xFFEDF2F8) : AppColors.ink;
   final border = dark ? const Color(0xFF3B4858) : const Color(0xFFE1E6EC);
-  final accent = dark ? const Color(0xFFFFB47A) : AppColors.primary;
+  // A season (Christmas, New Year, Ramadan…) can tint the app from the server.
+  final accent = seasonColor != null
+      ? (dark ? Color.lerp(seasonColor, Colors.white, 0.35)! : seasonColor)
+      : (dark ? const Color(0xFFFFB47A) : AppColors.primary);
   final scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.primary,
+    seedColor: seasonColor ?? AppColors.primary,
     primary: accent,
     surface: surface,
     onSurface: ink,

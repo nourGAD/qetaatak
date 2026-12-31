@@ -6,6 +6,7 @@ import 'web_marketplace.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../season.dart';
 import '../ads.dart';
 import '../app_state.dart';
 import '../games/games_screen.dart';
@@ -169,6 +170,7 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       NotificationsCenter.incoming();
+      Season.pick(); // a season may have started or ended while the app was in the background
       Push.register();
       Push.syncTopics();
     }
