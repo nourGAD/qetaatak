@@ -8,6 +8,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as XLSX from "npm:xlsx@0.18.5";
 import { reportStatus } from "../_shared/status.ts";
+import { safeFetch } from "../_shared/safe_fetch.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(SB_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -118,8 +119,8 @@ function directLink(u: string): string {
 
 async function copyPhoto(url: string, path: string): Promise<string | null> {
   try {
-    const r = await fetch(directLink(url), { signal: AbortSignal.timeout(15000), redirect: "follow" });
-    if (!r.ok) return null;
+    const r = await safeFetch(directLink(url), { signal: AbortSignal.timeout(15000) });
+    if (!r || !r.ok) return null;
     const type = r.headers.get("content-type") ?? "";
     if (!type.startsWith("image/")) return null;
     const buf = new Uint8Array(await r.arrayBuffer());

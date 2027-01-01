@@ -6,6 +6,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { withCors } from "../_shared/cors.ts";
 import { geminiModels } from "../_shared/gemini.ts";
 import { reportStatus } from "../_shared/status.ts";
+import { safeFetch } from "../_shared/safe_fetch.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = {
@@ -139,7 +140,8 @@ async function copyImages(urls: string[], user: string): Promise<string[]> {
     if (!u || seen.has(u.href)) continue;
     seen.add(u.href);
     try {
-      const res = await fetch(u.href, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(10000) });
+      const res = await safeFetch(u.href, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(10000) });
+      if (!res) continue;
       const type = res.headers.get("content-type") ?? "";
       if (!res.ok || !type.startsWith("image/")) continue;
       const bytes = new Uint8Array(await res.arrayBuffer());
@@ -180,11 +182,11 @@ Deno.serve(withCors(async (req) => {
       // The app reads the page itself when it can (sites like dubizzle block servers but not phones).
       let html = typeof body.html === "string" ? body.html.slice(0, 2_000_000) : "";
       if (!html) try {
-        const res = await fetch(u.href, {
+        const res = await safeFetch(u.href, {
           headers: { "user-agent": UA, "accept-language": "ar,en;q=0.8", accept: "text/html" },
-          redirect: "follow",
           signal: AbortSignal.timeout(12000),
         });
+        if (!res) return json({ error: "bad_link", source }, 400);
         if (!res.ok) return json({ error: "page_blocked", status: res.status, source }, 422);
         html = (await res.text()).slice(0, 2_000_000);
       } catch {
