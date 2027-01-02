@@ -454,7 +454,9 @@ class _EditListingScreenState extends State<EditListingScreen> {
         }
       });
       // Pick the section from the imported text when none is chosen yet (the seller can change it).
-      final guessed = _categoryId == null ? guessCategory(_title.text, _desc.text) : null;
+      final aiCat = Repo.category((r['category_id'] as num?)?.toInt());
+      final guessed = _categoryId != null ? null
+          : (aiCat != null && Repo.childrenOf(aiCat.id).isEmpty ? aiCat : guessCategory(_title.text, _desc.text));
       if (guessed != null) setState(() { _categoryId = guessed.id; _guess = null; });
       _scheduleHint();
       showSnack(context, guessed == null

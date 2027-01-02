@@ -1,7 +1,7 @@
 // قطعتك — "Move your ad here": read an ad from another site (link) or from a screenshot and return a
 // ready listing draft (title, description, price, photos copied to our storage). The seller checks and posts.
 // Link: the page's share data (Open Graph / schema.org) first; Gemini (free) reads the page text only when
-// that's not enough. Screenshot: Gemini reads it. Limit: user_limits.imports_per_day (default 10).
+// that's not enough. Screenshot: Gemini reads it. Gemini also picks the category from the title. Limit: user_limits.imports_per_day (default 10).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withCors } from "../_shared/cors.ts";
 import { geminiModels } from "../_shared/gemini.ts";
@@ -16,7 +16,22 @@ const cors = {
 const DEFAULT_LIMIT = 10;
 const UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
 
-type Draft = { title?: string; description?: string; price?: number; currency?: string; images: string[] };
+type Draft = { title?: string; description?: string; price?: number; currency?: string; images: string[]; category?: number };
+
+/** Categories an ad can be posted in ("id: Parent > Name"), for Gemini to pick from. */
+async function leafCategories(): Promise<{ list: string; ids: Set<number> }> {
+  const { data: cats } = await supabase.from("categories").select("id, parent_id, name_en");
+  const parents = new Set((cats ?? []).map((c) => c.parent_id).filter((x) => x != null));
+  const byId = new Map((cats ?? []).map((c) => [c.id, c]));
+  const leaves = (cats ?? []).filter((c) => !parents.has(c.id));
+  return {
+    ids: new Set(leaves.map((c) => c.id as number)),
+    list: leaves.map((c) => {
+      const p = c.parent_id ? byId.get(c.parent_id) : null;
+      return `${c.id}: ${p ? p.name_en + " > " : ""}${c.name_en}`;
+    }).join("\n"),
+  };
+}
 
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: cors });
 
@@ -227,6 +242,14 @@ Deno.serve(withCors(async (req) => {
     }
 
     if (!d.title) return json({ error: "not_an_ad", source }, 422);
+    // Pick the section for the seller (they can change it before posting).
+    const cats = await leafCategories();
+    if (d.category == null || !cats.ids.has(d.category)) {
+      const g = await gemini([{ text: `Pick the best category for this marketplace ad. Return JSON only: {"category_id": number}\n` +
+        `Ad title: ${d.title}\nAd details: ${(d.description ?? "").slice(0, 600)}\nCategories:\n${cats.list}` }]);
+      const id = Number(g?.category_id);
+      d.category = cats.ids.has(id) ? id : undefined;
+    }
     // Tidy: no phone numbers or site names in the text.
     const clean = (s?: string) => s?.replace(/(\+?\d[\d\s-]{8,}\d)/g, "").replace(/\s*[-|–]\s*(OLX|dubizzle|Dubizzle|opensooq|haraj|حراج|السوق المفتوح)[^\n]*$/i, "").trim();
     const images = await copyImages(d.images, user.id);
@@ -237,6 +260,7 @@ Deno.serve(withCors(async (req) => {
       price: d.price ?? null,
       currency: d.currency ?? null,
       images,
+      category_id: d.category ?? null,
       source,
     });
   } catch (e) {
