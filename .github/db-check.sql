@@ -130,5 +130,12 @@ select json_build_object(
   'users_with_email', (select count(*) from public.profiles p join auth.users u on u.id = p.id
                        where not p.is_banned and u.email is not null and u.email not like '%@phone.%' and not coalesce(p.email_opt_out, false)),
   'emails_24h', (select count(*) from net._http_response where created > now() - interval '24 hours' and content::text like '%messageId%'),
-  'countries', (select json_agg(x) from (select country, count(*) n from public.app_devices group by country order by 2 desc limit 10) x)
+  'countries', (select json_agg(x) from (select country, count(*) n from public.app_devices group by country order by 2 desc limit 10) x),
+  'ios_push', json_build_object(
+     'tokens_by_platform', (select json_agg(x) from (select platform, count(*) n, max(updated_at)::timestamp(0) last from public.device_tokens group by platform) x),
+     'ios_tokens', (select json_agg(x) from (select left(t.token, 12) tok, p.name, t.updated_at::timestamp(0) at from public.device_tokens t join public.profiles p on p.id = t.user_id where t.platform = 'ios' order by t.updated_at desc limit 10) x),
+     'ios_installs', (select json_agg(x) from (select version, count(*) n, max(last_seen)::timestamp(0) last from public.app_devices where platform = 'ios' group by version order by 3 desc limit 6) x),
+     'ios_users_no_token', (select count(distinct d.user_id) from public.app_devices d where d.platform = 'ios' and d.user_id is not null and d.last_seen > now() - interval '3 days'
+                             and not exists (select 1 from public.device_tokens t where t.user_id = d.user_id and t.platform = 'ios')),
+     'ios_errors', (select json_agg(x) from (select app_version v, created_at::timestamp(0) at, left(message, 160) m from public.app_errors where platform = 'ios' and created_at > now() - interval '5 days' order by created_at desc limit 10) x))
 ) as report;

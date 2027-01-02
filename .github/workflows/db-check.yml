@@ -24,3 +24,9 @@ jobs:
           echo "== plan (read only)"
           ORG=$(curl -sS "https://api.supabase.com/v1/projects/$PROJECT_REF" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.organization_id')
           curl -sS "https://api.supabase.com/v1/organizations/$ORG" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq '{plan, opt_in_tags}'
+          echo "== push delivery errors (edge function logs, last 24h)"
+          SQL="select timestamp, event_message from function_logs where event_message like '%FCM%' order by timestamp desc limit 20"
+          START=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          curl -sS -G "https://api.supabase.com/v1/projects/$PROJECT_REF/analytics/endpoints/logs.all" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" --data-urlencode "sql=$SQL" --data-urlencode "iso_timestamp_start=$START" \
+            | jq -c '.result // .' | head -c 4000; echo
