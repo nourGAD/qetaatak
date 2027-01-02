@@ -2117,6 +2117,12 @@ const Map<String, Map<String, String>> _strings = {
   'storeOnMap': {'ar': 'مكان المحل على الخريطة', 'en': "Shop on the map"},
   'storeOpenMap': {'ar': 'افتح الخريطة', 'en': "Open map"},
   'storeSearch': {'ar': 'دوّر في المتجر', 'en': "Search this store"},
+  'catSearchHint': {'ar': 'دوّر على القسم… (مثلاً: جيم، سباكة، موبايل)', 'en': "Find a category… (e.g. gym, plumbing, phone)"},
+  'catSearchNone': {'ar': 'مفيش قسم بالاسم ده — جرّب كلمة تانية أو اختار من الأقسام', 'en': "No category by that name — try another word or browse the list"},
+  'catGuessed': {'ar': 'اخترنالك قسم «{name}» — غيّره لو مش مظبوط', 'en': "We picked the “{name}” category — change it if it’s wrong"},
+  'catSuggest': {'ar': 'قسم مقترح: {name}', 'en': "Suggested category: {name}"},
+  'catFind': {'ar': 'دوّر على قسم…', 'en': "Find a category…"},
+  'catMatches': {'ar': 'أقسام', 'en': "Categories"},
   // Time
   'justNow': {'ar': 'دلوقتي', 'en': 'just now'},
   'minutesAgo': {'ar': 'من {n} دقيقة', 'en': '{n}m ago'},

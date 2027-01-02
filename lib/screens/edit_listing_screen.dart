@@ -11,6 +11,7 @@ import '../category_widgets.dart';
 import '../invites.dart';
 import '../config.dart';
 import '../details.dart';
+import '../models.dart';
 import '../l10n/strings.dart';
 import '../rate.dart';
 import '../repo.dart';
@@ -49,6 +50,9 @@ class _EditListingScreenState extends State<EditListingScreen> {
   String _savedPhone = '';
   Map<String, dynamic> _attrs = {};
   int? _categoryId, _makeId, _modelId;
+
+  /// Category guessed from the title/description while no category is chosen yet.
+  Category? _guess;
   String _condition = 'used';
   String _status = 'active';
   bool _negotiable = false;
@@ -82,6 +86,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
       c.addListener(() => setState(() {})); // progress bar
     }
     _title.addListener(_scheduleHint);
+    _title.addListener(_updateGuess);
     _init();
   }
 
@@ -207,7 +212,7 @@ class _EditListingScreenState extends State<EditListingScreen> {
         leafOnly: true,
         start: Repo.category(_categoryId == null ? widget.sectionId : Repo.category(_categoryId)?.parentId));
     if (c != null && mounted) {
-      setState(() => _categoryId = c.id);
+      setState(() { _categoryId = c.id; _guess = null; });
       _scheduleHint();
     }
   }
@@ -231,6 +236,11 @@ class _EditListingScreenState extends State<EditListingScreen> {
     if (_governorate != null) done++;
     if (_desc.text.trim().length >= 20) done++;
     return done / 6;
+  }
+
+  void _updateGuess() {
+    final g = _categoryId != null ? null : guessCategory(_title.text, _desc.text);
+    if (g?.id != _guess?.id && mounted) setState(() => _guess = g);
   }
 
   void _scheduleHint() {
@@ -443,8 +453,13 @@ class _EditListingScreenState extends State<EditListingScreen> {
           if (!_photos.contains(u)) _photos.add(u);
         }
       });
+      // Pick the section from the imported text when none is chosen yet (the seller can change it).
+      final guessed = _categoryId == null ? guessCategory(_title.text, _desc.text) : null;
+      if (guessed != null) setState(() { _categoryId = guessed.id; _guess = null; });
       _scheduleHint();
-      showSnack(context, context.tr('importDone'));
+      showSnack(context, guessed == null
+          ? context.tr('importDone')
+          : context.tr('catGuessed', args: {'name': categoryPathLabel(context, guessed.id)}));
     } catch (e) {
       if (!mounted) return;
       final code = '$e';
@@ -488,6 +503,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
         if (s.title.isNotEmpty && _title.text.trim().isEmpty) _title.text = s.title.length > 120 ? s.title.substring(0, 120).trim() : s.title;
         if (s.description.isNotEmpty && _desc.text.trim().isEmpty) _desc.text = s.description;
         if (s.categoryId != null && _categoryId == null) _categoryId = s.categoryId;
+        _categoryId ??= guessCategory(_title.text, _desc.text)?.id;
+        if (_categoryId != null) _guess = null;
         if (!_isEdit) _condition = s.condition;
         _aiLow = s.priceLow;
         _aiHigh = s.priceHigh;
@@ -781,6 +798,18 @@ class _EditListingScreenState extends State<EditListingScreen> {
                         value: _categoryId == null ? null : categoryPathLabel(context, _categoryId),
                         onTap: _pickCategory,
                       ),
+                      if (_categoryId == null && _guess != null)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: ActionChip(
+                              avatar: Icon(categoryIcon(_guess!), size: 18, color: AppColors.primary),
+                              label: Text(context.tr('catSuggest', args: {'name': categoryPathLabel(context, _guess!.id)})),
+                              onPressed: () => setState(() { _categoryId = _guess!.id; _guess = null; }),
+                            ),
+                          ),
+                        ),
                       if (Details.allowsVideo(_categoryId)) _videoBox(),
                       const SizedBox(height: 12),
                       TextFormField(

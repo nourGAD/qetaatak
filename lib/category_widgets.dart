@@ -234,6 +234,97 @@ class CategoryTile extends StatelessWidget {
 String categoryPathLabel(BuildContext context, int? id) =>
     Repo.pathOf(id).map((c) => context.pick(c.nameAr, c.nameEn)).join(' › ');
 
+/// Lower-case Arabic/English text with the usual spelling variants folded (أ/إ/آ→ا, ة→ه, ى→ي, no tashkeel).
+String normalizeSearch(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp('[\u064B-\u0652\u0640]'), '')
+    .replaceAll(RegExp('[أإآ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي')
+    .replaceAll('ؤ', 'و')
+    .replaceAll('ئ', 'ي')
+    .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+    .trim();
+
+List<String> _words(String s) {
+  final out = <String>[];
+  for (var w in normalizeSearch(s).split(' ')) {
+    if (w.length > 3 && w.startsWith('ال')) w = w.substring(2); // "الجيم" → "جيم"
+    if (w.length >= 2) out.add(w);
+  }
+  return out;
+}
+
+/// The searchable words of one category: its names, its parent's names and its keywords.
+List<String> _categoryWords(Category c) => _words('${c.nameAr} ${c.nameEn} ${c.keywords}');
+
+/// How well [query] matches [c] (0 = no match). Every typed word must appear in the category.
+int _matchScore(Category c, List<String> q) {
+  if (q.isEmpty) return 0;
+  final own = _categoryWords(c);
+  final name = _words('${c.nameAr} ${c.nameEn}');
+  var score = 0;
+  for (final w in q) {
+    if (name.any((x) => x == w)) {
+      score += 6;
+    } else if (name.any((x) => x.startsWith(w) || (w.length >= 4 && x.contains(w)))) {
+      score += 4;
+    } else if (own.any((x) => x == w || x.startsWith(w) || (w.length >= 4 && (x.contains(w) || w.contains(x) && x.length >= 4)))) {
+      score += 3;
+    } else {
+      return 0;
+    }
+  }
+  return score;
+}
+
+/// Categories whose name or keywords match what the person typed, best first.
+List<Category> searchCategories(String query, {int limit = 20}) {
+  final q = _words(query);
+  if (q.isEmpty) return const [];
+  final scored = <(Category, int)>[];
+  for (final c in Repo.categories) {
+    final s = _matchScore(c, q);
+    if (s > 0) scored.add((c, s + (c.parentId == null ? 1 : 0)));
+  }
+  scored.sort((a, b) => b.$2.compareTo(a.$2));
+  return scored.take(limit).map((e) => e.$1).toList();
+}
+
+/// Best leaf category for an ad's text (title + description), or null when nothing fits well enough.
+/// Each word of the text that matches a category's words adds points; words in the title count double.
+Category? guessCategory(String title, [String description = '']) {
+  final t = _words(title).toSet();
+  final d = _words(description).toSet()..removeAll(t);
+  if (t.isEmpty && d.isEmpty) return null;
+  final parents = {for (final c in Repo.categories) if (c.parentId != null) c.parentId};
+  Category? best;
+  var bestScore = 0;
+  for (final c in Repo.categories) {
+    if (parents.contains(c.id)) continue; // only categories an ad can be posted in
+    final words = _categoryWords(c).toSet();
+    final parent = Repo.category(c.parentId);
+    final parentWords = parent == null ? const <String>{} : _categoryWords(parent).toSet();
+    bool hit(String w, Set<String> ws) => ws.any((x) => x == w || (w.length >= 4 && x.length >= 4 && (x.startsWith(w) || w.startsWith(x))));
+    var s = 0;
+    for (final w in t) {
+      if (hit(w, words)) {
+        s += 4;
+      } else if (hit(w, parentWords)) {
+        s += 1;
+      }
+    }
+    for (final w in d) {
+      if (hit(w, words)) s += 1;
+    }
+    if (s > bestScore) {
+      bestScore = s;
+      best = c;
+    }
+  }
+  return bestScore >= 4 ? best : null;
+}
+
 /// Drill-down category picker. With [leafOnly] the user must reach a category
 /// without sub-categories (used when posting); otherwise any level can be chosen.
 Future<Category?> pickCategory(BuildContext context, {bool leafOnly = false, Category? start}) {
@@ -243,11 +334,56 @@ Future<Category?> pickCategory(BuildContext context, {bool leafOnly = false, Cat
     showDragHandle: true,
     builder: (ctx) {
       Category? current = start;
+      var query = '';
+      final search = TextEditingController();
       return StatefulBuilder(builder: (ctx, setS) {
+        final found = query.trim().isEmpty ? null : searchCategories(query, limit: 30);
         final items = current == null ? Repo.topCategories : Repo.childrenOf(current!.id);
         return SizedBox(
-          height: MediaQuery.of(ctx).size.height * 0.75,
+          height: MediaQuery.of(ctx).size.height * 0.85,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                controller: search,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: ctx.tr('catSearchHint'),
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                ),
+                onChanged: (v) => setS(() => query = v),
+              ),
+            ),
+            if (found != null)
+              Expanded(
+                child: found.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(ctx.tr('catSearchNone'), textAlign: TextAlign.center),
+                      )
+                    : ListView(children: [
+                        for (final c in found)
+                          ListTile(
+                            leading: Icon(categoryIcon(c), color: AppColors.primary),
+                            title: Text(ctx.pick(c.nameAr, c.nameEn), style: const TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: c.parentId == null ? null : Text(categoryPathLabel(ctx, c.parentId)),
+                            trailing: Repo.childrenOf(c.id).isEmpty ? null : const Icon(Icons.chevron_right),
+                            onTap: () {
+                              if (Repo.childrenOf(c.id).isEmpty) {
+                                Navigator.pop(ctx, c);
+                                return;
+                              }
+                              search.clear();
+                              setS(() {
+                                current = c;
+                                query = '';
+                              });
+                            },
+                          ),
+                      ]),
+              )
+            else ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 16, 4),
               child: Row(children: [
@@ -290,6 +426,7 @@ Future<Category?> pickCategory(BuildContext context, {bool leafOnly = false, Cat
                   ),
               ]),
             ),
+            ],
           ]),
         );
       });

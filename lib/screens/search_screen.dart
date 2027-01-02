@@ -8,6 +8,8 @@ import '../l10n/strings.dart';
 import '../models.dart';
 import '../repo.dart';
 import '../widgets.dart';
+import '../theme.dart';
+import 'category_screen.dart';
 import 'listing_screen.dart';
 import 'shell.dart';
 
@@ -133,6 +135,31 @@ class SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  Widget _categoryMatches(String q) {
+    final found = searchCategories(q, limit: 8);
+    if (found.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        children: [
+          Center(child: Text('${context.tr('catMatches')}:', style: const TextStyle(fontWeight: FontWeight.w700))),
+          const SizedBox(width: 8),
+          for (final c in found)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: ActionChip(
+                avatar: Icon(categoryIcon(c), size: 18, color: AppColors.primary),
+                label: Text(context.pick(c.nameAr, c.nameEn)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c))),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final activeFilters = _filter.activeCount;
@@ -245,6 +272,9 @@ class SearchScreenState extends State<SearchScreen> {
             child: RefreshIndicator(
               onRefresh: _reload,
               child: CustomScrollView(controller: _scroll, slivers: [
+                // Sections whose name matches the words (e.g. "جيم" → رياضة وجيم): one tap opens the section.
+                if (_filter.categoryId == null && (_filter.query ?? '').trim().length >= 2)
+                  SliverToBoxAdapter(child: _categoryMatches(_filter.query!.trim())),
                 // Online stores (noon, Jumia, ...) for the typed query
                 if ((_filter.query ?? '').trim().length >= 2)
                   SliverToBoxAdapter(

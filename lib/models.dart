@@ -8,8 +8,11 @@ class Category {
   /// True for the vehicles branch: shows make / model / year fields.
   final bool vehicleFields;
 
+  /// Other words people use for this category (Arabic/English), used by category search. Edited in the database.
+  final String keywords;
+
   Category(this.id, this.nameAr, this.nameEn,
-      {this.parentId, this.icon, this.sort = 100, this.vehicleFields = false});
+      {this.parentId, this.icon, this.sort = 100, this.vehicleFields = false, this.keywords = ''});
 
   factory Category.fromMap(Map<String, dynamic> m) => Category(
         m['id'] as int,
@@ -19,6 +22,7 @@ class Category {
         icon: m['icon'] as String?,
         sort: (m['sort'] as int?) ?? 100,
         vehicleFields: (m['vehicle_fields'] as bool?) ?? false,
+        keywords: (m['keywords'] as String?) ?? '',
       );
 }
 

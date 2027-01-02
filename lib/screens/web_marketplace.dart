@@ -395,12 +395,16 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     initialValue: null, isExpanded: true,
     decoration: InputDecoration(labelText: context.tr('categories'), prefixIcon: const Icon(Icons.category_outlined)),
     items: [DropdownMenuItem<int?>(value: null, child: Text(context.tr('all'))),
+      DropdownMenuItem<int?>(value: -1, child: Row(children: [
+        const Icon(Icons.search, size: 18), const SizedBox(width: 6),
+        Expanded(child: Text(context.tr('catFind'), overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)))])),
       for (final c in Repo.topCategories) DropdownMenuItem<int?>(value: c.id, child: Text(context.isAr ? c.nameAr : c.nameEn, overflow: TextOverflow.ellipsis))],
-    onChanged: (v) {
+    onChanged: (v) async {
       if (v == null) return;
-      final c = Repo.topCategories.where((x) => x.id == v).firstOrNull;
       setState(() { _category = null; _catPick++; }); // back to "All" when they come back
-      if (c != null) _categoryPage(c);
+      // "Find a category": the picker with its search box, any level can be opened.
+      final c = v == -1 ? await pickCategory(context) : Repo.topCategories.where((x) => x.id == v).firstOrNull;
+      if (c != null && mounted) _categoryPage(c);
     },
   );
   Widget _regionFilter() => DropdownButtonFormField<String?>(
