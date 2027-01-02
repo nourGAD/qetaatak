@@ -1,0 +1,32 @@
+# Manual: sends one test notification straight to each iPhone token and prints Firebase's full answer.
+name: Push test (iPhone)
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          pip install -q pyjwt cryptography requests
+          python3 - <<'PY'
+          import json, os, time, jwt, requests
+          sa = json.loads(os.environ["SA"])
+          now = int(time.time())
+          a = jwt.encode({"iss": sa["client_email"], "scope": "https://www.googleapis.com/auth/firebase.messaging",
+                          "aud": "https://oauth2.googleapis.com/token", "iat": now, "exp": now + 3600}, sa["private_key"], algorithm="RS256")
+          tok = requests.post("https://oauth2.googleapis.com/token", data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": a}).json()["access_token"]
+          print("project:", sa["project_id"])
+          q = {"query": "select token, updated_at::text at from public.device_tokens where platform = 'ios' order by updated_at desc"}
+          rows = requests.post("https://api.supabase.com/v1/projects/bzwowgnodhctdygdbrip/database/query",
+                               headers={"Authorization": "Bearer " + os.environ["SUPABASE_ACCESS_TOKEN"]}, json=q).json()
+          for r in rows:
+              msg = {"message": {"token": r["token"], "notification": {"title": "قطعتك", "body": "تجربة إشعار الآيفون ✅"},
+                                 "apns": {"payload": {"aps": {"sound": "default"}}}}}
+              res = requests.post(f"https://fcm.googleapis.com/v1/projects/{sa['project_id']}/messages:send",
+                                  headers={"Authorization": "Bearer " + tok}, json=msg)
+              print(r["token"][:12], r["at"], res.status_code, res.text[:600])
+          PY
