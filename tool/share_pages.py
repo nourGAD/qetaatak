@@ -285,7 +285,7 @@ print(f"comparison pages: {len(compare)}")
 
 blog = sorted(f[:-5] for f in os.listdir(os.path.join(WEB, "blog")) if f.endswith(".html")) if os.path.isdir(os.path.join(WEB, "blog")) else []
 urls = [f"{SITE}/"] + store_urls + post_urls + [u for u, _ in compare_links] + [f"{SITE}/c/{c['id']}" for c in cats] + [f"{SITE}/l/{a['id']}" for a in ads] + \
-       [f"{SITE}/blog/{b}" if b != "index" else f"{SITE}/blog/" for b in blog] + [f"{SITE}/privacy.html", f"{SITE}/terms.html"]
+       [f"{SITE}/blog/{b}" if b != "index" else f"{SITE}/blog/" for b in blog] + [f"{SITE}/about.html", f"{SITE}/contact.html", f"{SITE}/privacy.html", f"{SITE}/terms.html"]
 with open(os.path.join(WEB, "sitemap.xml"), "w", encoding="utf-8") as f:
     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
     for u in urls:
