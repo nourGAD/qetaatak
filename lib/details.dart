@@ -60,7 +60,10 @@ class Details {
     'tickets_coupons', 'offers_deals', 'agriculture_livestock', 'services', 'jobs', 'education_courses',
     'rides_carpool', 'pet_care', 'help_nearby', 'real_estate', 'software_apps', 'clinics_pharmacies',
   };
-  static bool hidesCondition(int? categoryId) => _noCondition.contains(rootSlug(categoryId));
+  static bool hidesCondition(int? categoryId) => _noCondition.contains(rootSlug(categoryId)) || isTraining(categoryId);
+
+  /// Coaches and gyms advertising their training / subscriptions (Sports & Fitness › Sports Training).
+  static bool isTraining(int? categoryId) => Repo.pathOf(categoryId).any((c) => c.nameEn == 'Sports Training');
 
   static String? kindOf(int? categoryId) {
     if (isTickets(categoryId)) return 'tickets';
@@ -69,6 +72,7 @@ class Details {
     if (isLocalHelp(categoryId)) return 'help';
     if (isJob(categoryId)) return 'job';
     if (isEducation(categoryId)) return 'lesson';
+    if (isTraining(categoryId)) return 'training';
     if (Repo.pathOf(categoryId).any((c) => c.nameEn == 'Services')) return 'service';
     return null;
   }
@@ -88,7 +92,7 @@ class Details {
 
   /// Ads that can carry a short video: cars, real estate and mobile phones.
   static bool allowsVideo(int? categoryId) =>
-      isCar(categoryId) || isRealEstate(categoryId) || Repo.pathOf(categoryId).any((c) => c.nameEn == 'Mobile Phones');
+      isCar(categoryId) || isRealEstate(categoryId) || isTraining(categoryId) || Repo.pathOf(categoryId).any((c) => c.nameEn == 'Mobile Phones');
 
   static bool isCar(int? categoryId) => Repo.pathOf(categoryId)
       .any((c) => const {'Cars for Sale', 'Cars for Rent', 'Motorcycles', 'Trucks & Trailers'}.contains(c.nameEn));

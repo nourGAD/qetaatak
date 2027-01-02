@@ -6,8 +6,21 @@ alter table public.categories add column if not exists keywords text not null de
 -- Gym: the sports section says "gym" and gets gym-specific sub-sections.
 update public.categories set name_ar = 'رياضة وجيم', name_en = 'Sports & Fitness'
  where name_en = 'Sports & Fitness' and parent_id is null and name_ar <> 'رياضة وجيم';
-select private.add_category('اشتراكات جيم',        'Gym Memberships',       'Sports & Fitness', 'fitness', 4);
 select private.add_category('أوزان ودامبلز',       'Weights & Dumbbells',   'Sports & Fitness', 'fitness', 5);
+
+-- Coaches and gyms advertise their training (who they are, what they teach, how to join). The app treats this
+-- branch like a service: no new/used, price = subscription, video allowed.
+select private.add_category('تمارين واشتراكات (جيم وكابتن)', 'Sports Training', 'Sports & Fitness', 'fitness', 0);
+select private.add_category('اشتراكات جيم',        'Gym Memberships',       'Sports Training', 'fitness', 1);
+select private.add_category('كيك بوكس',            'Kickboxing',            'Sports Training', 'sports',  2);
+select private.add_category('بوكس',                'Boxing',                'Sports Training', 'sports',  3);
+select private.add_category('كونغ فو',             'Kung Fu',               'Sports Training', 'sports',  4);
+select private.add_category('تايكوندو',            'Taekwondo',             'Sports Training', 'sports',  5);
+select private.add_category('كاراتيه',             'Karate',                'Sports Training', 'sports',  6);
+select private.add_category('مدرب شخصي',           'Personal Trainers',     'Sports Training', 'fitness', 7);
+select private.add_category('سباحة',               'Swimming',              'Sports Training', 'sports',  8);
+select private.add_category('أكاديميات كورة',      'Football Academies',    'Sports Training', 'sports',  9);
+select private.add_category('تمارين تانية',        'Other Training',        'Sports Training', 'sports',  10);
 select private.add_category('مكملات غذائية',       'Supplements',           'Sports & Fitness', 'fitness', 6);
 select private.add_category('لبس رياضي',           'Sportswear',            'Sports & Fitness', 'sports',  7);
 
@@ -45,7 +58,17 @@ update public.categories c set keywords = v.k
     ('Kids & Baby',            'اطفال بيبي عيال لعب عربيه اطفال kids baby'),
     ('Sports & Fitness',       'جيم جم رياضه رياضيه لياقه تمارين كمال اجسام مشايه عجله gym fitness sport'),
     ('Fitness Equipment',      'جيم جم مشايه تريدميل اجهزه رياضيه عجله ثابته treadmill gym'),
-    ('Gym Memberships',        'اشتراك جيم جم نادي صاله رياضيه كابتن مدرب gym membership'),
+    ('Sports Training',        'تمرين تمارين تدريب مدرب كابتن اكاديميه اشتراك جيم جم قتال دفاع عن النفس training coach'),
+    ('Gym Memberships',        'اشتراك جيم جم نادي صاله رياضيه كابتن مدرب كمال اجسام فيتنس gym membership'),
+    ('Kickboxing',             'كيك بوكس كيك بوكسينج كك kickboxing kick boxing'),
+    ('Boxing',                 'بوكس بوكسينج ملاكمه boxing'),
+    ('Kung Fu',                'كونغ فو كونج فو كنغ فو جونجفو كونغفو kung fu kungfu'),
+    ('Taekwondo',              'تايكوندو تايكوندوا تيكوندو تكواندو taekwondo'),
+    ('Karate',                 'كاراتيه كاراتي كارتيه karate'),
+    ('Personal Trainers',      'مدرب شخصي كابتن برايفت كوتش تخسيس personal trainer coach'),
+    ('Swimming',               'سباحه سباحة حمام سباحه بيسين swimming'),
+    ('Football Academies',     'كوره كرة قدم اكاديميه ناشئين football academy'),
+    ('Other Training',         'جودو جوجيتسو مواي تاي ام ام ايه MMA يوجا زومبا جمباز تنس اسكواش'),
     ('Weights & Dumbbells',    'اوزان دمبل دامبل دامبلز بار طارات حديد ويتات dumbbell weights'),
     ('Supplements',            'مكملات بروتين واي كرياتين امينو protein whey creatine'),
     ('Sportswear',             'لبس رياضي ترنج تيشرت رياضي كوتشي sportswear'),
@@ -76,4 +99,5 @@ update public.categories c set keywords = v.k
 select json_build_object(
   'plumbing', (select json_agg(name_ar order by sort) from public.categories where parent_id = (select id from public.categories where name_en = 'Plumbing' and parent_id is null)),
   'sports', (select json_agg(name_ar order by sort) from public.categories where parent_id = (select id from public.categories where name_en = 'Sports & Fitness' and parent_id is null)),
+  'training', (select json_agg(name_ar order by sort) from public.categories where parent_id = (select id from public.categories where name_en = 'Sports Training')),
   'with_keywords', (select count(*) from public.categories where keywords <> '')) as result;
